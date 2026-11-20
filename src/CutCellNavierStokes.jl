@@ -119,9 +119,15 @@ using LinearAlgebra
         Δt = min(Δta, Δtd, Δtf)
         # velocity diffusion step
         set_ghost_cells!(Vxe, Vye, Vx, Vy)
-        # hint: explicit Euler step of the viscous term, use the extended arrays Vxe, Vye for the neighbours
-        # @. Vx += ...
-        # @. Vy[:, 2:end-1] += ...
+        # explicit Euler step of the viscous term, using the extended arrays Vxe, Vye for the neighbours
+        @. Vx += Δt * η * (
+            (Vxe[3:end, 2:end-1] - 2 * Vxe[2:end-1, 2:end-1] + Vxe[1:end-2, 2:end-1]) / dx^2 +
+            (Vxe[2:end-1, 3:end] - 2 * Vxe[2:end-1, 2:end-1] + Vxe[2:end-1, 1:end-2]) / dy^2
+        )
+        @. Vy[:, 2:end-1] += Δt * η * (
+            (Vye[3:end, 2:end-1] - 2 * Vye[2:end-1, 2:end-1] + Vye[1:end-2, 2:end-1]) / dx^2 +
+        (Vye[2:end-1, 3:end] - 2 * Vye[2:end-1, 2:end-1] + Vye[2:end-1, 1:end-2]) / dy^2
+        )
         # velocity advection, first order upwind
         set_ghost_cells!(Vxe, Vye, Vx, Vy)
         @. Vyx =
@@ -178,10 +184,10 @@ using LinearAlgebra
             @. DP = DP * β + ZP
         end
         # velocity correction step, zero velocity inside the cylinder
-        # @. Vx[2:end-1, :] -= ...
-        # @. Vx[1, :]       -= ...
-        # @. Vx[end, :]     -= ...
-        # @. Vy[:, 2:end-1] -= ...
+        @. Vx[2:end-1, :] -= Δt*(P[2:end, :] - P[1:end-1, :])/dx
+        @. Vx[1, :]       -= Δt*(P[1, :] - Pin)/dx
+        @. Vx[end, :]     -= Δt*(Pout - P[end, :])/dx
+        @. Vy[:, 2:end-1] -= Δt*(P[:, 2:end] - P[:, 1:end-1])/dy
         @. Vx = ifelse(ωx > 0, Vx, 0.0)
         @. Vy = ifelse(ωy > 0, Vy, 0.0)
         t += Δt
@@ -207,7 +213,7 @@ using LinearAlgebra
             plt[1][3] = Vc
             plt[2][3] = Ωz
             plt[3][3] = P
-            display(fig)
+            #display(fig)
             recordframe!(anim)
         end
     end
