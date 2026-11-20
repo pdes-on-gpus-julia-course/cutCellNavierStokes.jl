@@ -145,21 +145,33 @@ using LinearAlgebra
                 Vx[2:end, 2:end]
             )
         # hint: non-conservative form (V⋅∇)V, select the one-sided difference with max(V, 0) and min(V, 0)
-        # @. Vx -= ...
-        # @. Vy[:, 2:end-1] -= ...
+        @. Vx -= Δt * (
+            max(Vx, 0) * (Vxe[2:end-1, 2:end-1] - Vxe[1:end-2, 2:end-1]) / dx +
+            min(Vx, 0) * (Vxe[3:end, 2:end-1] - Vxe[2:end-1, 2:end-1]) / dx +
+            max(Vyx, 0) * (Vxe[2:end-1, 2:end-1] - Vxe[2:end-1, 1:end-2]) / dy +
+            min(Vyx, 0) * (Vxe[2:end-1, 3:end] - Vxe[2:end-1, 2:end-1]) / dy
+        )
+        @. Vy[:, 2:end-1] -= Δt * (
+            max(Vxy, 0) * (Vye[2:end-1, 2:end-1] - Vye[1:end-2, 2:end-1]) / dx +
+            min(Vxy, 0) * (Vye[3:end, 2:end-1] - Vye[2:end-1, 2:end-1]) / dx +
+            max(Vy[:, 2:end-1], 0) * (Vye[2:end-1, 2:end-1] - Vye[2:end-1, 1:end-2]) / dy +
+            min(Vy[:, 2:end-1], 0) * (Vye[2:end-1, 3:end] - Vye[2:end-1, 2:end-1]) / dy
+        )
         # pressure Poisson equation, variational immersed boundary (Batty et al., 2007)
         for iter = 1:niter
             # update solution
             α = 0.99 * (1 + β)
             @. P += α * DP
+
             # fluid fluxes of the corrected velocity, Dirichlet pressure at the inlet and outlet
-            # @. qx[2:end-1, :] = ...
-            # hint: Pin and Pout are prescribed on the boundary faces, half a cell away from the first and last cell centres
-            # @. qx[1, :]       = ...
-            # @. qx[end, :]     = ...
-            # @. qy[:, 2:end-1] = ...
+            @. qx[2:end-1, :] = ωx[2:end-1, :] * (Vx[2:end-1, :] - Δt * (P[2:end, :] - P[1:end-1, :]) / dx) # interior
+            @. qy[:, 2:end-1] = ωy[:, 2:end-1] * (Vy[:, 2:end-1] - Δt * (P[:, 2:end] - P[:, 1:end-1]) / dy) # interior
+            @. qx[1, :]       = ωx[1, :]   * (Vx[1, :]   - Δt * (P[1, :] - Pin) / (dx / 2)) # inlet
+            @. qx[end, :]     = ωx[end, :] * (Vx[end, :] - Δt * (Pout - P[end, :]) / (dx / 2)) # outlet
+
             # compute residual
-            # @. RP = ...
+            @. RP = -((qx[2:end, :] - qx[1:end-1, :]) / dx + (qy[:, 2:end] - qy[:, 1:end-1]) / dy)
+
             # check convergence
             if iter % nchck == 0
                 err = maximum(abs, RP)
