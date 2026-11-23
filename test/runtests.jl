@@ -1,0 +1,116 @@
+using CutCellNavierStokes
+using Test
+
+# small cases without visualisation, so that the whole suite runs in well under a minute
+quiet = (; do_vis = false, verbose = false)
+
+@testset "CutCellNavierStokes.jl" begin
+    @testset "interface" begin
+        nx, ny = 32, 16
+        r = navier_stokes_2d(; nx, ny, nt = 2, quiet...)
+        @test size(r.Vx) == size(r.ωx) == (nx + 1, ny)
+        @test size(r.Vy) == size(r.ωy) == (nx, ny + 1)
+        @test size(r.P) == size(r.θ̇) == (nx, ny)
+        @test length(r.xc) == nx && length(r.yc) == ny
+        @test length(r.xv) == nx + 1 && length(r.yv) == ny + 1
+        @test r.t > 0
+        # nothing is written without visualisation
+        mktempdir() do dir
+            cd(dir) do
+                navier_stokes_2d(; nx, ny, nt = 2, quiet...)
+                @test isempty(readdir(dir))
+            end
+        end
+    end
+
+    @testset "cut-cell face fractions" begin
+        lx, ly, ri, xi, yi = 20.0, 10.0, 1.0, -5.0, 0.05
+        (; ωx, ωy, xc, yc, xv, yv) = navier_stokes_2d(; lx, ly, ri, xi, yi, nx = 64, ny = 32, nt = 1, quiet...)
+        dx, dy = lx / 64, ly / 32
+        @test all(0 .<= ωx .<= 1) && all(0 .<= ωy .<= 1)
+        # walls are closed
+        @test all(iszero, ωy[:, 1]) && all(iszero, ωy[:, end])
+        # faces far from the cylinder are fully open, the face at the cylinder centre is closed
+        far_x = [hypot(x - xi, y - yi) > ri + hypot(dx, dy) for x in xv, y in yc]
+        @test all(ωx[far_x] .== 1)
+        @test ωx[argmin(abs.(xv .- xi)), argmin(abs.(yc .- yi))] == 0
+        # the closed length of the x-faces along a vertical line is the chord of the circle
+        for i in axes(ωx, 1)
+            chord = 2 * sqrt(max(ri^2 - (xv[i] - xi)^2, 0))
+            @test sum(1 .- ωx[i, :]) * dy ≈ chord atol = 1e-12
+        end
+        for j in 2:(size(ωy, 2)-1)
+            chord = 2 * sqrt(max(ri^2 - (yv[j] - yi)^2, 0))
+            @test sum(1 .- ωy[:, j]) * dx ≈ chord atol = 1e-12
+        end
+        # no cylinder: everything open except the walls
+        r0 = navier_stokes_2d(; ri = 0.0, nx = 32, ny = 16, nt = 1, quiet...)
+        @test all(r0.ωx .== 1) && all(r0.ωy[:, 2:(end-1)] .== 1)
+    end
+
+    @testset "fluid at rest without forcing" begin
+        (; Vx, Vy, P, θ̇) = navier_stokes_2d(; f = 0.0, nx = 32, ny = 16, nt = 5, quiet...)
+        @test all(iszero, Vx) && all(iszero, Vy)
+        @test all(iszero, P) && all(iszero, θ̇)
+    end
+
+    @testset "plane Poiseuille flow" begin
+        lx, ly, η, f = 20.0, 10.0, 1.0, 0.1
+        Vx_ana(y) = f / (2η) * (ly^2 / 4 - y^2)
+        Vmax = f * ly^2 / (8η)
+
+        @testset "start-up" begin
+            # early on the viscous boundary layers have not reached the centreline: Vx = f t there
+            (; Vx, Vy, yc, t) = navier_stokes_2d(; ri = 0.0, lx, ly, η, f, nx = 64, ny = 32, nt = 20, quiet...)
+            @test all(isfinite, Vx)
+            @test maximum(Vx) ≈ f * t rtol = 1e-3
+            @test maximum(abs, Vy) < 1e-6
+        end
+
+        @testset "steady state" begin
+            (; Vx, Vy, P, θ̇, xc, yc, t) =
+                navier_stokes_2d(; ri = 0.0, lx, ly, η, f, nx = 64, ny = 32, nt = 4200, quiet...)
+            P_ana = @. f * lx * (1 - (xc + lx / 2) / lx)
+            @test t ≈ 100 rtol = 0.05
+            # parabolic profile on every x-face, uniform in x
+            @test maximum(abs, Vx .- Vx_ana.(yc)') / Vmax < 1e-2
+            @test maximum(Vx) ≈ Vmax rtol = 1e-2
+            @test maximum(abs, Vx .- Vx[1:1, :]) / Vmax < 1e-4
+            # no cross flow, linear pressure, divergence-free
+            @test maximum(abs, Vy) / Vmax < 1e-4
+            @test maximum(abs, P .- P_ana) / (f * lx) < 1e-3
+            @test maximum(abs, θ̇) < 1e-4
+        end
+    end
+
+    @testset "flow past the cylinder" begin
+        lx, ly, εtol = 20.0, 10.0, 1e-6
+        nx, ny = 64, 32
+        dy = ly / ny
+
+        @testset "projection" begin
+            (; Vx, Vy, P, θ̇, ωx, ωy) = navier_stokes_2d(; lx, ly, nx, ny, nt = 50, εtol, quiet...)
+            @test all(isfinite, Vx) && all(isfinite, Vy) && all(isfinite, P)
+            @test maximum(abs, Vx) > 0
+            # the fluid flux is divergence-free to the solver tolerance
+            @test maximum(abs, θ̇) < 10εtol
+            # no flow on the walls and on the faces covered by the cylinder
+            @test all(iszero, Vy[:, 1]) && all(iszero, Vy[:, end])
+            @test any(iszero, ωx) && all(iszero, Vx[ωx .== 0])
+            @test all(iszero, Vy[ωy .== 0])
+            # mass conservation: the same flow rate through every cross-section, cylinder included
+            Q = vec(sum(ωx .* Vx; dims = 2)) .* dy
+            @test Q[1] > 0
+            @test maximum(abs, Q .- Q[1]) / Q[1] < 1e-3
+        end
+
+        @testset "mirror symmetry" begin
+            # a centred cylinder keeps the flow symmetric about the channel axis
+            (; Vx, Vy, P) = navier_stokes_2d(; lx, ly, yi = 0.0, nx, ny, nt = 50, εtol, quiet...)
+            scale = maximum(abs, Vx)
+            @test maximum(abs, Vx .- reverse(Vx; dims = 2)) / scale < 1e-4
+            @test maximum(abs, Vy .+ reverse(Vy; dims = 2)) / scale < 1e-4
+            @test maximum(abs, P .- reverse(P; dims = 2)) / maximum(abs, P) < 1e-4
+        end
+    end
+end

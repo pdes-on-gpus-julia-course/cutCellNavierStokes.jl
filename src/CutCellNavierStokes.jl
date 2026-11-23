@@ -4,26 +4,46 @@ using CairoMakie
 using Printf
 using LinearAlgebra
 
-@views function navier_stokes_2d()
+export navier_stokes_2d
+
+"""
+    navier_stokes_2d(; kwargs...)
+
+Solve the 2D incompressible Navier-Stokes equations in a channel with an immersed cylinder
+(Chorin projection, variational cut cells). The flow is driven by the pressure drop `f * lx`.
+
+Physics keywords: `lx`, `ly`, `ri`, `xi`, `yi`, `η`, `f`, `Pout`.
+Numerics keywords: `nx`, `ny`, `nt`, `nvis`, `εtol`, `niter`, `nchck`, `ndrel`.
+Output keywords: `do_vis` (figure and animation saved to `outfile`), `verbose` (per-step log).
+
+Returns a named tuple `(; Vx, Vy, P, θ̇, ωx, ωy, xc, yc, xv, yv, t)` with the final fields, the
+divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the grid and the final time.
+"""
+@views function navier_stokes_2d(;
     # physics
-    lx = 20.0     # domain length
-    ly = 10.0     # domain height
-    ri = 1.0      # cylinder radius
-    xi = -lx / 4  # cylinder centre x
-    yi = 0.05     # cylinder centre y, slightly off the centreline to trigger vortex shedding
-    η = 1e-3     # fluid viscosity, density ρ = 1
-    f = 1.0      # pressure gradient in the x direction
-    Pin = f * lx   # inlet pressure
-    Pout = 0.0      # outlet pressure
+    lx = 20.0,       # domain length
+    ly = 10.0,       # domain height
+    ri = 1.0,        # cylinder radius, ri = 0 removes the cylinder
+    xi = -lx / 4,    # cylinder centre x
+    yi = 0.05,       # cylinder centre y, slightly off the centreline to trigger vortex shedding
+    η = 1e-3,        # fluid viscosity, density ρ = 1
+    f = 1.0,         # pressure gradient in the x direction
+    Pout = 0.0,      # outlet pressure
     # numerics
-    nx = 256
-    ny = 128
-    nt = 5000
-    nvis = 20
-    εtol = 1e-6
-    niter = 50nx
-    nchck = 1nx
-    ndrel = 10
+    nx = 256,
+    ny = 128,
+    nt = 5000,
+    nvis = 20,
+    εtol = 1e-6,
+    niter = 50nx,
+    nchck = 1nx,
+    ndrel = 10,
+    # output
+    do_vis = true,
+    verbose = true,
+    outfile = joinpath("results", "navier_stokes_2d.mp4"),
+)
+    Pin = Pout + f * lx   # inlet pressure
     β = 0.8
     # preprocessing
     dx = lx / nx
@@ -83,32 +103,34 @@ using LinearAlgebra
     @. QP = ifelse(QP > 0, inv(QP), 0.0)
     # initial guess: linear pressure profile
     @. P = Pin + (Pout - Pin) * (xc + lx / 2) / lx + 0 * yc'
-    # make figure
-    fig = Figure(size = (600, 900))
-    ax = (
-        Axis(fig[1, 1][1, 1]; aspect = DataAspect(), title = "|V|"),
-        Axis(fig[2, 1][1, 1]; aspect = DataAspect(), title = "Ωz"),
-        Axis(fig[3, 1][1, 1]; aspect = DataAspect(), title = "P"),
-    )
-    plt = (
-        heatmap!(ax[1], xc, yc, Vc; colormap = :turbo),
-        heatmap!(
-            ax[2],
-            xv[2:(end-1)],
-            yv[2:(end-1)],
-            Ωz;
-            colormap = :vik,
-            colorrange = (-10, 10),
-        ),
-        heatmap!(ax[3], xc, yc, P; colormap = :roma),
-    )
-    for i = 1:3
-        poly!(ax[i], Circle(Point2f(xi, yi), ri); color = :white)
-        Colorbar(fig[i, 1][1, 2], plt[i])
+    if do_vis
+        # make figure
+        fig = Figure(size = (600, 900))
+        ax = (
+            Axis(fig[1, 1][1, 1]; aspect = DataAspect(), title = "|V|"),
+            Axis(fig[2, 1][1, 1]; aspect = DataAspect(), title = "Ωz"),
+            Axis(fig[3, 1][1, 1]; aspect = DataAspect(), title = "P"),
+        )
+        plt = (
+            heatmap!(ax[1], xc, yc, Vc; colormap = :turbo),
+            heatmap!(
+                ax[2],
+                xv[2:(end-1)],
+                yv[2:(end-1)],
+                Ωz;
+                colormap = :vik,
+                colorrange = (-10, 10),
+            ),
+            heatmap!(ax[3], xc, yc, P; colormap = :roma),
+        )
+        for i = 1:3
+            poly!(ax[i], Circle(Point2f(xi, yi), ri); color = :white)
+            Colorbar(fig[i, 1][1, 2], plt[i])
+        end
+        display(fig)
+        # make animation
+        anim = VideoStream(fig)
     end
-    display(fig)
-    # make animation
-    anim = VideoStream(fig)
     # time loop
     t = 0.0
     for it = 1:nt
@@ -173,10 +195,10 @@ using LinearAlgebra
             @. RP = -((qx[2:end, :] - qx[1:end-1, :]) / dx + (qy[:, 2:end] - qy[:, 1:end-1]) / dy)
 
             # check convergence
-            if iter % nchck == 0
+            if iter == 1 || iter % nchck == 0
                 err = maximum(abs, RP)
                 if err < εtol
-                    @printf("  converged in %.1f × N iterations\n", iter / nx)
+                    verbose && @printf("  converged in %.1f × N iterations\n", iter / nx)
                     break
                 end
             end
@@ -189,23 +211,29 @@ using LinearAlgebra
             # update β
             if iter % ndrel == 0
                 @. ZP0 = ZP - ZP0
-                γ = abs(dot(DP, ZP0)) / dot(DP, DP)
-                β = (1 - sqrt(γ))^2
+                # skip the update if the search vector vanishes (pressure already exact), avoids 0 / 0
+                DP2 = dot(DP, DP)
+                if DP2 > 0
+                    γ = abs(dot(DP, ZP0)) / DP2
+                    β = (1 - sqrt(γ))^2
+                end
             end
             # update search vector
             @. DP = DP * β + ZP
         end
         # velocity correction step, zero velocity inside the cylinder
         @. Vx[2:end-1, :] -= Δt*(P[2:end, :] - P[1:end-1, :])/dx
-        @. Vx[1, :]       -= Δt*(P[1, :] - Pin)/dx
-        @. Vx[end, :]     -= Δt*(Pout - P[end, :])/dx
+        @. Vx[1, :]       -= Δt*(P[1, :] - Pin)/(dx/2)
+        @. Vx[end, :]     -= Δt*(Pout - P[end, :])/(dx/2)
         @. Vy[:, 2:end-1] -= Δt*(P[:, 2:end] - P[:, 1:end-1])/dy
         @. Vx = ifelse(ωx > 0, Vx, 0.0)
         @. Vy = ifelse(ωy > 0, Vy, 0.0)
         t += Δt
         # divergence of the fluid flux
-        # @. θ̇ = ...
-        @printf(
+        @. θ̇ =
+            (ωx[2:end, :] * Vx[2:end, :] - ωx[1:(end-1), :] * Vx[1:(end-1), :]) / dx +
+            (ωy[:, 2:end] * Vy[:, 2:end] - ωy[:, 1:(end-1)] * Vy[:, 1:(end-1)]) / dy
+        verbose && @printf(
             "it = %d, t = %1.3f, Δt = %1.3e, max|V| = %1.3f, max|∇⋅(ωV)| = %1.3e\n",
             it,
             t,
@@ -214,7 +242,7 @@ using LinearAlgebra
             maximum(abs, θ̇)
         )
         # update figures
-        if it % nvis == 0 || it == nt
+        if do_vis && (it % nvis == 0 || it == nt)
             @. Vc = sqrt(
                 (0.5 * (Vx[1:(end-1), :] + Vx[2:end, :]))^2 +
                 (0.5 * (Vy[:, 1:(end-1)] + Vy[:, 2:end]))^2,
@@ -229,7 +257,10 @@ using LinearAlgebra
             recordframe!(anim)
         end
     end
-    save("navier_stokes_2d.mp4", anim)
-    return
+    if do_vis
+        mkpath(dirname(abspath(outfile)))
+        save(outfile, anim)
+    end
+    return (; Vx, Vy, P, θ̇, ωx, ωy, xc, yc, xv, yv, t)
 end
 end
