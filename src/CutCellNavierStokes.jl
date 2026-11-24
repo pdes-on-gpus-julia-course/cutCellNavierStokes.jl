@@ -26,12 +26,12 @@ end
 Solve the 2D incompressible Navier-Stokes equations in a channel with an immersed cylinder
 (Chorin projection, variational cut cells). The flow is driven by the pressure drop `f * lx`.
 
-Physics keywords: `lx`, `ly`, `ri`, `xi`, `yi`, `η`, `f`, `Pout`.
-Numerics keywords: `nx`, `ny`, `nt`, `nvis`, `εtol`, `niter`, `nchck`, `ndrel`.
+Physics keywords: `lx`, `ly`, `ri`, `xi`, `yi`, `eta`, `f`, `Pout`.
+Numerics keywords: `nx`, `ny`, `nt`, `nvis`, `eps_tol`, `niter`, `nchck`, `ndrel`.
 Output keywords: `do_vis` (figure and animation saved to `outfile`), `verbose` (per-step log).
 
-Returns a named tuple `(; Vx, Vy, P, θ̇, ωx, ωy, xc, yc, xv, yv, t)` with the final fields, the
-divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the grid and the final time.
+Returns a named tuple `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)` with the final fields, the
+divergence of the fluid flux `theta`, the face fluid fractions `omega_x`, `omega_y`, the grid and the final time.
 """
 @views function navier_stokes_2d(;
     # physics
@@ -40,7 +40,7 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
     ri = 1.0,        # cylinder radius, ri = 0 removes the cylinder
     xi = -lx / 4,    # cylinder centre x
     yi = 0.05,       # cylinder centre y, slightly off the centreline to trigger vortex shedding
-    η = 1e-3,        # fluid viscosity, density ρ = 1
+    eta = 1e-3,        # fluid viscosity, density ρ = 1
     f = 1.0,         # pressure gradient in the x direction
     Pout = 0.0,      # outlet pressure
     # numerics
@@ -48,7 +48,7 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
     ny = 128,
     nt = 5000,
     nvis = 20,
-    εtol = 1e-6,
+    eps_tol = 1e-6,
     niter = 50nx,
     nchck = 1nx,
     ndrel = 10,
@@ -58,7 +58,7 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
     outfile = joinpath("results", "navier_stokes_2d.mp4"),
 )
     Pin = Pout + f * lx   # inlet pressure
-    β = 0.8
+    beta = 0.8
     # preprocessing
     dx = lx / nx
     dy = ly / ny
@@ -75,7 +75,7 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
     ZP = zeros(nx, ny)     # preconditioned residual
     ZP0 = zeros(nx, ny)     # preconditioned residual history
     QP = zeros(nx, ny)     # preconditioner
-    θ̇ = zeros(nx, ny)     # velocity divergence
+    theta = zeros(nx, ny)     # velocity divergence
     # velocities extended with ghost cells: zero gradient at the inlet and outlet, no slip at the walls
     Vxe = zeros(nx+3, ny+2)
     Vye = zeros(nx+2, ny+1)
@@ -86,22 +86,23 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
     qx = zeros(nx+1, ny)
     qy = zeros(nx, ny+1)
     # water volume fractions of the faces, zero on the walls
-    ωx = zeros(nx+1, ny)
-    ωy = zeros(nx, ny+1)
+    omega_x = zeros(nx+1, ny)
+    omega_y = zeros(nx, ny+1)
     # vorticity in the interior vertices and velocity magnitude in cell centres
-    Ωz = zeros(nx-1, ny-1)
+    vort_z = zeros(nx-1, ny-1)
     Vc = zeros(nx, ny)
     # face fractions outside of the cylinder, from the half-chords of the cylinder along the faces
     hx = @. sqrt(max(ri^2 - (xv - xi)^2, 0))
     hy = @. sqrt(max(ri^2 - (yv - yi)^2, 0))
-    @. ωx = 1 - max(min(yc' + dy / 2, yi + hx) - max(yc' - dy / 2, yi - hx), 0) / dy
-    @. ωy = 1 - max(min(xc + dx / 2, xi + hy') - max(xc - dx / 2, xi - hy'), 0) / dx
-    @. ωy[:, 1] = 0
-    @. ωy[:, end] = 0
-    # preconditioner: 2 / Gershgorin row sum of the weighted Poisson operator, scaled by Δt in the iterations
+    @. omega_x = 1 - max(min(yc' + dy / 2, yi + hx) - max(yc' - dy / 2, yi - hx), 0) / dy
+    @. omega_y = 1 - max(min(xc + dx / 2, xi + hy') - max(xc - dx / 2, xi - hy'), 0) / dx
+    @. omega_y[:, 1] = 0
+    @. omega_y[:, end] = 0
+    # preconditioner: 2 / Gershgorin row sum of the weighted Poisson operator, scaled by delta_t in the iterations
     # zero in the cells completely covered by the cylinder
     @. QP =
-        (ωx[1:(end-1), :] + ωx[2:end, :]) / dx^2 + (ωy[:, 1:(end-1)] + ωy[:, 2:end]) / dy^2
+        (omega_x[1:(end-1), :] + omega_x[2:end, :]) / dx^2 +
+        (omega_y[:, 1:(end-1)] + omega_y[:, 2:end]) / dy^2
     @. QP = ifelse(QP > 0, inv(QP), 0.0)
     # initial guess: linear pressure profile
     @. P = Pin + (Pout - Pin) * (xc + lx / 2) / lx + 0 * yc'
@@ -119,7 +120,7 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
                 ax[2],
                 xv[2:(end-1)],
                 yv[2:(end-1)],
-                Ωz;
+                vort_z;
                 colormap = :vik,
                 colorrange = (-10, 10),
             ),
@@ -137,16 +138,16 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
     t = 0.0
     for it = 1:nt
         # time step: advection, diffusion, and acceleration limits
-        Δta = min(dx / maximum(abs, Vx), dy / maximum(abs, Vy)) / 2.1
-        Δtd = min(dx, dy)^2 / η / 4.1
-        Δtf = sqrt(min(dx, dy) / f) / 2.1
-        Δt = min(Δta, Δtd, Δtf)
+        delta_t_adv = min(dx / maximum(abs, Vx), dy / maximum(abs, Vy)) / 2.1
+        delta_t_visc = min(dx, dy)^2 / eta / 4.1
+        delta_t_force = sqrt(min(dx, dy) / f) / 2.1
+        delta_t = min(delta_t_adv, delta_t_visc, delta_t_force)
         # velocity diffusion step
         set_ghost_cells!(Vxe, Vye, Vx, Vy)
         # explicit Euler step of the viscous term, using the extended arrays Vxe, Vye for the neighbours
         @. Vx +=
-            Δt *
-            η *
+            delta_t *
+            eta *
             (
                 (
                     Vxe[3:end, 2:(end-1)] - 2 * Vxe[2:(end-1), 2:(end-1)] +
@@ -158,8 +159,8 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
                 ) / dy^2
             )
         @. Vy[:, 2:(end-1)] +=
-            Δt *
-            η *
+            delta_t *
+            eta *
             (
                 (
                     Vye[3:end, 2:(end-1)] - 2 * Vye[2:(end-1), 2:(end-1)] +
@@ -188,14 +189,14 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
             )
         # hint: non-conservative form (V⋅∇)V, select the one-sided difference with max(V, 0) and min(V, 0)
         @. Vx -=
-            Δt * (
+            delta_t * (
                 max(Vx, 0) * (Vxe[2:(end-1), 2:(end-1)] - Vxe[1:(end-2), 2:(end-1)]) / dx +
                 min(Vx, 0) * (Vxe[3:end, 2:(end-1)] - Vxe[2:(end-1), 2:(end-1)]) / dx +
                 max(Vyx, 0) * (Vxe[2:(end-1), 2:(end-1)] - Vxe[2:(end-1), 1:(end-2)]) / dy +
                 min(Vyx, 0) * (Vxe[2:(end-1), 3:end] - Vxe[2:(end-1), 2:(end-1)]) / dy
             )
         @. Vy[:, 2:(end-1)] -=
-            Δt * (
+            delta_t * (
                 max(Vxy, 0) * (Vye[2:(end-1), 2:(end-1)] - Vye[1:(end-2), 2:(end-1)]) / dx +
                 min(Vxy, 0) * (Vye[3:end, 2:(end-1)] - Vye[2:(end-1), 2:(end-1)]) / dx +
                 max(Vy[:, 2:(end-1)], 0) *
@@ -206,18 +207,19 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
         # pressure Poisson equation, variational immersed boundary (Batty et al., 2007)
         for iter = 1:niter
             # update solution
-            α = 0.99 * (1 + β)
-            @. P += α * DP
+            alpha = 0.99 * (1 + beta)
+            @. P += alpha * DP
 
             # fluid fluxes of the corrected velocity, Dirichlet pressure at the inlet and outlet
             @. qx[2:(end-1), :] =
-                ωx[2:(end-1), :] *
-                (Vx[2:(end-1), :] - Δt * (P[2:end, :] - P[1:(end-1), :]) / dx) # interior
+                omega_x[2:(end-1), :] *
+                (Vx[2:(end-1), :] - delta_t * (P[2:end, :] - P[1:(end-1), :]) / dx) # interior
             @. qy[:, 2:(end-1)] =
-                ωy[:, 2:(end-1)] *
-                (Vy[:, 2:(end-1)] - Δt * (P[:, 2:end] - P[:, 1:(end-1)]) / dy) # interior
-            @. qx[1, :] = ωx[1, :] * (Vx[1, :] - Δt * (P[1, :] - Pin) / (dx / 2)) # inlet
-            @. qx[end, :] = ωx[end, :] * (Vx[end, :] - Δt * (Pout - P[end, :]) / (dx / 2)) # outlet
+                omega_y[:, 2:(end-1)] *
+                (Vy[:, 2:(end-1)] - delta_t * (P[:, 2:end] - P[:, 1:(end-1)]) / dy) # interior
+            @. qx[1, :] = omega_x[1, :] * (Vx[1, :] - delta_t * (P[1, :] - Pin) / (dx / 2)) # inlet
+            @. qx[end, :] =
+                omega_x[end, :] * (Vx[end, :] - delta_t * (Pout - P[end, :]) / (dx / 2)) # outlet
 
             # compute residual
             @. RP = -(
@@ -228,7 +230,7 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
             # check convergence
             if iter == 1 || iter % nchck == 0
                 err = maximum(abs, RP)
-                if err < εtol
+                if err < eps_tol
                     verbose && @printf("  converged in %.1f × N iterations\n", iter / nx)
                     break
                 end
@@ -238,39 +240,41 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
                 @. ZP0 = ZP
             end
             # preconditioned residual
-            @. ZP = QP * RP / Δt
-            # update β
+            @. ZP = QP * RP / delta_t
+            # update beta
             if iter % ndrel == 0
                 @. ZP0 = ZP - ZP0
                 # skip the update if the search vector vanishes (pressure already exact), avoids 0 / 0
                 DP2 = dot(DP, DP)
                 if DP2 > 0
-                    γ = abs(dot(DP, ZP0)) / DP2
-                    β = (1 - sqrt(γ))^2
+                    gamma = abs(dot(DP, ZP0)) / DP2
+                    beta = (1 - sqrt(gamma))^2
                 end
             end
             # update search vector
-            @. DP = DP * β + ZP
+            @. DP = DP * beta + ZP
         end
         # velocity correction step, zero velocity inside the cylinder
-        @. Vx[2:(end-1), :] -= Δt*(P[2:end, :] - P[1:(end-1), :])/dx
-        @. Vx[1, :] -= Δt*(P[1, :] - Pin)/(dx/2)
-        @. Vx[end, :] -= Δt*(Pout - P[end, :])/(dx/2)
-        @. Vy[:, 2:(end-1)] -= Δt*(P[:, 2:end] - P[:, 1:(end-1)])/dy
-        @. Vx = ifelse(ωx > 0, Vx, 0.0)
-        @. Vy = ifelse(ωy > 0, Vy, 0.0)
-        t += Δt
+        @. Vx[2:(end-1), :] -= delta_t*(P[2:end, :] - P[1:(end-1), :])/dx
+        @. Vx[1, :] -= delta_t*(P[1, :] - Pin)/(dx/2)
+        @. Vx[end, :] -= delta_t*(Pout - P[end, :])/(dx/2)
+        @. Vy[:, 2:(end-1)] -= delta_t*(P[:, 2:end] - P[:, 1:(end-1)])/dy
+        @. Vx = ifelse(omega_x > 0, Vx, 0.0)
+        @. Vy = ifelse(omega_y > 0, Vy, 0.0)
+        t += delta_t
         # divergence of the fluid flux
-        @. θ̇ =
-            (ωx[2:end, :] * Vx[2:end, :] - ωx[1:(end-1), :] * Vx[1:(end-1), :]) / dx +
-            (ωy[:, 2:end] * Vy[:, 2:end] - ωy[:, 1:(end-1)] * Vy[:, 1:(end-1)]) / dy
+        @. theta =
+            (omega_x[2:end, :] * Vx[2:end, :] - omega_x[1:(end-1), :] * Vx[1:(end-1), :]) /
+            dx +
+            (omega_y[:, 2:end] * Vy[:, 2:end] - omega_y[:, 1:(end-1)] * Vy[:, 1:(end-1)]) /
+            dy
         verbose && @printf(
             "it = %d, t = %1.3f, Δt = %1.3e, max|V| = %1.3f, max|∇⋅(ωV)| = %1.3e\n",
             it,
             t,
-            Δt,
+            delta_t,
             max(maximum(abs, Vx), maximum(abs, Vy)),
-            maximum(abs, θ̇)
+            maximum(abs, theta)
         )
         # update figures
         if do_vis && (it % nvis == 0 || it == nt)
@@ -278,11 +282,11 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
                 (0.5 * (Vx[1:(end-1), :] + Vx[2:end, :]))^2 +
                 (0.5 * (Vy[:, 1:(end-1)] + Vy[:, 2:end]))^2,
             )
-            @. Ωz =
+            @. vort_z =
                 (Vy[2:end, 2:(end-1)] - Vy[1:(end-1), 2:(end-1)]) / dx -
                 (Vx[2:(end-1), 2:end] - Vx[2:(end-1), 1:(end-1)]) / dy
             plt[1][3] = Vc
-            plt[2][3] = Ωz
+            plt[2][3] = vort_z
             plt[3][3] = P
             #display(fig)
             recordframe!(anim)
@@ -292,6 +296,6 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
         mkpath(dirname(abspath(outfile)))
         save(outfile, anim)
     end
-    return (; Vx, Vy, P, θ̇, ωx, ωy, xc, yc, xv, yv, t)
+    return (; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)
 end
 end

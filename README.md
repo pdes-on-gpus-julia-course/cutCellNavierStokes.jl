@@ -29,11 +29,11 @@ using Pkg; Pkg.activate("."); Pkg.instantiate()
 using CutCellNavierStokes
 
 navier_stokes_2d()                                 # default cylinder case, writes results/navier_stokes_2d.mp4
-navier_stokes_2d(; ri = 0.0, η = 1.0, f = 0.1,     # plane Poiseuille flow without visualisation
+navier_stokes_2d(; ri = 0.0, eta = 1.0, f = 0.1,     # plane Poiseuille flow without visualisation
                  nx = 64, ny = 32, nt = 4200, do_vis = false)
 ```
 
-All physics and numerics parameters are keyword arguments, see the docstring of `navier_stokes_2d`. The function returns the final fields `(; Vx, Vy, P, θ̇, ωx, ωy, xc, yc, xv, yv, t)`.
+All physics and numerics parameters are keyword arguments, see the docstring of `navier_stokes_2d`. The function returns the final fields `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)`.
 
 ## Tests
 
