@@ -142,14 +142,32 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
         # velocity diffusion step
         set_ghost_cells!(Vxe, Vye, Vx, Vy)
         # explicit Euler step of the viscous term, using the extended arrays Vxe, Vye for the neighbours
-        @. Vx += Δt * η * (
-            (Vxe[3:end, 2:end-1] - 2 * Vxe[2:end-1, 2:end-1] + Vxe[1:end-2, 2:end-1]) / dx^2 +
-            (Vxe[2:end-1, 3:end] - 2 * Vxe[2:end-1, 2:end-1] + Vxe[2:end-1, 1:end-2]) / dy^2
-        )
-        @. Vy[:, 2:end-1] += Δt * η * (
-            (Vye[3:end, 2:end-1] - 2 * Vye[2:end-1, 2:end-1] + Vye[1:end-2, 2:end-1]) / dx^2 +
-        (Vye[2:end-1, 3:end] - 2 * Vye[2:end-1, 2:end-1] + Vye[2:end-1, 1:end-2]) / dy^2
-        )
+        @. Vx +=
+            Δt *
+            η *
+            (
+                (
+                    Vxe[3:end, 2:(end-1)] - 2 * Vxe[2:(end-1), 2:(end-1)] +
+                    Vxe[1:(end-2), 2:(end-1)]
+                ) / dx^2 +
+                (
+                    Vxe[2:(end-1), 3:end] - 2 * Vxe[2:(end-1), 2:(end-1)] +
+                    Vxe[2:(end-1), 1:(end-2)]
+                ) / dy^2
+            )
+        @. Vy[:, 2:(end-1)] +=
+            Δt *
+            η *
+            (
+                (
+                    Vye[3:end, 2:(end-1)] - 2 * Vye[2:(end-1), 2:(end-1)] +
+                    Vye[1:(end-2), 2:(end-1)]
+                ) / dx^2 +
+                (
+                    Vye[2:(end-1), 3:end] - 2 * Vye[2:(end-1), 2:(end-1)] +
+                    Vye[2:(end-1), 1:(end-2)]
+                ) / dy^2
+            )
         # velocity advection, first order upwind
         set_ghost_cells!(Vxe, Vye, Vx, Vy)
         @. Vyx =
@@ -167,18 +185,22 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
                 Vx[2:end, 2:end]
             )
         # hint: non-conservative form (V⋅∇)V, select the one-sided difference with max(V, 0) and min(V, 0)
-        @. Vx -= Δt * (
-            max(Vx, 0) * (Vxe[2:end-1, 2:end-1] - Vxe[1:end-2, 2:end-1]) / dx +
-            min(Vx, 0) * (Vxe[3:end, 2:end-1] - Vxe[2:end-1, 2:end-1]) / dx +
-            max(Vyx, 0) * (Vxe[2:end-1, 2:end-1] - Vxe[2:end-1, 1:end-2]) / dy +
-            min(Vyx, 0) * (Vxe[2:end-1, 3:end] - Vxe[2:end-1, 2:end-1]) / dy
-        )
-        @. Vy[:, 2:end-1] -= Δt * (
-            max(Vxy, 0) * (Vye[2:end-1, 2:end-1] - Vye[1:end-2, 2:end-1]) / dx +
-            min(Vxy, 0) * (Vye[3:end, 2:end-1] - Vye[2:end-1, 2:end-1]) / dx +
-            max(Vy[:, 2:end-1], 0) * (Vye[2:end-1, 2:end-1] - Vye[2:end-1, 1:end-2]) / dy +
-            min(Vy[:, 2:end-1], 0) * (Vye[2:end-1, 3:end] - Vye[2:end-1, 2:end-1]) / dy
-        )
+        @. Vx -=
+            Δt * (
+                max(Vx, 0) * (Vxe[2:(end-1), 2:(end-1)] - Vxe[1:(end-2), 2:(end-1)]) / dx +
+                min(Vx, 0) * (Vxe[3:end, 2:(end-1)] - Vxe[2:(end-1), 2:(end-1)]) / dx +
+                max(Vyx, 0) * (Vxe[2:(end-1), 2:(end-1)] - Vxe[2:(end-1), 1:(end-2)]) / dy +
+                min(Vyx, 0) * (Vxe[2:(end-1), 3:end] - Vxe[2:(end-1), 2:(end-1)]) / dy
+            )
+        @. Vy[:, 2:(end-1)] -=
+            Δt * (
+                max(Vxy, 0) * (Vye[2:(end-1), 2:(end-1)] - Vye[1:(end-2), 2:(end-1)]) / dx +
+                min(Vxy, 0) * (Vye[3:end, 2:(end-1)] - Vye[2:(end-1), 2:(end-1)]) / dx +
+                max(Vy[:, 2:(end-1)], 0) *
+                (Vye[2:(end-1), 2:(end-1)] - Vye[2:(end-1), 1:(end-2)]) / dy +
+                min(Vy[:, 2:(end-1)], 0) *
+                (Vye[2:(end-1), 3:end] - Vye[2:(end-1), 2:(end-1)]) / dy
+            )
         # pressure Poisson equation, variational immersed boundary (Batty et al., 2007)
         for iter = 1:niter
             # update solution
@@ -186,13 +208,20 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
             @. P += α * DP
 
             # fluid fluxes of the corrected velocity, Dirichlet pressure at the inlet and outlet
-            @. qx[2:end-1, :] = ωx[2:end-1, :] * (Vx[2:end-1, :] - Δt * (P[2:end, :] - P[1:end-1, :]) / dx) # interior
-            @. qy[:, 2:end-1] = ωy[:, 2:end-1] * (Vy[:, 2:end-1] - Δt * (P[:, 2:end] - P[:, 1:end-1]) / dy) # interior
-            @. qx[1, :]       = ωx[1, :]   * (Vx[1, :]   - Δt * (P[1, :] - Pin) / (dx / 2)) # inlet
-            @. qx[end, :]     = ωx[end, :] * (Vx[end, :] - Δt * (Pout - P[end, :]) / (dx / 2)) # outlet
+            @. qx[2:(end-1), :] =
+                ωx[2:(end-1), :] *
+                (Vx[2:(end-1), :] - Δt * (P[2:end, :] - P[1:(end-1), :]) / dx) # interior
+            @. qy[:, 2:(end-1)] =
+                ωy[:, 2:(end-1)] *
+                (Vy[:, 2:(end-1)] - Δt * (P[:, 2:end] - P[:, 1:(end-1)]) / dy) # interior
+            @. qx[1, :] = ωx[1, :] * (Vx[1, :] - Δt * (P[1, :] - Pin) / (dx / 2)) # inlet
+            @. qx[end, :] = ωx[end, :] * (Vx[end, :] - Δt * (Pout - P[end, :]) / (dx / 2)) # outlet
 
             # compute residual
-            @. RP = -((qx[2:end, :] - qx[1:end-1, :]) / dx + (qy[:, 2:end] - qy[:, 1:end-1]) / dy)
+            @. RP = -(
+                (qx[2:end, :] - qx[1:(end-1), :]) / dx +
+                (qy[:, 2:end] - qy[:, 1:(end-1)]) / dy
+            )
 
             # check convergence
             if iter == 1 || iter % nchck == 0
@@ -222,10 +251,10 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
             @. DP = DP * β + ZP
         end
         # velocity correction step, zero velocity inside the cylinder
-        @. Vx[2:end-1, :] -= Δt*(P[2:end, :] - P[1:end-1, :])/dx
-        @. Vx[1, :]       -= Δt*(P[1, :] - Pin)/(dx/2)
-        @. Vx[end, :]     -= Δt*(Pout - P[end, :])/(dx/2)
-        @. Vy[:, 2:end-1] -= Δt*(P[:, 2:end] - P[:, 1:end-1])/dy
+        @. Vx[2:(end-1), :] -= Δt*(P[2:end, :] - P[1:(end-1), :])/dx
+        @. Vx[1, :] -= Δt*(P[1, :] - Pin)/(dx/2)
+        @. Vx[end, :] -= Δt*(Pout - P[end, :])/(dx/2)
+        @. Vy[:, 2:(end-1)] -= Δt*(P[:, 2:end] - P[:, 1:(end-1)])/dy
         @. Vx = ifelse(ωx > 0, Vx, 0.0)
         @. Vy = ifelse(ωy > 0, Vy, 0.0)
         t += Δt
