@@ -6,6 +6,20 @@ using LinearAlgebra
 
 export navier_stokes_2d
 
+# copy the velocities into the extended arrays and set the ghost values
+function set_ghost_cells!(Vxe, Vye, Vx, Vy)
+    @. Vxe[2:(end-1), 2:(end-1)] = Vx
+    @. Vxe[1, 2:(end-1)] = Vx[1, :]
+    @. Vxe[end, 2:(end-1)] = Vx[end, :]
+    @. Vxe[:, 1] = -Vxe[:, 2]
+    @. Vxe[:, end] = -Vxe[:, end-1]
+    @. Vye[2:(end-1), :] = Vy
+    @. Vye[1, :] = Vy[1, :]
+    @. Vye[end, :] = Vy[end, :]
+    return
+end
+
+
 """
     navier_stokes_2d(; kwargs...)
 
@@ -65,18 +79,6 @@ divergence of the fluid flux `θ̇`, the face fluid fractions `ωx`, `ωy`, the 
     # velocities extended with ghost cells: zero gradient at the inlet and outlet, no slip at the walls
     Vxe = zeros(nx+3, ny+2)
     Vye = zeros(nx+2, ny+1)
-    # copy the velocities into the extended arrays and set the ghost values
-    function set_ghost_cells!(Vxe, Vye, Vx, Vy)
-        @. Vxe[2:(end-1), 2:(end-1)] = Vx
-        @. Vxe[1, 2:(end-1)] = Vx[1, :]
-        @. Vxe[end, 2:(end-1)] = Vx[end, :]
-        @. Vxe[:, 1] = -Vxe[:, 2]
-        @. Vxe[:, end] = -Vxe[:, end-1]
-        @. Vye[2:(end-1), :] = Vy
-        @. Vye[1, :] = Vy[1, :]
-        @. Vye[end, :] = Vy[end, :]
-        return
-    end
     # velocities interpolated to the faces of the other component
     Vyx = zeros(nx+1, ny)   # y-velocity on the x-faces
     Vxy = zeros(nx, ny-1)   # x-velocity on the interior y-faces

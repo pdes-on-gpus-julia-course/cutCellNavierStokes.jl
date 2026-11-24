@@ -1,5 +1,8 @@
 using CutCellNavierStokes
 using Test
+using DelimitedFiles
+
+include("reference_case.jl")
 
 # small cases without visualisation, so that the whole suite runs in well under a minute
 quiet = (; do_vis = false, verbose = false)
@@ -25,7 +28,8 @@ quiet = (; do_vis = false, verbose = false)
 
     @testset "cut-cell face fractions" begin
         lx, ly, ri, xi, yi = 20.0, 10.0, 1.0, -5.0, 0.05
-        (; ωx, ωy, xc, yc, xv, yv) = navier_stokes_2d(; lx, ly, ri, xi, yi, nx = 64, ny = 32, nt = 1, quiet...)
+        (; ωx, ωy, xc, yc, xv, yv) =
+            navier_stokes_2d(; lx, ly, ri, xi, yi, nx = 64, ny = 32, nt = 1, quiet...)
         dx, dy = lx / 64, ly / 32
         @test all(0 .<= ωx .<= 1) && all(0 .<= ωy .<= 1)
         # walls are closed
@@ -39,7 +43,7 @@ quiet = (; do_vis = false, verbose = false)
             chord = 2 * sqrt(max(ri^2 - (xv[i] - xi)^2, 0))
             @test sum(1 .- ωx[i, :]) * dy ≈ chord atol = 1e-12
         end
-        for j in 2:(size(ωy, 2)-1)
+        for j = 2:(size(ωy, 2)-1)
             chord = 2 * sqrt(max(ri^2 - (yv[j] - yi)^2, 0))
             @test sum(1 .- ωy[:, j]) * dx ≈ chord atol = 1e-12
         end
@@ -61,15 +65,34 @@ quiet = (; do_vis = false, verbose = false)
 
         @testset "start-up" begin
             # early on the viscous boundary layers have not reached the centreline: Vx = f t there
-            (; Vx, Vy, yc, t) = navier_stokes_2d(; ri = 0.0, lx, ly, η, f, nx = 64, ny = 32, nt = 20, quiet...)
+            (; Vx, Vy, yc, t) = navier_stokes_2d(;
+                ri = 0.0,
+                lx,
+                ly,
+                η,
+                f,
+                nx = 64,
+                ny = 32,
+                nt = 20,
+                quiet...,
+            )
             @test all(isfinite, Vx)
             @test maximum(Vx) ≈ f * t rtol = 1e-3
             @test maximum(abs, Vy) < 1e-6
         end
 
         @testset "steady state" begin
-            (; Vx, Vy, P, θ̇, xc, yc, t) =
-                navier_stokes_2d(; ri = 0.0, lx, ly, η, f, nx = 64, ny = 32, nt = 4200, quiet...)
+            (; Vx, Vy, P, θ̇, xc, yc, t) = navier_stokes_2d(;
+                ri = 0.0,
+                lx,
+                ly,
+                η,
+                f,
+                nx = 64,
+                ny = 32,
+                nt = 4200,
+                quiet...,
+            )
             P_ana = @. f * lx * (1 - (xc + lx / 2) / lx)
             @test t ≈ 100 rtol = 0.05
             # parabolic profile on every x-face, uniform in x
@@ -89,7 +112,8 @@ quiet = (; do_vis = false, verbose = false)
         dy = ly / ny
 
         @testset "projection" begin
-            (; Vx, Vy, P, θ̇, ωx, ωy) = navier_stokes_2d(; lx, ly, nx, ny, nt = 50, εtol, quiet...)
+            (; Vx, Vy, P, θ̇, ωx, ωy) =
+                navier_stokes_2d(; lx, ly, nx, ny, nt = 50, εtol, quiet...)
             @test all(isfinite, Vx) && all(isfinite, Vy) && all(isfinite, P)
             @test maximum(abs, Vx) > 0
             # the fluid flux is divergence-free to the solver tolerance
@@ -106,11 +130,23 @@ quiet = (; do_vis = false, verbose = false)
 
         @testset "mirror symmetry" begin
             # a centred cylinder keeps the flow symmetric about the channel axis
-            (; Vx, Vy, P) = navier_stokes_2d(; lx, ly, yi = 0.0, nx, ny, nt = 50, εtol, quiet...)
+            (; Vx, Vy, P) =
+                navier_stokes_2d(; lx, ly, yi = 0.0, nx, ny, nt = 50, εtol, quiet...)
             scale = maximum(abs, Vx)
             @test maximum(abs, Vx .- reverse(Vx; dims = 2)) / scale < 1e-4
             @test maximum(abs, Vy .+ reverse(Vy; dims = 2)) / scale < 1e-4
             @test maximum(abs, P .- reverse(P; dims = 2)) / maximum(abs, P) < 1e-4
+        end
+    end
+
+    @testset "regression: full fields" begin
+        # compares against stored fields, regenerate with test/generate_reference.jl
+        (; Vx, Vy, P) = navier_stokes_2d(; REF_CASE...)
+        refdir = joinpath(@__DIR__, "reference")
+        for (name, field) in (("Vx", Vx), ("Vy", Vy), ("P", P))
+            ref = readdlm(joinpath(refdir, "$name.txt"), Float64)
+            @test size(field) == size(ref)
+            @test maximum(abs, field .- ref) / maximum(abs, ref) < 1e-10
         end
     end
 end
