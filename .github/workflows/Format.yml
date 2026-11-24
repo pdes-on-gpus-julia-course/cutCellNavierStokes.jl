@@ -1,0 +1,29 @@
+name: Format
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+
+jobs:
+  format:
+    name: JuliaFormatter check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1.12'
+      - name: Install JuliaFormatter
+        run: julia --startup-file=no -e 'using Pkg; Pkg.add(name = "JuliaFormatter", version = "2")'
+      - name: Check formatting
+        run: julia --startup-file=no -m JuliaFormatter --check --diff .
