@@ -1,10 +1,15 @@
 module CutCellNavierStokes
 
+include("potentials.jl")
+using .BoundaryPotentials
+
 using CairoMakie
 using Printf
 using LinearAlgebra
 
 export navier_stokes_2d
+export cylinder,
+    ellipse, rectangle, triangle, no_body, body_union, body_intersection, complement
 
 # copy the velocities into the extended arrays and set the ghost values
 function set_ghost_cells!(Vxe, Vye, Vx, Vy)
@@ -19,14 +24,65 @@ function set_ghost_cells!(Vxe, Vye, Vx, Vy)
     return
 end
 
+"""
+    face_fraction(phi, ax, ay, bx, by; nsub = 8)
+
+Fluid fraction of the face from `(ax, ay)` to `(bx, by)` for the potential `phi` (fluid where
+`phi > 0`). 
+
+We're assuming here the boundary doesnt cross a voxel face more than once. Should be accurate as long as the grid spacing is small enough.
+"""
+function face_fraction(phi, ax, ay, bx, by; nsub = 8)
+    p(s) = phi(ax + s * (bx - ax), ay + s * (by - ay)) #Helper function, parametrixes the potential along the voxel face
+    frac = 0.0
+    s0, f0 = 0.0, p(0.0)
+    for k = 1:nsub
+        s1 = k / nsub
+        f1 = p(s1)
+        if f0 > 0 && f1 > 0
+            frac += s1 - s0
+        elseif (f0 > 0) != (f1 > 0) #Check where the crossing took place in this subsection
+            lo, hi, flo = s0, s1, f0
+            while hi - lo > 4 * eps(hi)
+                m = (lo + hi) / 2
+                fm = p(m)
+                if (fm > 0) == (flo > 0)
+                    lo, flo = m, fm
+                else
+                    hi = m
+                end
+            end
+            sstar = (lo + hi) / 2
+            frac += f0 > 0 ? sstar - s0 : s1 - sstar
+        end
+        s0, f0 = s1, f1
+    end
+    return frac
+end
+
+# fluid fractions of the faces for the body described by `potential`, zero on the walls
+function get_omega(nx, ny, xv, yv, potential)
+    omega_x =
+        [face_fraction(potential, xv[i], yv[j], xv[i], yv[j+1]) for i = 1:(nx+1), j = 1:ny]
+    omega_y =
+        [face_fraction(potential, xv[i], yv[j], xv[i+1], yv[j]) for i = 1:nx, j = 1:(ny+1)]
+    @. omega_y[:, 1] = 0
+    @. omega_y[:, end] = 0
+    return omega_x, omega_y
+end
 
 """
     navier_stokes_2d(; kwargs...)
 
-Solve the 2D incompressible Navier-Stokes equations in a channel with an immersed cylinder
+Solve the 2D incompressible Navier-Stokes equations in a channel with an immersed rigid body
 (Chorin projection, variational cut cells). The flow is driven by the pressure drop `f * lx`.
 
-Physics keywords: `lx`, `ly`, `ri`, `xi`, `yi`, `eta`, `f`, `Pout`.
+The body is given by `potential(x, y)`: fluid where `potential > 0`, solid where `potential <= 0`.
+Predefined potentials: `cylinder`, `ellipse`, `rectangle`, `triangle`, `no_body`, combined with `body_union`,
+`body_intersection` and `complement`. The default is a cylinder of radius 1 at `(-lx/4, 0.05)`,
+slightly off the centreline to trigger vortex shedding.
+
+Physics keywords: `lx`, `ly`, `potential`, `eta`, `f`, `Pout`.
 Numerics keywords: `nx`, `ny`, `nt`, `nvis`, `eps_tol`, `niter`, `nchck`, `ndrel`.
 Output keywords: `do_vis` (figure and animation saved to `outfile`), `verbose` (per-step log).
 
@@ -37,12 +93,10 @@ divergence of the fluid flux `theta`, the face fluid fractions `omega_x`, `omega
     # physics
     lx = 20.0,       # domain length
     ly = 10.0,       # domain height
-    ri = 1.0,        # cylinder radius, ri = 0 removes the cylinder
-    xi = -lx / 4,    # cylinder centre x
-    yi = 0.05,       # cylinder centre y, slightly off the centreline to trigger vortex shedding
     eta = 1e-3,        # fluid viscosity, density ρ = 1
     f = 1.0,         # pressure gradient in the x direction
     Pout = 0.0,      # outlet pressure
+    potential = cylinder(-lx / 4, 0.05, 1.0), # body, fluid where potential > 0
     # numerics
     nx = 256,
     ny = 128,
@@ -85,21 +139,12 @@ divergence of the fluid flux `theta`, the face fluid fractions `omega_x`, `omega
     # fluid fluxes through the faces
     qx = zeros(nx+1, ny)
     qy = zeros(nx, ny+1)
-    # water volume fractions of the faces, zero on the walls
-    omega_x = zeros(nx+1, ny)
-    omega_y = zeros(nx, ny+1)
     # vorticity in the interior vertices and velocity magnitude in cell centres
     vort_z = zeros(nx-1, ny-1)
     Vc = zeros(nx, ny)
-    # face fractions outside of the cylinder, from the half-chords of the cylinder along the faces
-    hx = @. sqrt(max(ri^2 - (xv - xi)^2, 0))
-    hy = @. sqrt(max(ri^2 - (yv - yi)^2, 0))
-    @. omega_x = 1 - max(min(yc' + dy / 2, yi + hx) - max(yc' - dy / 2, yi - hx), 0) / dy
-    @. omega_y = 1 - max(min(xc + dx / 2, xi + hy') - max(xc - dx / 2, xi - hy'), 0) / dx
-    @. omega_y[:, 1] = 0
-    @. omega_y[:, end] = 0
+    omega_x, omega_y = get_omega(nx, ny, xv, yv, potential)
     # preconditioner: 2 / Gershgorin row sum of the weighted Poisson operator, scaled by delta_t in the iterations
-    # zero in the cells completely covered by the cylinder
+    # zero in the cells completely covered by the body
     @. QP =
         (omega_x[1:(end-1), :] + omega_x[2:end, :]) / dx^2 +
         (omega_y[:, 1:(end-1)] + omega_y[:, 2:end]) / dy^2
@@ -126,8 +171,20 @@ divergence of the fluid flux `theta`, the face fluid fractions `omega_x`, `omega
             ),
             heatmap!(ax[3], xc, yc, P; colormap = :roma),
         )
+        # body outline: zero level of the potential
+        phi_c = potential.(xc, yc')
         for i = 1:3
-            poly!(ax[i], Circle(Point2f(xi, yi), ri); color = :white)
+            if any(<=(0), phi_c) && any(>(0), phi_c)
+                contour!(
+                    ax[i],
+                    xc,
+                    yc,
+                    phi_c;
+                    levels = [0.0],
+                    color = :white,
+                    linewidth = 2,
+                )
+            end
             Colorbar(fig[i, 1][1, 2], plt[i])
         end
         display(fig)
@@ -254,7 +311,7 @@ divergence of the fluid flux `theta`, the face fluid fractions `omega_x`, `omega
             # update search vector
             @. DP = DP * beta + ZP
         end
-        # velocity correction step, zero velocity inside the cylinder
+        # velocity correction step, zero velocity inside the body
         @. Vx[2:(end-1), :] -= delta_t*(P[2:end, :] - P[1:(end-1), :])/dx
         @. Vx[1, :] -= delta_t*(P[1, :] - Pin)/(dx/2)
         @. Vx[end, :] -= delta_t*(Pout - P[end, :])/(dx/2)

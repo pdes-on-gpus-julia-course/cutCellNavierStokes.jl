@@ -28,8 +28,15 @@ quiet = (; do_vis = false, verbose = false)
 
     @testset "cut-cell face fractions" begin
         lx, ly, ri, xi, yi = 20.0, 10.0, 1.0, -5.0, 0.05
-        (; omega_x, omega_y, xc, yc, xv, yv) =
-            navier_stokes_2d(; lx, ly, ri, xi, yi, nx = 64, ny = 32, nt = 1, quiet...)
+        (; omega_x, omega_y, xc, yc, xv, yv) = navier_stokes_2d(;
+            lx,
+            ly,
+            potential = cylinder(xi, yi, ri),
+            nx = 64,
+            ny = 32,
+            nt = 1,
+            quiet...,
+        )
         dx, dy = lx / 64, ly / 32
         @test all(0 .<= omega_x .<= 1) && all(0 .<= omega_y .<= 1)
         # walls are closed
@@ -48,8 +55,63 @@ quiet = (; do_vis = false, verbose = false)
             @test sum(1 .- omega_y[:, j]) * dx ≈ chord atol = 1e-12
         end
         # no cylinder: everything open except the walls
-        r0 = navier_stokes_2d(; ri = 0.0, nx = 32, ny = 16, nt = 1, quiet...)
+        r0 = navier_stokes_2d(; potential = no_body(), nx = 32, ny = 16, nt = 1, quiet...)
         @test all(r0.omega_x .== 1) && all(r0.omega_y[:, 2:(end-1)] .== 1)
+    end
+
+    @testset "potentials" begin
+        # sign convention: fluid > 0, solid <= 0
+        @test cylinder(0.0, 0.0, 1.0)(0.0, 0.0) < 0 && cylinder(0.0, 0.0, 1.0)(2.0, 0.0) > 0
+        @test ellipse(0.0, 0.0, 2.0, 1.0)(1.5, 0.0) < 0 &&
+              ellipse(0.0, 0.0, 2.0, 1.0)(0.0, 1.5) > 0
+        @test rectangle(0.0, 0.0, 2.0, 1.0)(0.9, 0.4) < 0
+        @test rectangle(0.0, 0.0, 2.0, 1.0)(4.0, 0.0) ≈ 3.0  # signed distance
+        @test no_body()(0.3, -0.7) > 0
+        for tri in
+            (triangle(0.0, 0.0, 2.0, 0.0, 0.0, 2.0), triangle(0.0, 0.0, 0.0, 2.0, 2.0, 0.0))
+            @test tri(0.5, 0.5) < 0 && tri(1.5, 1.5) > 0 && tri(-1.0, 0.5) ≈ 1.0
+        end
+        u = body_union(cylinder(-1.0, 0.0, 0.5), cylinder(1.0, 0.0, 0.5))
+        @test u(-1.0, 0.0) < 0 && u(1.0, 0.0) < 0 && u(0.0, 0.0) > 0
+        n = body_intersection(cylinder(-0.5, 0.0, 1.0), cylinder(0.5, 0.0, 1.0))
+        @test n(0.0, 0.0) < 0 && n(-1.2, 0.0) > 0
+        @test complement(no_body())(0.0, 0.0) < 0
+
+        # face fractions of a rectangle equal its exact overlap with each face
+        lx, ly, nx, ny = 20.0, 10.0, 64, 32
+        rx, ry, wx, wy = -3.1, 0.37, 2.3, 1.7
+        (; omega_x, omega_y, xv, yv) = navier_stokes_2d(;
+            lx,
+            ly,
+            potential = rectangle(rx, ry, wx, wy),
+            nx,
+            ny,
+            nt = 1,
+            quiet...,
+        )
+        dx, dy = lx / nx, ly / ny
+        overlap(a, b, c, d) = max(min(b, d) - max(a, c), 0)
+        for i = 1:(nx+1), j = 1:ny
+            closed =
+                abs(xv[i] - rx) < wx / 2 ?
+                overlap(yv[j], yv[j+1], ry - wy / 2, ry + wy / 2) / dy : 0.0
+            @test omega_x[i, j] ≈ 1 - closed atol = 1e-12
+        end
+        for i = 1:nx, j = 2:ny
+            closed =
+                abs(yv[j] - ry) < wy / 2 ?
+                overlap(xv[i], xv[i+1], rx - wx / 2, rx + wx / 2) / dx : 0.0
+            @test omega_y[i, j] ≈ 1 - closed atol = 1e-12
+        end
+
+        # two bodies: flow runs, is divergence-free and conserves mass
+        two = body_union(cylinder(-5.0, 1.5, 0.8), rectangle(-2.0, -1.5, 1.0, 1.0))
+        r = navier_stokes_2d(; potential = two, nx, ny, nt = 20, quiet...)
+        @test all(isfinite, r.Vx) && all(isfinite, r.P)
+        @test all(0 .<= r.omega_x .<= 1) && all(0 .<= r.omega_y .<= 1)
+        @test maximum(abs, r.theta) < 1e-5
+        Q = vec(sum(r.omega_x .* r.Vx; dims = 2)) .* dy
+        @test maximum(abs, Q .- Q[1]) / Q[1] < 1e-3
     end
 
     @testset "fluid at rest without forcing" begin
@@ -67,7 +129,7 @@ quiet = (; do_vis = false, verbose = false)
         @testset "start-up" begin
             # early on the viscous boundary layers have not reached the centreline: Vx = f t there
             (; Vx, Vy, yc, t) = navier_stokes_2d(;
-                ri = 0.0,
+                potential = no_body(),
                 lx,
                 ly,
                 eta,
@@ -84,7 +146,7 @@ quiet = (; do_vis = false, verbose = false)
 
         @testset "steady state" begin
             (; Vx, Vy, P, theta, xc, yc, t) = navier_stokes_2d(;
-                ri = 0.0,
+                potential = no_body(),
                 lx,
                 ly,
                 eta,
@@ -131,8 +193,16 @@ quiet = (; do_vis = false, verbose = false)
 
         @testset "mirror symmetry" begin
             # a centred cylinder keeps the flow symmetric about the channel axis
-            (; Vx, Vy, P) =
-                navier_stokes_2d(; lx, ly, yi = 0.0, nx, ny, nt = 50, eps_tol, quiet...)
+            (; Vx, Vy, P) = navier_stokes_2d(;
+                lx,
+                ly,
+                potential = cylinder(-5.0, 0.0, 1.0),
+                nx,
+                ny,
+                nt = 50,
+                eps_tol,
+                quiet...,
+            )
             scale = maximum(abs, Vx)
             @test maximum(abs, Vx .- reverse(Vx; dims = 2)) / scale < 1e-4
             @test maximum(abs, Vy .+ reverse(Vy; dims = 2)) / scale < 1e-4
