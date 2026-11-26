@@ -34,3 +34,7 @@ JuliaLocalPreferences.toml
 # temporary and swap files
 *.tmp
 *.swp
+
+# output of the cluster jobs (scripts/sbatch_daint.sh), written to the submission directory
+cutcell.*.o
+cutcell.*.e

@@ -3,26 +3,320 @@ module CutCellNavierStokes
 include("potentials.jl")
 using .BoundaryPotentials
 
+using Preferences
+
+# Backend of the kernels, fixed when the package is precompiled: "Threads" (default, CPU) or
+# "CUDA" (Nvidia GPU). Set with `CutCellNavierStokes.set_backend("CUDA")`, which writes the
+# preference to LocalPreferences.toml of the active project; a change takes effect after
+# restarting Julia (the package is then precompiled again).
+const BACKENDS = ("Threads", "CUDA")
+const BACKEND = @load_preference("backend", "Threads")
+BACKEND in BACKENDS || error(
+    "unknown backend \"$BACKEND\" in the preferences of CutCellNavierStokes, use one of $BACKENDS",
+)
+
+# CUDA is loaded before ParallelStencil so that ParallelStencil's CUDA extension is active
+@static if BACKEND == "CUDA"
+    using CUDA
+end
+using ParallelStencil
+# Bounds checks: each kernel body is wrapped in @inbounds. ParallelStencil's own
+# `inbounds = true` is not used: with Threads (v0.17) it puts @inbounds around the
+# Threads.@threads loop, outside the closure holding the loop body, where it has no effect.
+# Julia started with --check-bounds=yes (as Pkg.test does) ignores @inbounds, so the tests
+# catch out-of-bounds indices in the kernels
+@static if BACKEND == "CUDA"
+    @init_parallel_stencil(CUDA, Float64, 2, inbounds = false)
+else
+    @init_parallel_stencil(Threads, Float64, 2, inbounds = false)
+end
+
+# Launch of a kernel over explicit index ranges: ParallelStencil's `@parallel ranges kernelcall`
+# with its handling of memory-optimised and double-buffered kernels switched off. Left on
+# (the default of v0.17), that handling adds closures assigning to the kernel arguments at
+# every launch; they never run for the `@parallel_indices` kernels used here, but they make
+# Julia box every variable passed to a kernel, so that the whole solver loop is type-unstable.
+macro launch(ranges, kernelcall)
+    return esc(:(@parallel memopt = false swap_double_buffers = false $ranges $kernelcall))
+end
+
 using CairoMakie
 using Printf
 using LinearAlgebra
+
+# With the Threads backend BLAS runs on one thread, for the whole Julia session. The only BLAS
+# calls of the solver are two dot products every `ndrel` pressure iterations; with the 8
+# default OpenBLAS threads next to the Julia threads of the kernels, the default case
+# (256 x 128) ran 2 (one Julia thread) to 17 (four) times slower on the Apple M1 Pro. On the
+# GPU the dot products run in cuBLAS and the setting is left alone.
+function __init__()
+    @static if BACKEND == "Threads"
+        BLAS.set_num_threads(1)
+    end
+    return
+end
 
 export navier_stokes_2d
 export cylinder,
     ellipse, rectangle, triangle, no_body, body_union, body_intersection, complement
 
-# copy the velocities into the extended arrays and set the ghost values
-function set_ghost_cells!(Vxe, Vye, Vx, Vy)
-    @. Vxe[2:(end-1), 2:(end-1)] = Vx
-    @. Vxe[1, 2:(end-1)] = Vx[1, :]
-    @. Vxe[end, 2:(end-1)] = Vx[end, :]
-    @. Vxe[:, 1] = -Vxe[:, 2]
-    @. Vxe[:, end] = -Vxe[:, end-1]
-    @. Vye[2:(end-1), :] = Vy
-    @. Vye[1, :] = Vy[1, :]
-    @. Vye[end, :] = Vy[end, :]
+"""
+    CutCellNavierStokes.set_backend(backend)
+
+Select the backend of the kernels, `"Threads"` (CPU, default) or `"CUDA"` (Nvidia GPU). The
+choice is stored in LocalPreferences.toml of the active project and takes effect after
+restarting Julia.
+"""
+function set_backend(backend::AbstractString)
+    backend in BACKENDS ||
+        throw(ArgumentError("unknown backend \"$backend\", use one of $BACKENDS"))
+    @set_preferences!("backend" => String(backend))
+    if backend != BACKEND
+        @info "CutCellNavierStokes backend set to $backend, restart Julia to use it"
+    end
+    return backend
+end
+
+"""
+    CutCellNavierStokes.backend_info()
+
+Backend of this session as a string: thread count for Threads, device name for CUDA.
+"""
+function backend_info()
+    @static if BACKEND == "CUDA"
+        return "CUDA, device: $(CUDA.name(CUDA.device()))"
+    else
+        return "Threads, $(Threads.nthreads()) Julia threads"
+    end
+end
+
+# ghost values of the velocities: zero gradient at the inlet and outlet, no slip (mirrored
+# Vx) at the walls; the Vy ghost rows beyond the walls are not used and stay zero.
+# The inlet/outlet ghosts are set first, then the wall ghosts of Vx, corners included
+@parallel_indices (iy) function set_ghosts_inlet_outlet!(Vx, Vy)
+    @inbounds begin
+        if 2 <= iy <= size(Vx, 2) - 1
+            Vx[1, iy] = Vx[2, iy]
+            Vx[size(Vx, 1), iy] = Vx[size(Vx, 1)-1, iy]
+        end
+        Vy[1, iy] = Vy[2, iy]
+        Vy[size(Vy, 1), iy] = Vy[size(Vy, 1)-1, iy]
+    end
     return
 end
+
+@parallel_indices (ix) function set_ghosts_walls!(Vx)
+    @inbounds begin
+        Vx[ix, 1] = -Vx[ix, 2]
+        Vx[ix, size(Vx, 2)] = -Vx[ix, size(Vx, 2)-1]
+    end
+    return
+end
+
+function set_ghost_cells!(Vx, Vy)
+    @launch (1:size(Vy, 2)) set_ghosts_inlet_outlet!(Vx, Vy)
+    @launch (1:size(Vx, 1)) set_ghosts_walls!(Vx)
+    return
+end
+
+# ghost values of the pressure: Dirichlet Pin and Pout on the inlet and outlet faces,
+# zero gradient at the walls (no effect on the result: the wall faces have omega_y = 0)
+@parallel_indices (iy) function set_pressure_ghosts_inlet_outlet!(P, Pin, Pout)
+    @inbounds begin
+        P[1, iy] = 2 * Pin - P[2, iy]
+        P[size(P, 1), iy] = 2 * Pout - P[size(P, 1)-1, iy]
+    end
+    return
+end
+
+@parallel_indices (ix) function set_pressure_ghosts_walls!(P)
+    @inbounds begin
+        P[ix, 1] = P[ix, 2]
+        P[ix, size(P, 2)] = P[ix, size(P, 2)-1]
+    end
+    return
+end
+
+function set_pressure_ghosts!(P, Pin, Pout)
+    @launch (2:(size(P, 2)-1)) set_pressure_ghosts_inlet_outlet!(P, Pin, Pout)
+    @launch (1:size(P, 1)) set_pressure_ghosts_walls!(P)
+    return
+end
+
+# Kernels of the time step, one per broadcast statement of the broadcasting version in
+# test/broadcast_reference.jl, with the same arithmetic (the velocity correction and its
+# mask share one kernel per component). Index (ix, iy) runs over the updated values; the
+# inner values of P, Vx and Vy are at offset +1 in both directions (ghost layer), the
+# interior y-faces of Vy at (+1, +2). The kernels over the interior y-faces (ny - 1 rows)
+# and vertices are not launched when that range is empty (ny = 1), which the CUDA launch
+# configuration of ParallelStencil does not handle.
+
+# explicit Euler step of the viscous term, into the second buffers
+@parallel_indices (ix, iy) function viscous_step_x!(Vx2, Vx, delta_t, eta, dx, dy)
+    @inbounds Vx2[ix+1, iy+1] =
+        Vx[ix+1, iy+1] +
+        delta_t *
+        eta *
+        (
+            (Vx[ix+2, iy+1] - 2 * Vx[ix+1, iy+1] + Vx[ix, iy+1]) / dx^2 +
+            (Vx[ix+1, iy+2] - 2 * Vx[ix+1, iy+1] + Vx[ix+1, iy]) / dy^2
+        )
+    return
+end
+
+@parallel_indices (ix, iy) function viscous_step_y!(Vy2, Vy, delta_t, eta, dx, dy)
+    @inbounds Vy2[ix+1, iy+2] =
+        Vy[ix+1, iy+2] +
+        delta_t *
+        eta *
+        (
+            (Vy[ix+2, iy+2] - 2 * Vy[ix+1, iy+2] + Vy[ix, iy+2]) / dx^2 +
+            (Vy[ix+1, iy+3] - 2 * Vy[ix+1, iy+2] + Vy[ix+1, iy+1]) / dy^2
+        )
+    return
+end
+
+# y-velocity on the x-faces
+@parallel_indices (ix, iy) function interpolate_Vyx!(Vyx, Vy)
+    @inbounds Vyx[ix, iy] =
+        0.25 * (Vy[ix, iy+1] + Vy[ix+1, iy+1] + Vy[ix, iy+2] + Vy[ix+1, iy+2])
+    return
+end
+
+# x-velocity on the interior y-faces
+@parallel_indices (ix, iy) function interpolate_Vxy!(Vxy, Vx)
+    @inbounds Vxy[ix, iy] =
+        0.25 * (Vx[ix+1, iy+1] + Vx[ix+2, iy+1] + Vx[ix+1, iy+2] + Vx[ix+2, iy+2])
+    return
+end
+
+# first order upwind advection, non-conservative form (V⋅∇)V, into the second buffers
+@parallel_indices (ix, iy) function advection_step_x!(Vx2, Vx, Vyx, delta_t, dx, dy)
+    @inbounds Vx2[ix+1, iy+1] =
+        Vx[ix+1, iy+1] -
+        delta_t * (
+            max(Vx[ix+1, iy+1], 0) * (Vx[ix+1, iy+1] - Vx[ix, iy+1]) / dx +
+            min(Vx[ix+1, iy+1], 0) * (Vx[ix+2, iy+1] - Vx[ix+1, iy+1]) / dx +
+            max(Vyx[ix, iy], 0) * (Vx[ix+1, iy+1] - Vx[ix+1, iy]) / dy +
+            min(Vyx[ix, iy], 0) * (Vx[ix+1, iy+2] - Vx[ix+1, iy+1]) / dy
+        )
+    return
+end
+
+@parallel_indices (ix, iy) function advection_step_y!(Vy2, Vy, Vxy, delta_t, dx, dy)
+    @inbounds Vy2[ix+1, iy+2] =
+        Vy[ix+1, iy+2] -
+        delta_t * (
+            max(Vxy[ix, iy], 0) * (Vy[ix+1, iy+2] - Vy[ix, iy+2]) / dx +
+            min(Vxy[ix, iy], 0) * (Vy[ix+2, iy+2] - Vy[ix+1, iy+2]) / dx +
+            max(Vy[ix+1, iy+2], 0) * (Vy[ix+1, iy+2] - Vy[ix+1, iy+1]) / dy +
+            min(Vy[ix+1, iy+2], 0) * (Vy[ix+1, iy+3] - Vy[ix+1, iy+2]) / dy
+        )
+    return
+end
+
+# pressure update along the search vector
+@parallel_indices (ix, iy) function update_pressure!(P, DP, alpha)
+    @inbounds P[ix+1, iy+1] += alpha * DP[ix, iy]
+    return
+end
+
+# fluid fluxes of the corrected velocity, zero through the walls (omega_y = 0)
+@parallel_indices (ix, iy) function flux_x!(qx, Vx, P, omega_x, delta_t, dx)
+    @inbounds qx[ix, iy] =
+        omega_x[ix, iy] * (Vx[ix+1, iy+1] - delta_t * (P[ix+1, iy+1] - P[ix, iy+1]) / dx)
+    return
+end
+
+@parallel_indices (ix, iy) function flux_y!(qy, Vy, P, omega_y, delta_t, dy)
+    @inbounds qy[ix, iy] =
+        omega_y[ix, iy] * (Vy[ix+1, iy+1] - delta_t * (P[ix+1, iy+1] - P[ix+1, iy]) / dy)
+    return
+end
+
+# continuity residual
+@parallel_indices (ix, iy) function residual!(RP, qx, qy, dx, dy)
+    @inbounds RP[ix, iy] =
+        -((qx[ix+1, iy] - qx[ix, iy]) / dx + (qy[ix, iy+1] - qy[ix, iy]) / dy)
+    return
+end
+
+# save the preconditioned residual
+@parallel_indices (ix, iy) function save_residual!(ZP0, ZP)
+    @inbounds ZP0[ix, iy] = ZP[ix, iy]
+    return
+end
+
+# preconditioned residual
+@parallel_indices (ix, iy) function precondition!(ZP, QP, RP, delta_t)
+    @inbounds ZP[ix, iy] = QP[ix, iy] * RP[ix, iy] / delta_t
+    return
+end
+
+# change of the preconditioned residual since it was saved
+@parallel_indices (ix, iy) function residual_change!(ZP0, ZP)
+    @inbounds ZP0[ix, iy] = ZP[ix, iy] - ZP0[ix, iy]
+    return
+end
+
+# search vector
+@parallel_indices (ix, iy) function update_search!(DP, ZP, beta)
+    @inbounds DP[ix, iy] = DP[ix, iy] * beta + ZP[ix, iy]
+    return
+end
+
+# velocity correction, then zero velocity inside the body; the wall faces of Vy are included
+# and reset to zero by the mask (omega_y = 0 on the walls)
+@parallel_indices (ix, iy) function correct_Vx!(Vx, P, omega_x, delta_t, dx)
+    @inbounds begin
+        Vx[ix+1, iy+1] -= delta_t * (P[ix+1, iy+1] - P[ix, iy+1]) / dx
+        Vx[ix+1, iy+1] = ifelse(omega_x[ix, iy] > 0, Vx[ix+1, iy+1], 0.0)
+    end
+    return
+end
+
+@parallel_indices (ix, iy) function correct_Vy!(Vy, P, omega_y, delta_t, dy)
+    @inbounds begin
+        Vy[ix+1, iy+1] -= delta_t * (P[ix+1, iy+1] - P[ix+1, iy]) / dy
+        Vy[ix+1, iy+1] = ifelse(omega_y[ix, iy] > 0, Vy[ix+1, iy+1], 0.0)
+    end
+    return
+end
+
+# divergence of the fluid flux
+@parallel_indices (ix, iy) function divergence!(theta, Vx, Vy, omega_x, omega_y, dx, dy)
+    @inbounds theta[ix, iy] =
+        (omega_x[ix+1, iy] * Vx[ix+2, iy+1] - omega_x[ix, iy] * Vx[ix+1, iy+1]) / dx +
+        (omega_y[ix, iy+1] * Vy[ix+1, iy+2] - omega_y[ix, iy] * Vy[ix+1, iy+1]) / dy
+    return
+end
+
+# visualisation: velocity magnitude in the cell centres
+@parallel_indices (ix, iy) function velocity_magnitude!(Vc, Vx, Vy)
+    @inbounds Vc[ix, iy] = sqrt(
+        (0.5 * (Vx[ix+1, iy+1] + Vx[ix+2, iy+1]))^2 +
+        (0.5 * (Vy[ix+1, iy+1] + Vy[ix+1, iy+2]))^2,
+    )
+    return
+end
+
+# visualisation: vorticity in the interior vertices
+@parallel_indices (ix, iy) function vorticity!(vort_z, Vx, Vy, dx, dy)
+    @inbounds vort_z[ix, iy] =
+        (Vy[ix+2, iy+2] - Vy[ix+1, iy+2]) / dx - (Vx[ix+2, iy+2] - Vx[ix+2, iy+1]) / dy
+    return
+end
+
+# velocity magnitude and vorticity for the figures, on the device
+function vis_fields!(Vc, vort_z, Vx, Vy, dx, dy)
+    nx, ny = size(Vc)
+    @launch (1:nx, 1:ny) velocity_magnitude!(Vc, Vx, Vy)
+    nx > 1 && ny > 1 && @launch (1:(nx-1), 1:(ny-1)) vorticity!(vort_z, Vx, Vy, dx, dy)
+    return
+end
+
+# inner values of a field with ghost layer, as a plain host Array
+host_inner(A) = Array(A)[2:(end-1), 2:(end-1)]
 
 """
     face_fraction(phi, ax, ay, bx, by; nsub = 8)
@@ -88,6 +382,9 @@ Output keywords: `do_vis` (figure and animation saved to `outfile`), `verbose` (
 
 Returns a named tuple `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)` with the final fields, the
 divergence of the fluid flux `theta`, the face fluid fractions `omega_x`, `omega_y`, the grid and the final time.
+The fields are plain `Array`s on the host, whatever the backend.
+
+The kernels run on the backend selected with [`CutCellNavierStokes.set_backend`](@ref).
 """
 @views function navier_stokes_2d(;
     # physics
@@ -120,39 +417,50 @@ divergence of the fluid flux `theta`, the face fluid fractions `omega_x`, `omega
     yc = LinRange(-ly/2+dy/2, ly/2-dy/2, ny)
     xv = LinRange(-lx/2, lx/2, nx+1)
     yv = LinRange(-ly/2, ly/2, ny+1)
-    # initialisation
-    P = zeros(nx, ny)     # pressure
-    Vx = zeros(nx+1, ny)   # x-velocity, boundary faces included: inflow and outflow
-    Vy = zeros(nx, ny+1)   # y-velocity, zero on the walls
-    DP = zeros(nx, ny)     # pressure search vector
-    RP = zeros(nx, ny)     # continuity residual
-    ZP = zeros(nx, ny)     # preconditioned residual
-    ZP0 = zeros(nx, ny)     # preconditioned residual history
-    QP = zeros(nx, ny)     # preconditioner
-    theta = zeros(nx, ny)     # velocity divergence
-    # velocities extended with ghost cells: zero gradient at the inlet and outlet, no slip at the walls
-    Vxe = zeros(nx+3, ny+2)
-    Vye = zeros(nx+2, ny+1)
+    # initialisation, all fields on the device of the backend
+    # P, Vx and Vy carry one layer of ghost values on every side: the inner values are
+    # P[2:end-1, 2:end-1] (nx, ny), Vx[2:end-1, 2:end-1] (nx+1, ny), Vy[2:end-1, 2:end-1] (nx, ny+1).
+    # Each velocity is one larger than P in its own direction; the Vy rows beyond the walls
+    # are never read and only keep this layout uniform
+    Vx = @zeros(nx+3, ny+2)  # x-velocity, boundary faces included: inflow and outflow
+    Vy = @zeros(nx+2, ny+3)  # y-velocity, zero on the walls
+    # second velocity buffers: the viscous and advection steps write here, then swap
+    Vx2 = @zeros(nx+3, ny+2)
+    Vy2 = @zeros(nx+2, ny+3)
+    DP = @zeros(nx, ny)     # pressure search vector
+    RP = @zeros(nx, ny)     # continuity residual
+    ZP = @zeros(nx, ny)     # preconditioned residual
+    ZP0 = @zeros(nx, ny)     # preconditioned residual history
+    theta = @zeros(nx, ny)     # velocity divergence
     # velocities interpolated to the faces of the other component
-    Vyx = zeros(nx+1, ny)   # y-velocity on the x-faces
-    Vxy = zeros(nx, ny-1)   # x-velocity on the interior y-faces
+    Vyx = @zeros(nx+1, ny)   # y-velocity on the x-faces
+    Vxy = @zeros(nx, ny-1)   # x-velocity on the interior y-faces
     # fluid fluxes through the faces
-    qx = zeros(nx+1, ny)
-    qy = zeros(nx, ny+1)
-    # vorticity in the interior vertices and velocity magnitude in cell centres
-    vort_z = zeros(nx-1, ny-1)
-    Vc = zeros(nx, ny)
+    qx = @zeros(nx+1, ny)
+    qy = @zeros(nx, ny+1)
+    # face fractions from the user's potential, computed once on the host
     omega_x, omega_y = get_omega(nx, ny, xv, yv, potential)
     # preconditioner: 2 / Gershgorin row sum of the weighted Poisson operator, scaled by delta_t in the iterations
-    # zero in the cells completely covered by the body
-    @. QP =
+    # zero in the cells completely covered by the body; computed on the host
+    QP_h = zeros(nx, ny)
+    @. QP_h =
         (omega_x[1:(end-1), :] + omega_x[2:end, :]) / dx^2 +
         (omega_y[:, 1:(end-1)] + omega_y[:, 2:end]) / dy^2
-    @. QP = ifelse(QP > 0, inv(QP), 0.0)
-    # initial guess: linear pressure profile
-    @. P = Pin + (Pout - Pin) * (xc + lx / 2) / lx + 0 * yc'
+    @. QP_h = ifelse(QP_h > 0, inv(QP_h), 0.0)
+    # initial guess: linear pressure profile, ghost values from the boundary conditions
+    P_h = zeros(nx+2, ny+2)
+    @. P_h[2:(end-1), 2:(end-1)] = Pin + (Pout - Pin) * (xc + lx / 2) / lx + 0 * yc'
+    # copies on the device
+    omega_x_d = Data.Array(omega_x)
+    omega_y_d = Data.Array(omega_y)
+    QP = Data.Array(QP_h)    # preconditioner
+    P = Data.Array(P_h)     # pressure, ghosts hold the inlet/outlet Dirichlet conditions
+    set_pressure_ghosts!(P, Pin, Pout)
     if do_vis
-        # make figure
+        # vorticity in the interior vertices and velocity magnitude in cell centres
+        vort_z = @zeros(nx-1, ny-1)
+        Vc = @zeros(nx, ny)
+        # make figure, plotted from host copies
         fig = Figure(size = (600, 900))
         ax = (
             Axis(fig[1, 1][1, 1]; aspect = DataAspect(), title = "|V|"),
@@ -160,16 +468,16 @@ divergence of the fluid flux `theta`, the face fluid fractions `omega_x`, `omega
             Axis(fig[3, 1][1, 1]; aspect = DataAspect(), title = "P"),
         )
         plt = (
-            heatmap!(ax[1], xc, yc, Vc; colormap = :turbo),
+            heatmap!(ax[1], xc, yc, Array(Vc); colormap = :turbo),
             heatmap!(
                 ax[2],
                 xv[2:(end-1)],
                 yv[2:(end-1)],
-                vort_z;
+                Array(vort_z);
                 colormap = :vik,
                 colorrange = (-10, 10),
             ),
-            heatmap!(ax[3], xc, yc, P; colormap = :roma),
+            heatmap!(ax[3], xc, yc, host_inner(P); colormap = :roma),
         )
         # body outline: zero level of the potential
         phi_c = potential.(xc, yc')
@@ -194,95 +502,46 @@ divergence of the fluid flux `theta`, the face fluid fractions `omega_x`, `omega
     # time loop
     t = 0.0
     for it = 1:nt
-        # time step: advection, diffusion, and acceleration limits
-        delta_t_adv = min(dx / maximum(abs, Vx), dy / maximum(abs, Vy)) / 2.1
+        # time step: advection, diffusion, and acceleration limits; the reductions of the
+        # inner views run on the device (GPU arrays: GPUArrays' mapreduce)
+        delta_t_adv =
+            min(
+                dx / maximum(abs, Vx[2:(end-1), 2:(end-1)]),
+                dy / maximum(abs, Vy[2:(end-1), 2:(end-1)]),
+            ) / 2.1
         delta_t_visc = min(dx, dy)^2 / eta / 4.1
         delta_t_force = sqrt(min(dx, dy) / f) / 2.1
         delta_t = min(delta_t_adv, delta_t_visc, delta_t_force)
         # velocity diffusion step
-        set_ghost_cells!(Vxe, Vye, Vx, Vy)
-        # explicit Euler step of the viscous term, using the extended arrays Vxe, Vye for the neighbours
-        @. Vx +=
-            delta_t *
-            eta *
-            (
-                (
-                    Vxe[3:end, 2:(end-1)] - 2 * Vxe[2:(end-1), 2:(end-1)] +
-                    Vxe[1:(end-2), 2:(end-1)]
-                ) / dx^2 +
-                (
-                    Vxe[2:(end-1), 3:end] - 2 * Vxe[2:(end-1), 2:(end-1)] +
-                    Vxe[2:(end-1), 1:(end-2)]
-                ) / dy^2
-            )
-        @. Vy[:, 2:(end-1)] +=
-            delta_t *
-            eta *
-            (
-                (
-                    Vye[3:end, 2:(end-1)] - 2 * Vye[2:(end-1), 2:(end-1)] +
-                    Vye[1:(end-2), 2:(end-1)]
-                ) / dx^2 +
-                (
-                    Vye[2:(end-1), 3:end] - 2 * Vye[2:(end-1), 2:(end-1)] +
-                    Vye[2:(end-1), 1:(end-2)]
-                ) / dy^2
-            )
+        set_ghost_cells!(Vx, Vy)
+        # explicit Euler step of the viscous term into the second buffers, then swap: an
+        # in-place update would read neighbours that are already updated
+        @launch (1:(nx+1), 1:ny) viscous_step_x!(Vx2, Vx, delta_t, eta, dx, dy)
+        ny > 1 && @launch (1:nx, 1:(ny-1)) viscous_step_y!(Vy2, Vy, delta_t, eta, dx, dy)
+        Vx, Vx2 = Vx2, Vx
+        Vy, Vy2 = Vy2, Vy
         # velocity advection, first order upwind
-        set_ghost_cells!(Vxe, Vye, Vx, Vy)
-        @. Vyx =
-            0.25 * (
-                Vye[1:(end-1), 1:(end-1)] +
-                Vye[2:end, 1:(end-1)] +
-                Vye[1:(end-1), 2:end] +
-                Vye[2:end, 2:end]
-            )
-        @. Vxy =
-            0.25 * (
-                Vx[1:(end-1), 1:(end-1)] +
-                Vx[2:end, 1:(end-1)] +
-                Vx[1:(end-1), 2:end] +
-                Vx[2:end, 2:end]
-            )
+        set_ghost_cells!(Vx, Vy)
+        @launch (1:(nx+1), 1:ny) interpolate_Vyx!(Vyx, Vy)
+        ny > 1 && @launch (1:nx, 1:(ny-1)) interpolate_Vxy!(Vxy, Vx)
         # hint: non-conservative form (V⋅∇)V, select the one-sided difference with max(V, 0) and min(V, 0)
-        @. Vx -=
-            delta_t * (
-                max(Vx, 0) * (Vxe[2:(end-1), 2:(end-1)] - Vxe[1:(end-2), 2:(end-1)]) / dx +
-                min(Vx, 0) * (Vxe[3:end, 2:(end-1)] - Vxe[2:(end-1), 2:(end-1)]) / dx +
-                max(Vyx, 0) * (Vxe[2:(end-1), 2:(end-1)] - Vxe[2:(end-1), 1:(end-2)]) / dy +
-                min(Vyx, 0) * (Vxe[2:(end-1), 3:end] - Vxe[2:(end-1), 2:(end-1)]) / dy
-            )
-        @. Vy[:, 2:(end-1)] -=
-            delta_t * (
-                max(Vxy, 0) * (Vye[2:(end-1), 2:(end-1)] - Vye[1:(end-2), 2:(end-1)]) / dx +
-                min(Vxy, 0) * (Vye[3:end, 2:(end-1)] - Vye[2:(end-1), 2:(end-1)]) / dx +
-                max(Vy[:, 2:(end-1)], 0) *
-                (Vye[2:(end-1), 2:(end-1)] - Vye[2:(end-1), 1:(end-2)]) / dy +
-                min(Vy[:, 2:(end-1)], 0) *
-                (Vye[2:(end-1), 3:end] - Vye[2:(end-1), 2:(end-1)]) / dy
-            )
+        @launch (1:(nx+1), 1:ny) advection_step_x!(Vx2, Vx, Vyx, delta_t, dx, dy)
+        ny > 1 && @launch (1:nx, 1:(ny-1)) advection_step_y!(Vy2, Vy, Vxy, delta_t, dx, dy)
+        Vx, Vx2 = Vx2, Vx
+        Vy, Vy2 = Vy2, Vy
         # pressure Poisson equation, variational immersed boundary (Batty et al., 2007)
         for iter = 1:niter
-            # update solution
+            # update solution, refresh the ghost values (Dirichlet pressure at the inlet and outlet)
             alpha = 0.99 * (1 + beta)
-            @. P += alpha * DP
+            @launch (1:nx, 1:ny) update_pressure!(P, DP, alpha)
+            set_pressure_ghosts!(P, Pin, Pout)
 
-            # fluid fluxes of the corrected velocity, Dirichlet pressure at the inlet and outlet
-            @. qx[2:(end-1), :] =
-                omega_x[2:(end-1), :] *
-                (Vx[2:(end-1), :] - delta_t * (P[2:end, :] - P[1:(end-1), :]) / dx) # interior
-            @. qy[:, 2:(end-1)] =
-                omega_y[:, 2:(end-1)] *
-                (Vy[:, 2:(end-1)] - delta_t * (P[:, 2:end] - P[:, 1:(end-1)]) / dy) # interior
-            @. qx[1, :] = omega_x[1, :] * (Vx[1, :] - delta_t * (P[1, :] - Pin) / (dx / 2)) # inlet
-            @. qx[end, :] =
-                omega_x[end, :] * (Vx[end, :] - delta_t * (Pout - P[end, :]) / (dx / 2)) # outlet
+            # fluid fluxes of the corrected velocity, zero through the walls (omega_y = 0)
+            @launch (1:(nx+1), 1:ny) flux_x!(qx, Vx, P, omega_x_d, delta_t, dx)
+            @launch (1:nx, 1:(ny+1)) flux_y!(qy, Vy, P, omega_y_d, delta_t, dy)
 
             # compute residual
-            @. RP = -(
-                (qx[2:end, :] - qx[1:(end-1), :]) / dx +
-                (qy[:, 2:end] - qy[:, 1:(end-1)]) / dy
-            )
+            @launch (1:nx, 1:ny) residual!(RP, qx, qy, dx, dy)
 
             # check convergence
             if iter == 1 || iter % nchck == 0
@@ -294,57 +553,50 @@ divergence of the fluid flux `theta`, the face fluid fractions `omega_x`, `omega
             end
             # save old residual
             if iter % ndrel == 0
-                @. ZP0 = ZP
+                @launch (1:nx, 1:ny) save_residual!(ZP0, ZP)
             end
             # preconditioned residual
-            @. ZP = QP * RP / delta_t
+            @launch (1:nx, 1:ny) precondition!(ZP, QP, RP, delta_t)
             # update beta
             if iter % ndrel == 0
-                @. ZP0 = ZP - ZP0
+                @launch (1:nx, 1:ny) residual_change!(ZP0, ZP)
                 # skip the update if the search vector vanishes (pressure already exact), avoids 0 / 0
-                DP2 = dot(DP, DP)
+                # dot of the vectors (vec shares the memory): BLAS on the CPU, the same call as
+                # for the matrices; cuBLAS on the GPU, where dot of 2D arrays would use a
+                # generic kernel with atomic additions (summation order not deterministic)
+                DP2 = dot(vec(DP), vec(DP))
                 if DP2 > 0
-                    gamma = abs(dot(DP, ZP0)) / DP2
+                    gamma = abs(dot(vec(DP), vec(ZP0))) / DP2
                     beta = (1 - sqrt(gamma))^2
                 end
             end
             # update search vector
-            @. DP = DP * beta + ZP
+            @launch (1:nx, 1:ny) update_search!(DP, ZP, beta)
         end
-        # velocity correction step, zero velocity inside the body
-        @. Vx[2:(end-1), :] -= delta_t*(P[2:end, :] - P[1:(end-1), :])/dx
-        @. Vx[1, :] -= delta_t*(P[1, :] - Pin)/(dx/2)
-        @. Vx[end, :] -= delta_t*(Pout - P[end, :])/(dx/2)
-        @. Vy[:, 2:(end-1)] -= delta_t*(P[:, 2:end] - P[:, 1:(end-1)])/dy
-        @. Vx = ifelse(omega_x > 0, Vx, 0.0)
-        @. Vy = ifelse(omega_y > 0, Vy, 0.0)
+        # velocity correction step, zero velocity inside the body; the wall faces of Vy are
+        # included and reset to zero by the mask (omega_y = 0 on the walls)
+        @launch (1:(nx+1), 1:ny) correct_Vx!(Vx, P, omega_x_d, delta_t, dx)
+        @launch (1:nx, 1:(ny+1)) correct_Vy!(Vy, P, omega_y_d, delta_t, dy)
         t += delta_t
         # divergence of the fluid flux
-        @. theta =
-            (omega_x[2:end, :] * Vx[2:end, :] - omega_x[1:(end-1), :] * Vx[1:(end-1), :]) /
-            dx +
-            (omega_y[:, 2:end] * Vy[:, 2:end] - omega_y[:, 1:(end-1)] * Vy[:, 1:(end-1)]) /
-            dy
+        @launch (1:nx, 1:ny) divergence!(theta, Vx, Vy, omega_x_d, omega_y_d, dx, dy)
         verbose && @printf(
             "it = %d, t = %1.3f, Δt = %1.3e, max|V| = %1.3f, max|∇⋅(ωV)| = %1.3e\n",
             it,
             t,
             delta_t,
-            max(maximum(abs, Vx), maximum(abs, Vy)),
+            max(
+                maximum(abs, Vx[2:(end-1), 2:(end-1)]),
+                maximum(abs, Vy[2:(end-1), 2:(end-1)]),
+            ),
             maximum(abs, theta)
         )
         # update figures
         if do_vis && (it % nvis == 0 || it == nt)
-            @. Vc = sqrt(
-                (0.5 * (Vx[1:(end-1), :] + Vx[2:end, :]))^2 +
-                (0.5 * (Vy[:, 1:(end-1)] + Vy[:, 2:end]))^2,
-            )
-            @. vort_z =
-                (Vy[2:end, 2:(end-1)] - Vy[1:(end-1), 2:(end-1)]) / dx -
-                (Vx[2:(end-1), 2:end] - Vx[2:(end-1), 1:(end-1)]) / dy
-            plt[1][3] = Vc
-            plt[2][3] = vort_z
-            plt[3][3] = P
+            vis_fields!(Vc, vort_z, Vx, Vy, dx, dy)
+            plt[1][3] = Array(Vc)
+            plt[2][3] = Array(vort_z)
+            plt[3][3] = host_inner(P)
             #display(fig)
             recordframe!(anim)
         end
@@ -353,6 +605,11 @@ divergence of the fluid flux `theta`, the face fluid fractions `omega_x`, `omega
         mkpath(dirname(abspath(outfile)))
         save(outfile, anim)
     end
+    # inner values as plain host arrays, without the ghost values
+    Vx = host_inner(Vx)
+    Vy = host_inner(Vy)
+    P = host_inner(P)
+    theta = Array(theta)
     return (; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)
 end
 end

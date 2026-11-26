@@ -46,6 +46,18 @@ navier_stokes_2d(; potential = no_body(), eta = 1.0, f = 0.1,   # plane Poiseuil
 navier_stokes_2d(; potential = body_union(rectangle(-5.0, 1.5, 1.0, 1.5), ellipse(-3.0, -1.5, 1.2, 0.5)))
 ```
 
+### Backend
+
+The solver runs its stencils as [ParallelStencil.jl](https://github.com/omlins/ParallelStencil.jl) kernels on either the CPU (`Threads`, the default) or an Nvidia GPU (`CUDA`). The backend is a package preference, fixed when the package is precompiled:
+
+```julia
+using CutCellNavierStokes
+CutCellNavierStokes.set_backend("CUDA")      # or "Threads"; restart Julia afterwards
+CutCellNavierStokes.backend_info()           # backend of the running session
+```
+
+`set_backend` writes `LocalPreferences.toml` (not committed) next to the active `Project.toml`; writing that file by hand (`[CutCellNavierStokes]` / `backend = "CUDA"`) does the same. On the CPU start Julia with the number of threads to use and without an interactive thread, e.g. `julia --project=. --threads=8,0`: with plain `--threads=8`, Julia 1.12 runs the main task on an additional interactive thread, which makes every kernel launch several times more expensive (see Performance). With the Threads backend the package sets BLAS to one thread when it is loaded (`BLAS.set_num_threads(1)`, for the whole Julia session): with the 8 default OpenBLAS threads next to the kernel threads, the default case ran 2 (one Julia thread) to 17 (four) times slower on the M1 Pro. Whatever the backend, `navier_stokes_2d` returns plain host `Array`s.
+
 Predefined potentials: `cylinder(xi, yi, ri)`, `ellipse(xi, yi, a, b)`, `rectangle(xi, yi, wx, wy)`, `triangle(x1, y1, x2, y2, x3, y3)`, `no_body()`, combined with `body_union`, `body_intersection` and `complement`. Any function `(x, y) -> phi` works as a potential and can be supplied by the user. Grid points with the potential < 0 are counted as a rigid body, points with potential > 0 are counted as fluid.
 All physics and numerics parameters are keyword arguments, see the docstring of `navier_stokes_2d`. The function returns the final fields `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)`.
 
@@ -55,7 +67,7 @@ All physics and numerics parameters are keyword arguments, see the docstring of 
 using Pkg; Pkg.test()
 ```
 
-The test suite runs small cases without visualisation (about 10 s) and is run by GitHub Actions on every push and pull request:
+The test suite runs small cases without visualisation (about 50 s on the CPU, most of it the kernel launch overhead described under Performance) on the selected backend and is run by GitHub Actions (Threads backend) on every push and pull request. `Pkg.test` runs Julia with `--check-bounds=yes`, which overrides the `@inbounds` of the kernels, so an out-of-bounds index in a kernel makes the tests fail:
 
 - **Interface:** array sizes of the returned fields, no files written without visualisation.
 - **Cut-cell face fractions:** values in [0, 1], closed walls, and the closed face length along each grid line equals the chord of the circle.
@@ -64,26 +76,64 @@ The test suite runs small cases without visualisation (about 10 s) and is run by
 - **Plane Poiseuille flow (no cylinder):** start-up `Vx = f t` on the centreline, and the analytical steady state: parabolic profile with `Vmax = f * ly^2 / (8η)`, zero cross flow, linear pressure.
 - **Flow past the cylinder:** divergence-free fluid flux, zero velocity on walls and covered faces, the same flow rate through every cross-section, and mirror symmetry for a centred cylinder.
 - **Reference tests:** compared to a previous run
+- **Kernels vs broadcasting reference:** the kernel solver against the previous array-broadcasting solver, kept in [test/broadcast_reference.jl](test/broadcast_reference.jl), for non-default parameters, bodies touching the walls, inlet and outlet, odd and tiny grids (down to 2 × 1) and a fixed number of pressure iterations. On the CPU the fields must agree exactly; on a GPU to a relative 10⁻¹⁰ (reductions in a different order, possibly fused multiply-adds), where the divergence is measured against max|V| / h, the scale of the velocity differences it is made of.
 
 ## Performance
 
 ```
-julia --project=. scripts/benchmark.jl [nx ...]
+julia --project=. [--threads=N,0] scripts/benchmark.jl [nx ...]
 ```
 
-The script times whole solver calls with a fixed number of pressure iterations (`eps_tol = 0`) and takes differences between runs, so the solver needs no internal timers. `t_it` is the wall time of one pressure iteration, `t_out` the time per time step spent outside the pressure loop. `T_eff = A_eff / t_it` is the effective memory throughput of the pressure iteration, with `A_eff = (2·2 + 3) · nx · ny · 8 B` (P and DP read and written; right-hand side, `omega_x` and `omega_y` read). `A_eff` is the minimum an iteration has to access and is kept fixed for all later versions; the broadcasting version accesses more arrays than that.
+The script times whole solver calls with a fixed number of pressure iterations (`eps_tol = 0`) and takes differences between runs, so the solver needs no internal timers. `t_it` is the wall time of one pressure iteration, `t_out` the time per time step spent outside the pressure loop. `T_eff = A_eff / t_it` is the effective memory throughput of the pressure iteration, with `A_eff = (2·2 + 3) · nx · ny · 8 B` (P and DP read and written; right-hand side, `omega_x` and `omega_y` read). `A_eff` is the minimum an iteration has to access and is kept fixed for all later versions; both versions below access more arrays than that. The header of the output names the backend, the thread count and, for CUDA, the device. On a GPU every kernel launch synchronises and the fields are copied back to the host at the end of a call, so the timed calls include all GPU work.
 
-CPU baseline (array broadcasting on one core, BLAS set to one thread; Julia 1.12.7, Apple M1 Pro), raw output in [docs/benchmarks/b0_cpu_baseline_apple_m1_pro.txt](docs/benchmarks/b0_cpu_baseline_apple_m1_pro.txt):
+CPU baseline: the previous array-broadcasting solver (now [test/broadcast_reference.jl](test/broadcast_reference.jl)), one core, BLAS set to one thread; Julia 1.12.7, Apple M1 Pro, raw output in [docs/benchmarks/b0_cpu_baseline_apple_m1_pro.txt](docs/benchmarks/b0_cpu_baseline_apple_m1_pro.txt):
 
 | nx × ny | t_it [ms] | T_eff [GB/s] | t_out [ms] |
 | :--- | ---: | ---: | ---: |
-| 64 × 32 | 0.0134 | 8.5 | 0.054 |
-| 128 × 64 | 0.0374 | 12.3 | 0.18 |
-| 256 × 128 | 0.129 | 14.2 | 0.69 |
-| 512 × 256 | 0.529 | 13.9 | 2.8 |
-| 1024 × 512 | 2.12 | 13.8 | 11.4 |
-| 2048 × 1024 | 8.52 | 13.8 | 45.3 |
+| 64 × 32 | 0.0094 | 12.2 | 0.053 |
+| 128 × 64 | 0.0325 | 14.1 | 0.17 |
+| 256 × 128 | 0.120 | 15.4 | 0.65 |
+| 512 × 256 | 0.505 | 14.5 | 2.6 |
+| 1024 × 512 | 1.98 | 14.9 | 10.2 |
+| 2048 × 1024 | 7.65 | 15.4 | 41.3 |
 
-A time step outside the pressure loop costs about as much as 5 pressure iterations. With the default tolerance the first 300 steps of the default case need 2 `nx` to 6 `nx` pressure iterations each (at `nx` = 128 and 256), so the pressure solve takes nearly all of the run time. Three consecutive runs of the script agreed within about 3 %.
+A time step outside the pressure loop costs about as much as 5 pressure iterations. With the default tolerance the first 300 steps of the default case need 2 `nx` to 6 `nx` pressure iterations each (at `nx` = 128 and 256), so the pressure solve takes nearly all of the run time. Three consecutive runs of the script agreed within about 4 %.
+
+ParallelStencil kernels, Threads backend, same machine, BLAS on one thread, raw output in [docs/benchmarks/b1_threads_apple_m1_pro.txt](docs/benchmarks/b1_threads_apple_m1_pro.txt) (t_it [ms] / T_eff [GB/s]):
+
+| nx × ny | 1 thread | 4 threads | 8 threads | 8 threads + interactive |
+| :--- | ---: | ---: | ---: | ---: |
+| 64 × 32 | 0.108 / 1.1 | 0.060 / 1.9 | 0.096 / 1.2 | 0.489 / 0.2 |
+| 128 × 64 | 0.118 / 3.9 | 0.061 / 7.5 | 0.101 / 4.6 | 0.467 / 1.0 |
+| 256 × 128 | 0.166 / 11.1 | 0.080 / 23.0 | 0.116 / 15.9 | 0.406 / 4.5 |
+| 512 × 256 | 0.377 / 19.5 | 0.192 / 38.2 | 0.168 / 43.6 | 0.507 / 14.5 |
+| 1024 × 512 | 1.29 / 22.8 | 0.890 / 33.0 | 0.625 / 47.0 | 1.00 / 29.3 |
+| 2048 × 1024 | 4.89 / 24.0 | 2.60 / 45.1 | 2.63 / 44.6 | 2.87 / 40.9 |
+
+The columns are `--threads=1`, `--threads=4,0`, `--threads=8,0` and `--threads=8`. The kernels give bit-identical results to the broadcasting version. Per grid point they are faster (1.6 times on one core at 2048 × 1024), but every kernel launch pays the task scheduling of `Threads.@threads`, whatever the grid size: an empty threaded loop takes about 12 µs with 1 thread, 5 µs with 4 and 10 µs with 8 on this machine, and a pressure iteration has 8 launches. Below about 512 × 256 the launches dominate and one core is slower than the broadcasting baseline. With `--threads=8` Julia 1.12 adds an interactive thread that runs the main task; every launch then has to wake the worker threads and costs about 50 µs, which `--threads=N,0` avoids. The pressure iteration reaches about 45 GB/s at 2048 × 1024 with 4 and with 8 threads. `t_out` is in the raw file (6.4 ms at 2048 × 1024 with 8 threads, against 41.3 ms for the baseline).
+
+GPU (CUDA backend, Nvidia GH200 on daint): not measured yet, run `sbatch scripts/sbatch_daint.sh benchmark` (see below) and add the results here.
+
+| nx × ny | t_it [ms] | T_eff [GB/s] | t_out [ms] |
+| :--- | ---: | ---: | ---: |
+| *to be measured* | | | |
+
+## Running on daint
+
+The same tests and benchmark run on one GH200 of CSCS daint with the CUDA backend. Once, in the repository on daint (from a uenv session, `uenv start --view=juliaup julia/26.3:v1`):
+
+```
+julia --project=. -e 'using Pkg; Pkg.instantiate()'
+julia --project=. -e 'using CutCellNavierStokes; CutCellNavierStokes.set_backend("CUDA")'
+```
+
+Then, from the repository root, one job each (output in `cutcell.<jobid>.o`, whose first lines name the backend and the device):
+
+```
+sbatch scripts/sbatch_daint.sh test
+sbatch scripts/sbatch_daint.sh benchmark [nx ...]
+```
+
+`CutCellNavierStokes.set_backend("Threads")` switches back to the CPU.
 
 ![Footer](https://capsule-render.vercel.app/api?type=venom&color=0:2ec4b6,50:00b4d8,100:0077b6&height=120&section=footer)
