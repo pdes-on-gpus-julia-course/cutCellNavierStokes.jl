@@ -64,4 +64,26 @@ The test suite runs small cases without visualisation (about 10 s) and is run by
 - **Plane Poiseuille flow (no cylinder):** start-up `Vx = f t` on the centreline, and the analytical steady state: parabolic profile with `Vmax = f * ly^2 / (8η)`, zero cross flow, linear pressure.
 - **Flow past the cylinder:** divergence-free fluid flux, zero velocity on walls and covered faces, the same flow rate through every cross-section, and mirror symmetry for a centred cylinder.
 - **Reference tests:** compared to a previous run
+
+## Performance
+
+```
+julia --project=. scripts/benchmark.jl [nx ...]
+```
+
+The script times whole solver calls with a fixed number of pressure iterations (`eps_tol = 0`) and takes differences between runs, so the solver needs no internal timers. `t_it` is the wall time of one pressure iteration, `t_out` the time per time step spent outside the pressure loop. `T_eff = A_eff / t_it` is the effective memory throughput of the pressure iteration, with `A_eff = (2·2 + 3) · nx · ny · 8 B` (P and DP read and written; right-hand side, `omega_x` and `omega_y` read). `A_eff` is the minimum an iteration has to access and is kept fixed for all later versions; the broadcasting version accesses more arrays than that.
+
+CPU baseline (array broadcasting on one core, BLAS set to one thread; Julia 1.12.7, Apple M1 Pro), raw output in [docs/benchmarks/b0_cpu_baseline_apple_m1_pro.txt](docs/benchmarks/b0_cpu_baseline_apple_m1_pro.txt):
+
+| nx × ny | t_it [ms] | T_eff [GB/s] | t_out [ms] |
+| :--- | ---: | ---: | ---: |
+| 64 × 32 | 0.0134 | 8.5 | 0.054 |
+| 128 × 64 | 0.0374 | 12.3 | 0.18 |
+| 256 × 128 | 0.129 | 14.2 | 0.69 |
+| 512 × 256 | 0.529 | 13.9 | 2.8 |
+| 1024 × 512 | 2.12 | 13.8 | 11.4 |
+| 2048 × 1024 | 8.52 | 13.8 | 45.3 |
+
+A time step outside the pressure loop costs about as much as 5 pressure iterations. With the default tolerance the first 300 steps of the default case need 2 `nx` to 6 `nx` pressure iterations each (at `nx` = 128 and 256), so the pressure solve takes nearly all of the run time. Three consecutive runs of the script agreed within about 3 %.
+
 ![Footer](https://capsule-render.vercel.app/api?type=venom&color=0:2ec4b6,50:00b4d8,100:0077b6&height=120&section=footer)

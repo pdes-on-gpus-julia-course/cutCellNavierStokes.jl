@@ -1,0 +1,21 @@
+CutCellNavierStokes CPU baseline, scripts/benchmark.jl
+Julia 1.12.7, Apple M1 Pro, arm64-apple-darwin25.5.0
+Julia threads: 1 (broadcasting is serial), BLAS threads: 1 (set here, default 8)
+eps_tol = 0, nchck > niter, ndrel = 10, min of 3 runs per wall time
+t_it:  difference of nt = 4 runs with niter = 10 and niter = n2
+t_out: difference of niter = 0 runs with nt = 2 and nt = nt2
+T_eff = A_eff / t_it, A_eff = (2*2 + 3) * nx * ny * 8 B
+break-even = t_out / t_it: pressure iterations per step at which the loop costs
+       as much as the rest of the step
+setup: per-call cost (grid, face fractions, allocation),
+       T(nt = 2, niter = 0) - 2 t_out
+fit:   (setup + nt (t_out + niter t_it)) / measured wall time of the nt = 4,
+       niter = 10 run; the check at iter == 1 is not in the model
+
+   nx    ny     n2   nt2  t_it [ms] T_eff [GB/s]  t_out [ms]  break-even  setup [ms]    fit
+   64    32  20010  2002     0.0134         8.53      0.0544         4.0        0.18  0.976
+  128    64   6110  1955     0.0374        12.26      0.1845         4.9        0.45  0.990
+  256   128   1540   490     0.1290        14.22      0.6901         5.3        1.50  1.000
+  512   256    390   124     0.5292        13.87      2.7824         5.3        5.60  1.004
+ 1024   512    110    33     2.1219        13.84     11.3973         5.4       22.10  0.966
+ 2048  1024     50    10     8.5188        13.79     45.2893         5.3       87.53  1.006
