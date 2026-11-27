@@ -1,11 +1,15 @@
 module CutCellNavierStokes
 
-include("potentials.jl")
-using .BoundaryPotentials
+using ParallelStencil
+using ParallelStencil.FiniteDifferences2D
+@init_parallel_stencil(Threads, Float64, 2)
 
 using CairoMakie
 using Printf
 using LinearAlgebra
+
+include("potentials.jl")
+using .BoundaryPotentials
 
 include("kernels.jl")
 
@@ -116,9 +120,10 @@ function solve_pressure!(
     for iter = 1:niter
         # update solution
         alpha = 0.99 * (1 + beta)
-        update_pressure!(P, DP, alpha)
-        compute_fluxes!(qx, qy, Vx, Vy, P, omega_x, omega_y, Pin, Pout, delta_t, dx, dy)
-        compute_residual!(RP, qx, qy, dx, dy)
+        @parallel update_pressure!(P, DP, alpha)
+        @parallel compute_fluxes_interior!(qx, qy, Vx, Vy, P, omega_x, omega_y, delta_t, dx, dy)
+        compute_fluxes_boundary!(qx, qy, Vx, Vy, P, omega_x, omega_y, Pin, Pout, delta_t, dx, dy)
+        @parallel compute_residual!(RP, qx, qy, dx, dy)
         # check convergence
         if iter == 1 || iter % nchck == 0
             err = maximum(abs, RP)
@@ -131,7 +136,7 @@ function solve_pressure!(
         if iter % ndrel == 0
             copyto!(ZP0, ZP)
         end
-        precondition!(ZP, QP, RP, delta_t)
+        @parallel precondition!(ZP, QP, RP, delta_t)
         # update beta
         if iter % ndrel == 0
             @. ZP0 = ZP - ZP0
@@ -142,7 +147,7 @@ function solve_pressure!(
                 beta = (1 - sqrt(gamma))^2
             end
         end
-        update_search_direction!(DP, ZP, beta)
+        @parallel update_search_direction!(DP, ZP, beta)
     end
     return beta
 end
@@ -183,8 +188,8 @@ end
 # recompute the plotted fields and record a frame
 function update_visualisation!(plt, anim, fields, dx, dy)
     (; Vx, Vy, P, Vc, vort_z) = fields
-    compute_velocity_magnitude!(Vc, Vx, Vy)
-    compute_vorticity!(vort_z, Vx, Vy, dx, dy)
+    @parallel compute_velocity_magnitude!(Vc, Vx, Vy)
+    @parallel compute_vorticity!(vort_z, Vx, Vy, dx, dy)
     plt[1][3] = Vc
     plt[2][3] = vort_z
     plt[3][3] = P
@@ -256,11 +261,12 @@ function navier_stokes_2d(;
         delta_t = compute_timestep(Vx, Vy, dx, dy, eta, f)
         # velocity diffusion step
         set_ghost_cells!(Vxe, Vye, Vx, Vy)
-        diffuse_velocity!(Vx, Vy, Vxe, Vye, eta, delta_t, dx, dy)
+        @parallel diffuse_velocity!(Vx, Vy, Vxe, Vye, eta, delta_t, dx, dy)
         # velocity advection step
         set_ghost_cells!(Vxe, Vye, Vx, Vy)
-        interpolate_velocities!(Vyx, Vxy, Vx, Vye)
-        advect_velocity!(Vx, Vy, Vxe, Vye, Vyx, Vxy, delta_t, dx, dy)
+        @parallel interpolate_velocities!(Vyx, Vxy, Vx, Vye)
+        @parallel (1:nx+1, 1:ny) advect_velocity_Vx!(Vx, Vxe, Vyx, delta_t, dx, dy)
+        @parallel (1:nx, 1:ny-1) advect_velocity_Vy!(Vy, Vye, Vxy, delta_t, dx, dy)
         # pressure projection
         beta = solve_pressure!(
             fields,
@@ -278,9 +284,11 @@ function navier_stokes_2d(;
             eps_tol,
             verbose,
         )
-        correct_velocity!(Vx, Vy, P, omega_x, omega_y, Pin, Pout, delta_t, dx, dy)
+        @parallel correct_velocity_interior!(Vx, Vy, P, delta_t, dx, dy)
+        correct_velocity_boundary!(Vx, Vy, P, omega_x, omega_y, Pin, Pout, delta_t, dx, dy)
+
         t += delta_t
-        compute_divergence!(theta, Vx, Vy, omega_x, omega_y, dx, dy)
+        @parallel (1:nx, 1:ny) compute_divergence!(theta, Vx, Vy, omega_x, omega_y, dx, dy)
         verbose && @printf(
             "it = %d, t = %1.3f, Δt = %1.3e, max|V| = %1.3f, max|∇⋅(ωV)| = %1.3e\n",
             it,
