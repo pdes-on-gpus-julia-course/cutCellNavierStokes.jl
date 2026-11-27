@@ -40,8 +40,7 @@ end
 # explicit Euler step of the viscous term, using the extended arrays Vxe, Vye for the neighbours
 @parallel function diffuse_velocity!(Vx, Vy, Vxe, Vye, eta, delta_t, dx, dy)
     @all(Vx) = @all(Vx) + delta_t * eta * (@d2_xi(Vxe) / dx^2 + @d2_yi(Vxe) / dy^2)
-    @inn_y(Vy) =
-        @inn_y(Vy) + delta_t * eta * (@d2_xi(Vye) / dx^2 + @d2_yi(Vye) / dy^2)
+    @inn_y(Vy) = @inn_y(Vy) + delta_t * eta * (@d2_xi(Vye) / dx^2 + @d2_yi(Vye) / dy^2)
     return
 end
 
@@ -81,7 +80,7 @@ end
 
 # pressure update along the search vector
 @parallel function update_pressure!(P, DP, alpha)
-    @all(P) = @all(P) +  alpha * @all(DP)
+    @all(P) = @all(P) + alpha * @all(DP)
     return
 end
 
@@ -158,7 +157,15 @@ function correct_velocity_boundary!(Vx, Vy, P, omega_x, omega_y, Pin, Pout, delt
 end
 
 # divergence of the fluid flux
-@parallel_indices (ix, iy) function compute_divergence!(theta, Vx, Vy, omega_x, omega_y, dx, dy)
+@parallel_indices (ix, iy) function compute_divergence!(
+    theta,
+    Vx,
+    Vy,
+    omega_x,
+    omega_y,
+    dx,
+    dy,
+)
     if ix <= size(theta, 1) && iy <= size(theta, 2)
         theta[ix, iy] =
             (omega_x[ix+1, iy] * Vx[ix+1, iy] - omega_x[ix, iy] * Vx[ix, iy]) / dx +

@@ -121,8 +121,32 @@ function solve_pressure!(
         # update solution
         alpha = 0.99 * (1 + beta)
         @parallel update_pressure!(P, DP, alpha)
-        @parallel compute_fluxes_interior!(qx, qy, Vx, Vy, P, omega_x, omega_y, delta_t, dx, dy)
-        compute_fluxes_boundary!(qx, qy, Vx, Vy, P, omega_x, omega_y, Pin, Pout, delta_t, dx, dy)
+        @parallel compute_fluxes_interior!(
+            qx,
+            qy,
+            Vx,
+            Vy,
+            P,
+            omega_x,
+            omega_y,
+            delta_t,
+            dx,
+            dy,
+        )
+        compute_fluxes_boundary!(
+            qx,
+            qy,
+            Vx,
+            Vy,
+            P,
+            omega_x,
+            omega_y,
+            Pin,
+            Pout,
+            delta_t,
+            dx,
+            dy,
+        )
         @parallel compute_residual!(RP, qx, qy, dx, dy)
         # check convergence
         if iter == 1 || iter % nchck == 0
@@ -265,8 +289,8 @@ function navier_stokes_2d(;
         # velocity advection step
         set_ghost_cells!(Vxe, Vye, Vx, Vy)
         @parallel interpolate_velocities!(Vyx, Vxy, Vx, Vye)
-        @parallel (1:nx+1, 1:ny) advect_velocity_Vx!(Vx, Vxe, Vyx, delta_t, dx, dy)
-        @parallel (1:nx, 1:ny-1) advect_velocity_Vy!(Vy, Vye, Vxy, delta_t, dx, dy)
+        @parallel (1:(nx+1), 1:ny) advect_velocity_Vx!(Vx, Vxe, Vyx, delta_t, dx, dy)
+        @parallel (1:nx, 1:(ny-1)) advect_velocity_Vy!(Vy, Vye, Vxy, delta_t, dx, dy)
         # pressure projection
         beta = solve_pressure!(
             fields,
