@@ -1,19 +1,13 @@
-"""
-Potentials (level-set functions) describing rigid bodies immersed in the fluid.
-
-A potential is any function `phi(x, y)` with the sign convention
-
-- `phi(x, y) > 0`: fluid,
-- `phi(x, y) <= 0`: solid (the body, including its boundary `phi = 0`).
-
-Only the sign of `phi` is used to compute the cut-cell face fractions, so `phi` does not
-have to be a distance function. Bodies are combined with [`body_union`](@ref),
-[`body_intersection`](@ref) and [`complement`](@ref).
-"""
-module BoundaryPotentials
-
-export cylinder,
-    ellipse, rectangle, triangle, no_body, body_union, body_intersection, complement
+# Potentials (level-set functions) describing rigid bodies immersed in the fluid.
+#
+# A potential is any function `phi(x, y)` with the sign convention
+#
+# - `phi(x, y) > 0`: fluid,
+# - `phi(x, y) <= 0`: solid (the body, including its boundary `phi = 0`).
+#
+# Only the sign of `phi` is used to compute the cut-cell face fractions, so `phi` does not
+# have to be a distance function. Bodies are combined with [`body_union`](@ref),
+# [`body_intersection`](@ref) and [`complement`](@ref).
 
 """
     cylinder(xi, yi, ri)
@@ -95,5 +89,3 @@ body_intersection(potentials...) = (x, y) -> maximum(p -> p(x, y), potentials)
 Swaps fluid and solid.
 """
 complement(potential) = (x, y) -> -potential(x, y)
-
-end
