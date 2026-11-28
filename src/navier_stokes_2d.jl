@@ -36,51 +36,59 @@ function navier_stokes_2d(;
     niter = 50nx,
     nchck = 1nx,
     ndrel = 10,
+    # parallelisation: MPI processes in x and y (0: chosen by MPI_Dims_create)
+    dimx = 0,
+    dimy = 0,
     # output
     do_vis = true,
     verbose = true,
     outfile = joinpath("results", "navier_stokes_2d.mp4"),
 )
     Pin = Pout + f * lx   # inlet pressure
-    grid = make_grid(lx, ly, nx, ny)
-    ops = cut_cell_operators(grid, potential)
-    F = init_fields(grid, Pin, Pout)
-    vis = do_vis ? init_vis(grid, F, potential) : nothing
-    beta = 0.8
-    t = 0.0
-    for it = 1:nt
-        delta_t = time_step(F, grid, eta, f)
-        diffuse!(F, grid, delta_t, eta)
-        advect!(F, grid, delta_t)
-        beta = solve_pressure!(
-            F,
-            ops,
-            grid,
-            delta_t,
-            beta,
-            Pin,
-            Pout;
-            eps_tol,
-            niter,
-            nchck,
-            ndrel,
-            verbose,
-        )
-        project!(F, ops, grid, delta_t)
-        t += delta_t
-        flux_divergence!(F, ops, grid)
-        verbose && print_step(it, t, delta_t, F)
-        if do_vis && (it % nvis == 0 || it == nt)
-            record_frame!(vis, F, grid)
+    dec = init_decomposition(nx, ny; dimx, dimy)
+    try
+        grid = make_grid(lx, ly, nx, ny, dec)
+        ops = cut_cell_operators(grid, potential)
+        F = init_fields(grid, Pin, Pout)
+        vis = do_vis ? init_vis(grid, F, potential) : nothing
+        beta = 0.8
+        t = 0.0
+        for it = 1:nt
+            delta_t = time_step(F, grid, eta, f)
+            diffuse!(F, grid, delta_t, eta)
+            advect!(F, grid, delta_t)
+            beta = solve_pressure!(
+                F,
+                ops,
+                grid,
+                delta_t,
+                beta,
+                Pin,
+                Pout;
+                eps_tol,
+                niter,
+                nchck,
+                ndrel,
+                verbose,
+            )
+            project!(F, ops, grid, delta_t)
+            t += delta_t
+            flux_divergence!(F, ops, grid)
+            verbose && print_step(it, t, delta_t, F, grid)
+            if do_vis && (it % nvis == 0 || it == nt)
+                record_frame!(vis, F, grid)
+            end
         end
+        do_vis && save_animation(vis, outfile)
+        # inner values as plain host arrays, without the ghost values
+        (; omega_x, omega_y) = ops
+        xc, yc, xv, yv = grid.xc_g, grid.yc_g, grid.xv_g, grid.yv_g
+        Vx = host_inner(F.Vx)
+        Vy = host_inner(F.Vy)
+        P = host_inner(F.P)
+        theta = Array(F.theta)
+        return (; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)
+    finally
+        finalize_decomposition()
     end
-    do_vis && save_animation(vis, outfile)
-    # inner values as plain host arrays, without the ghost values
-    (; omega_x, omega_y) = ops
-    (; xc, yc, xv, yv) = grid
-    Vx = host_inner(F.Vx)
-    Vy = host_inner(F.Vy)
-    P = host_inner(F.P)
-    theta = Array(F.theta)
-    return (; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)
 end

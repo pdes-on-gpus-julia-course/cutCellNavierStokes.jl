@@ -2,18 +2,34 @@
 # kernels_2d.jl on the fields. The arrays are taken out of the structs into local variables
 # before the launches.
 
-# time step: advection, diffusion, and acceleration limits; the reductions of the inner
-# views run on the device (GPU arrays: GPUArrays' mapreduce)
-@views function time_step(F::Fields, grid, eta, f)
+# maximum of |Vx| and |Vy| over the inner values of all processes; the reductions of the
+# inner views run on the device (GPU arrays: GPUArrays' mapreduce)
+@views function max_abs_velocity(F::Fields, grid)
+    Vx_max = global_max(maximum(abs, F.Vx[2:(end-1), 2:(end-1)]), grid.comm)
+    Vy_max = global_max(maximum(abs, F.Vy[2:(end-1), 2:(end-1)]), grid.comm)
+    return Vx_max, Vy_max
+end
+
+# time step: advection, diffusion, and acceleration limits, equal on all processes
+function time_step(F::Fields, grid, eta, f)
     (; dx, dy) = grid
-    delta_t_adv =
-        min(
-            dx / maximum(abs, F.Vx[2:(end-1), 2:(end-1)]),
-            dy / maximum(abs, F.Vy[2:(end-1), 2:(end-1)]),
-        ) / 2.1
+    Vx_max, Vy_max = max_abs_velocity(F, grid)
+    delta_t_adv = min(dx / Vx_max, dy / Vy_max) / 2.1
     delta_t_visc = min(dx, dy)^2 / eta / 4.1
     delta_t_force = sqrt(min(dx, dy) / f) / 2.1
     return min(delta_t_adv, delta_t_visc, delta_t_force)
+end
+
+# local y-faces updated by the Vy kernels: all but the faces on a domain wall, whose
+# velocity is zero (on one process the interior faces 2:ny)
+vy_face_range(grid) = (grid.bottom ? 2 : 1):(grid.top ? grid.ny : grid.ny + 1)
+
+# ghost values of the velocities: boundary conditions on the sides of the domain, then the
+# halo from the neighbouring processes
+function update_velocity_ghosts!(Vx, Vy, grid)
+    set_ghost_cells!(Vx, Vy, grid)
+    update_halo!(Vx, Vy)
+    return
 end
 
 # velocity diffusion: explicit Euler step of the viscous term into the second buffers, then
@@ -21,9 +37,10 @@ end
 function diffuse!(F::Fields, grid, delta_t, eta)
     (; nx, ny, dx, dy) = grid
     (; Vx, Vy, Vx2, Vy2) = F
-    set_ghost_cells!(Vx, Vy)
+    jy = vy_face_range(grid)
+    update_velocity_ghosts!(Vx, Vy, grid)
     @launch (1:(nx+1), 1:ny) viscous_step_x!(Vx2, Vx, delta_t, eta, dx, dy)
-    ny > 1 && @launch (1:nx, 1:(ny-1)) viscous_step_y!(Vy2, Vy, delta_t, eta, dx, dy)
+    isempty(jy) || @launch (1:nx, jy) viscous_step_y!(Vy2, Vy, delta_t, eta, dx, dy)
     swap_velocity_buffers!(F)
     return
 end
@@ -32,12 +49,13 @@ end
 function advect!(F::Fields, grid, delta_t)
     (; nx, ny, dx, dy) = grid
     (; Vx, Vy, Vx2, Vy2, Vyx, Vxy) = F
-    set_ghost_cells!(Vx, Vy)
+    jy = vy_face_range(grid)
+    update_velocity_ghosts!(Vx, Vy, grid)
     @launch (1:(nx+1), 1:ny) interpolate_Vyx!(Vyx, Vy)
-    ny > 1 && @launch (1:nx, 1:(ny-1)) interpolate_Vxy!(Vxy, Vx)
+    isempty(jy) || @launch (1:nx, jy) interpolate_Vxy!(Vxy, Vx)
     # hint: non-conservative form (V⋅∇)V, select the one-sided difference with max(V, 0) and min(V, 0)
     @launch (1:(nx+1), 1:ny) advection_step_x!(Vx2, Vx, Vyx, delta_t, dx, dy)
-    ny > 1 && @launch (1:nx, 1:(ny-1)) advection_step_y!(Vy2, Vy, Vxy, delta_t, dx, dy)
+    isempty(jy) || @launch (1:nx, jy) advection_step_y!(Vy2, Vy, Vxy, delta_t, dx, dy)
     swap_velocity_buffers!(F)
     return
 end
@@ -59,14 +77,16 @@ function solve_pressure!(
     ndrel,
     verbose,
 )
-    (; nx, ny, dx, dy) = grid
+    (; nx, ny, nx_g, dx, dy, me, comm) = grid
     (; Vx, Vy, P, DP, RP, ZP, ZP0, qx, qy) = F
     (; omega_x_d, omega_y_d, QP) = ops
     for iter = 1:niter
-        # update solution, refresh the ghost values (Dirichlet pressure at the inlet and outlet)
+        # update solution, refresh the ghost values (Dirichlet pressure at the inlet and
+        # outlet, halo from the neighbouring processes)
         alpha = 0.99 * (1 + beta)
         @launch (1:nx, 1:ny) update_pressure!(P, DP, alpha)
-        set_pressure_ghosts!(P, Pin, Pout)
+        set_pressure_ghosts!(P, Pin, Pout, grid)
+        update_halo!(P)
 
         # fluid fluxes of the corrected velocity, zero through the walls (omega_y = 0)
         @launch (1:(nx+1), 1:ny) flux_x!(qx, Vx, P, omega_x_d, delta_t, dx)
@@ -75,11 +95,11 @@ function solve_pressure!(
         # compute residual
         @launch (1:nx, 1:ny) residual!(RP, qx, qy, dx, dy)
 
-        # check convergence
+        # check convergence; global maximum, so that all processes stop at the same iteration
         if iter == 1 || iter % nchck == 0
-            err = maximum(abs, RP)
+            err = global_max(maximum(abs, RP), comm)
             if err < eps_tol
-                verbose && @printf("  converged in %.1f × N iterations\n", iter / nx)
+                verbose && me == 0 && @printf("  converged in %.1f × N iterations\n", iter / nx_g)
                 break
             end
         end
@@ -92,9 +112,9 @@ function solve_pressure!(
         # update beta
         if iter % ndrel == 0
             @launch (1:nx, 1:ny) residual_change!(ZP0, ZP)
-            DP2 = dot(vec(DP), vec(DP))
+            DP2 = global_sum(dot(vec(DP), vec(DP)), comm)
             if DP2 > 0
-                gamma = abs(dot(vec(DP), vec(ZP0))) / DP2
+                gamma = abs(global_sum(dot(vec(DP), vec(ZP0)), comm)) / DP2
                 beta = (1 - sqrt(gamma))^2
             end
         end
@@ -124,18 +144,17 @@ function flux_divergence!(F::Fields, ops, grid)
     return
 end
 
-# per-step log line
-@views function print_step(it, t, delta_t, F::Fields)
-    @printf(
+# per-step log line, global maxima, printed by process 0
+function print_step(it, t, delta_t, F::Fields, grid)
+    V_max = max(max_abs_velocity(F, grid)...)
+    theta_max = global_max(maximum(abs, F.theta), grid.comm)
+    grid.me == 0 && @printf(
         "it = %d, t = %1.3f, Δt = %1.3e, max|V| = %1.3f, max|∇⋅(ωV)| = %1.3e\n",
         it,
         t,
         delta_t,
-        max(
-            maximum(abs, F.Vx[2:(end-1), 2:(end-1)]),
-            maximum(abs, F.Vy[2:(end-1), 2:(end-1)]),
-        ),
-        maximum(abs, F.theta)
+        V_max,
+        theta_max
     )
     return
 end

@@ -37,14 +37,15 @@ function face_fraction(phi, ax, ay, bx, by; nsub = 8)
     return frac
 end
 
-# fluid fractions of the faces for the body described by `potential`, zero on the walls
-function get_omega(nx, ny, xv, yv, potential)
+# fluid fractions of the local faces for the body described by `potential`, zero on the
+# walls (bottom/top: this block has the bottom/top wall of the domain)
+function get_omega(nx, ny, xv, yv, potential, bottom = true, top = true)
     omega_x =
         [face_fraction(potential, xv[i], yv[j], xv[i], yv[j+1]) for i = 1:(nx+1), j = 1:ny]
     omega_y =
         [face_fraction(potential, xv[i], yv[j], xv[i+1], yv[j]) for i = 1:nx, j = 1:(ny+1)]
-    @. omega_y[:, 1] = 0
-    @. omega_y[:, end] = 0
+    bottom && (@. omega_y[:, 1] = 0)
+    top && (@. omega_y[:, end] = 0)
     return omega_x, omega_y
 end
 
@@ -64,8 +65,8 @@ end
 # face fractions from the user's potential, computed once on the host (omega_x, omega_y),
 # their copies on the device (omega_x_d, omega_y_d) and the preconditioner on the device (QP)
 function cut_cell_operators(grid, potential)
-    (; nx, ny, dx, dy, xv, yv) = grid
-    omega_x, omega_y = get_omega(nx, ny, xv, yv, potential)
+    (; nx, ny, dx, dy, xv, yv, bottom, top) = grid
+    omega_x, omega_y = get_omega(nx, ny, xv, yv, potential, bottom, top)
     QP = Data.Array(preconditioner(omega_x, omega_y, dx, dy))
     omega_x_d = Data.Array(omega_x)
     omega_y_d = Data.Array(omega_y)

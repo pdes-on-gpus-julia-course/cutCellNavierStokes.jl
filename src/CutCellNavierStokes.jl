@@ -4,7 +4,8 @@ using Printf
 using LinearAlgebra
 using CairoMakie
 
-include("backend.jl")         
+include("backend.jl")
+include("parallel.jl")
 include("potentials.jl")
 include("cut_cells.jl")
 include("kernels_2d.jl")

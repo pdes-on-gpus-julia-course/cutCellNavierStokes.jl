@@ -12,11 +12,14 @@ BACKEND in BACKENDS || error(
     "unknown backend \"$BACKEND\" in the preferences of CutCellNavierStokes, use one of $BACKENDS",
 )
 
-# CUDA is loaded before ParallelStencil so that ParallelStencil's CUDA extension is active
+# CUDA is loaded before ParallelStencil and ImplicitGlobalGrid so that their CUDA extensions
+# are active
 @static if BACKEND == "CUDA"
     using CUDA
 end
 using ParallelStencil
+using ImplicitGlobalGrid
+import MPI
 # Bounds checks: each kernel body is wrapped in @inbounds. ParallelStencil's own
 # `inbounds = true` is not used: with Threads (v0.17) it puts @inbounds around the
 # Threads.@threads loop, outside the closure holding the loop body, where it has no effect.
@@ -69,12 +72,17 @@ end
 """
     CutCellNavierStokes.backend_info()
 
-Backend of this session as a string: thread count for Threads, device name for CUDA.
+Backend of this session as a string: thread count for Threads, device name for CUDA, and the
+number of MPI processes (one per device) when MPI is initialised.
 """
 function backend_info()
     @static if BACKEND == "CUDA"
-        return "CUDA, device: $(CUDA.name(CUDA.device()))"
+        info = "CUDA, device: $(CUDA.name(CUDA.device()))"
     else
-        return "Threads, $(Threads.nthreads()) Julia threads"
+        info = "Threads, $(Threads.nthreads()) Julia threads"
     end
+    if MPI.Initialized() && !MPI.Finalized()
+        info *= ", $(MPI.Comm_size(MPI.COMM_WORLD)) MPI processes"
+    end
+    return info
 end
