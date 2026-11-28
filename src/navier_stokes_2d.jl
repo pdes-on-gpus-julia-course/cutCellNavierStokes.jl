@@ -11,6 +11,7 @@ slightly off the centreline to trigger vortex shedding.
 
 Physics keywords: `lx`, `ly`, `potential`, `eta`, `f`, `Pout`.
 Numerics keywords: `nx`, `ny`, `nt`, `nvis`, `eps_tol`, `niter`, `nchck`, `ndrel`.
+Parallelisation keywords: `dimx`, `dimy`.
 Output keywords: `do_vis` (figure and animation saved to `outfile`), `verbose` (per-step log).
 
 Returns a named tuple `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)` with the final fields, the
@@ -18,6 +19,12 @@ divergence of the fluid flux `theta`, the face fluid fractions `omega_x`, `omega
 The fields are plain `Array`s on the host, whatever the backend.
 
 The kernels run on the backend selected with [`CutCellNavierStokes.set_backend`](@ref).
+
+Started on several MPI processes (e.g. `mpiexecjl -n 4 julia --project script.jl`), the
+global `nx × ny` grid is split into `dimx × dimy` equal blocks, one per process and device
+(`dimx = dimy = 0`: chosen by `MPI_Dims_create`); `nx` and `ny` must be divisible by them.
+Process 0 then writes the log, the figure and the animation, and returns the global fields;
+the other processes return `nothing`.
 """
 function navier_stokes_2d(;
     # physics
@@ -79,14 +86,14 @@ function navier_stokes_2d(;
                 record_frame!(vis, F, grid)
             end
         end
-        do_vis && save_animation(vis, outfile)
-        # inner values as plain host arrays, without the ghost values
-        (; omega_x, omega_y) = ops
+        do_vis && grid.me == 0 && save_animation(vis, outfile)
+        # global inner values as plain host arrays on process 0, without the ghost values
+        Vx, Vy, P = gather_fields(F, grid)
+        theta = gather_inner(Array(F.theta), grid)
+        omega_x = gather_inner(ops.omega_x, grid)
+        omega_y = gather_inner(ops.omega_y, grid)
+        grid.me == 0 || return nothing
         xc, yc, xv, yv = grid.xc_g, grid.yc_g, grid.xv_g, grid.yv_g
-        Vx = host_inner(F.Vx)
-        Vy = host_inner(F.Vy)
-        P = host_inner(F.P)
-        theta = Array(F.theta)
         return (; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)
     finally
         finalize_decomposition()

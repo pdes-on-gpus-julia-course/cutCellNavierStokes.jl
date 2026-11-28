@@ -69,6 +69,15 @@ function set_backend(backend::AbstractString)
     return backend
 end
 
+# number of GPUs visible to this process (0 with Threads)
+function visible_devices()
+    @static if BACKEND == "CUDA"
+        return length(CUDA.devices())
+    else
+        return 0
+    end
+end
+
 """
     CutCellNavierStokes.backend_info()
 

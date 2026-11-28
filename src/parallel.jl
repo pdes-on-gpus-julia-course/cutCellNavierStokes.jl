@@ -37,6 +37,9 @@ function init_decomposition(nx, ny; dimx = 0, dimy = 0)
         dimz = 1,
         init_MPI = false,
         quiet = true,
+        # one GPU per process: by the node-local rank if the process sees several GPUs;
+        # with one visible GPU (e.g. Slurm's --gpus-per-task=1) it is already the process's
+        select_device = visible_devices() > 1,
     )
     dims = (Int(dims[1]), Int(dims[2]))
     coords = (Int(coords[1]), Int(coords[2]))

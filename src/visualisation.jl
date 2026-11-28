@@ -25,13 +25,30 @@ end
 # inner values of a field with ghost layer, as a plain host Array
 host_inner(A) = Array(A)[2:(end-1), 2:(end-1)]
 
-# figure of |V|, vorticity and pressure with the body outline, plotted from host copies, and
-# the animation recording it; with the device buffers of the plotted fields
+# global inner values of the velocities and the pressure on process 0, as plain host
+# arrays (`nothing` on the other processes)
+function gather_fields(F::Fields, grid)
+    Vx = gather_inner(host_inner(F.Vx), grid)
+    Vy = gather_inner(host_inner(F.Vy), grid)
+    P = gather_inner(host_inner(F.P), grid)
+    return Vx, Vy, P
+end
+
+# figure of |V|, vorticity and pressure of the global grid with the body outline, plotted
+# from host copies, and the animation recording it, on process 0 (`nothing` on the others);
+# with the device buffers of the plotted fields and of the global velocities they are
+# computed from (Vx_d, Vy_d, whose ghost values are not read and stay zero). Called by all
+# processes: the pressure is gathered
 @views function init_vis(grid, F::Fields, potential)
-    (; nx, ny, xc, yc, xv, yv) = grid
+    _, _, P = gather_fields(F, grid)
+    grid.me == 0 || return nothing
+    nx, ny = grid.nx_g, grid.ny_g
+    xc, yc, xv, yv = grid.xc_g, grid.yc_g, grid.xv_g, grid.yv_g
     # vorticity in the interior vertices and velocity magnitude in cell centres
     vort_z = @zeros(nx-1, ny-1)
     Vc = @zeros(nx, ny)
+    Vx_h, Vy_h = zeros(nx+3, ny+2), zeros(nx+2, ny+3)
+    Vx_d, Vy_d = Data.Array(Vx_h), Data.Array(Vy_h)
     fig = Figure(size = (600, 900))
     ax = (
         Axis(fig[1, 1][1, 1]; aspect = DataAspect(), title = "|V|"),
@@ -48,7 +65,7 @@ host_inner(A) = Array(A)[2:(end-1), 2:(end-1)]
             colormap = :vik,
             colorrange = (-10, 10),
         ),
-        heatmap!(ax[3], xc, yc, host_inner(F.P); colormap = :roma),
+        heatmap!(ax[3], xc, yc, P; colormap = :roma),
     )
     # body outline: zero level of the potential
     phi_c = potential.(xc, yc')
@@ -60,16 +77,23 @@ host_inner(A) = Array(A)[2:(end-1), 2:(end-1)]
     end
     display(fig)
     anim = VideoStream(fig)
-    return (; fig, plt, anim, Vc, vort_z)
+    return (; fig, plt, anim, Vc, vort_z, Vx_h, Vy_h, Vx_d, Vy_d)
 end
 
-# update the figure from the current fields and record it as a frame of the animation
-function record_frame!(vis, F::Fields, grid)
-    (; plt, anim, Vc, vort_z) = vis
-    vis_fields!(Vc, vort_z, F.Vx, F.Vy, grid.dx, grid.dy)
+# update the figure from the current fields and record it as a frame of the animation;
+# called by all processes (the fields are gathered), process 0 plots
+@views function record_frame!(vis, F::Fields, grid)
+    Vx, Vy, P = gather_fields(F, grid)
+    grid.me == 0 || return
+    (; plt, anim, Vc, vort_z, Vx_h, Vy_h, Vx_d, Vy_d) = vis
+    Vx_h[2:(end-1), 2:(end-1)] .= Vx
+    Vy_h[2:(end-1), 2:(end-1)] .= Vy
+    copyto!(Vx_d, Vx_h)
+    copyto!(Vy_d, Vy_h)
+    vis_fields!(Vc, vort_z, Vx_d, Vy_d, grid.dx, grid.dy)
     plt[1][3] = Array(Vc)
     plt[2][3] = Array(vort_z)
-    plt[3][3] = host_inner(F.P)
+    plt[3][3] = P
     recordframe!(anim)
     return
 end
