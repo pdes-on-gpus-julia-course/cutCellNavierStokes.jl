@@ -61,6 +61,17 @@ CutCellNavierStokes.backend_info()           # backend of the running session
 Predefined potentials: `cylinder(xi, yi, ri)`, `ellipse(xi, yi, a, b)`, `rectangle(xi, yi, wx, wy)`, `triangle(x1, y1, x2, y2, x3, y3)`, `no_body()`, combined with `body_union`, `body_intersection` and `complement`. Any function `(x, y) -> phi` works as a potential and can be supplied by the user. Grid points with the potential < 0 are counted as a rigid body, points with potential > 0 are counted as fluid.
 All physics and numerics parameters are keyword arguments, see the docstring of `navier_stokes_2d`. The function returns the final fields `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)`.
 
+### Several processes and GPUs (MPI)
+
+The same script runs on several MPI processes, one device each (CPU threads or one GPU), with [ImplicitGlobalGrid.jl](https://github.com/eth-cscs/ImplicitGlobalGrid.jl) exchanging the ghost layers between them:
+
+```
+mpiexecjl -n 4 julia --project=. script.jl      # locally (MPI.install_mpiexecjl() installs mpiexecjl)
+srun -n 4 julia --project=. script.jl           # on a cluster
+```
+
+`nx` and `ny` stay the global grid size. It is split into `dimx × dimy` equal blocks, one per process: the keywords `dimx` and `dimy` set the layout, by default (`0`) it is chosen by `MPI_Dims_create` (e.g. 2 × 2 for 4 processes), and `nx`, `ny` must be divisible by it. Process 0 prints the log, writes the animation and returns the global fields; the other processes return `nothing`. With one GPU visible per process (Slurm's `--gpus-per-task=1`) each process uses that GPU; if a process sees several, it takes the one of its node-local rank.
+
 ## Tests
 
 ```julia
@@ -76,6 +87,7 @@ The test suite runs small cases without visualisation (about 50 s on the CPU, mo
 - **Plane Poiseuille flow (no cylinder):** start-up `Vx = f t` on the centreline, and the analytical steady state: parabolic profile with `Vmax = f * ly^2 / (8η)`, zero cross flow, linear pressure.
 - **Flow past the cylinder:** divergence-free fluid flux, zero velocity on walls and covered faces, the same flow rate through every cross-section, and mirror symmetry for a centred cylinder.
 - **Reference tests:** compared to a previous run
+- **MPI (4 processes):** [test/test_mpi.jl](test/test_mpi.jl), started by the suite with `mpiexec -n 4`, solves cases with bodies crossing the process boundaries and touching the walls, inlet and outlet, on the layouts 2 × 2, 4 × 1 and 1 × 4, and compares the gathered fields with the serial broadcasting reference to a relative 10⁻¹⁰ (the global sums of the dot products add up the processes' partial sums in another order). Also the stored reference fields, the default layout, the error for grids that cannot be split, and one animation written by process 0. Only run with the MPI library of MPI.jl (MPICH_jll); with a system MPI, as on daint, run it by hand with `srun -n 4 julia --project=. test/test_mpi.jl`.
 - **Kernels vs broadcasting reference:** the kernel solver against the previous array-broadcasting solver, kept in [test/broadcast_reference.jl](test/broadcast_reference.jl), for non-default parameters, bodies touching the walls, inlet and outlet, odd and tiny grids (down to 2 × 1) and a fixed number of pressure iterations. On the CPU the fields must agree exactly; on a GPU to a relative 10⁻¹⁰ (reductions in a different order, possibly fused multiply-adds), where the divergence is measured against max|V| / h, the scale of the velocity differences it is made of.
 
 ## Performance
@@ -118,6 +130,25 @@ GPU (CUDA backend, Nvidia GH200 on daint): not measured yet, run `sbatch scripts
 | :--- | ---: | ---: | ---: |
 | *to be measured* | | | |
 
+### Weak scaling (MPI, one GPU per process)
+
+```
+srun -n N julia --project=. scripts/benchmark_weak_scaling.jl [nx_lXny_l] [--n2=N] [--nt2=N] [--out=FILE]
+```
+
+Every process gets the same block of cells (default 4096 × 4096), the global grid is the block times the layout from `MPI_Dims_create`. `t_it` and `t_out` are measured with the same differences of whole calls as above (with more iterations and steps, `--n2` and `--nt2`, so that the differences are seconds), each call between two MPI barriers and timed as the slowest process. `T_eff` is per GPU, from `A_eff` of one block. The weak-scaling efficiency is `t_it(1) / t_it(N)` (ideal: 1); with `--out=FILE` the script appends its result to FILE and prints the efficiency against a 1-process line of the same block in it.
+
+GH200 on daint, block 4096 × 4096 per GPU, communication not hidden, `sbatch scripts/sbatch_daint_weak.sh`, raw times in [docs/benchmarks/b2_weak_scaling_daint_gh200.txt](docs/benchmarks/b2_weak_scaling_daint_gh200.txt):
+
+| GPUs | layout | global grid | t_it [ms] | T_eff [GB/s] per GPU | t_out [ms] | efficiency t_it(1)/t_it(N) | efficiency t_out(1)/t_out(N) |
+| ---: | :---: | :--- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 × 1 | 4096 × 4096 | 0.932 | 1008 | 2.23 | 1 | 1 |
+| 4 | 2 × 2 | 8192 × 8192 | 1.061 | 885 | 2.79 | 0.88 | 0.80 |
+| 8 | 4 × 2 | 16384 × 8192 | 1.116 | 842 | 3.89 | 0.84 | 0.57 |
+| 16 | 4 × 4 | 16384 × 16384 | 1.126 | 835 | 3.35 | 0.83 | 0.67 |
+
+A pressure iteration costs 0.13 ms more on 4 GPUs (one node) than on one, and 0.18–0.19 ms more from 8 GPUs (2 and 4 nodes) on; from 8 to 16 GPUs it stays nearly flat (0.83). Not profiled yet, the extra time is most likely the halo exchange of P after every pressure update, which waits for the whole update and then blocks the GPU, plus the global maximum and sums of the convergence check and the dot products. Hiding the P halo exchange behind the inner part of the update (ParallelStencil's `@hide_communication`) targets the first part. `t_out` (velocity halo exchange and the global reductions of the time step, once per step) scales worse and not monotonically, 3.89 ms on 8 GPUs against 3.35 ms on 16; it comes from only 200 steps per difference, and a single job was run.
+
 ## Running on daint
 
 The same tests and benchmark run on one GH200 of CSCS daint with the CUDA backend. Once, in the repository on daint (from a uenv session, `uenv start --view=juliaup julia/26.3:v1`):
@@ -135,5 +166,13 @@ sbatch scripts/sbatch_daint.sh benchmark [nx ...]
 ```
 
 `CutCellNavierStokes.set_backend("Threads")` switches back to the CPU.
+
+The weak-scaling benchmark runs on 1, 4, 8 and 16 GPUs (up to 4 nodes, one MPI process per GPU) in one job, with CUDA-aware MPI (`MPICH_GPU_SUPPORT_ENABLED=1`, `IGG_CUDAAWARE_MPI=1`); MPI.jl uses the Cray MPICH of the uenv:
+
+```
+sbatch scripts/sbatch_daint_weak.sh [nx_lXny_l] [--n2=N] [--nt2=N]
+```
+
+The results are in `cutcell.<jobid>.o`, the raw times in `weak_scaling.<jobid>.txt`.
 
 ![Footer](https://capsule-render.vercel.app/api?type=venom&color=0:2ec4b6,50:00b4d8,100:0077b6&height=120&section=footer)

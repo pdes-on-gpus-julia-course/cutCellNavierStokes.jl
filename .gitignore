@@ -38,3 +38,4 @@ JuliaLocalPreferences.toml
 # output of the cluster jobs (scripts/sbatch_daint.sh), written to the submission directory
 cutcell.*.o
 cutcell.*.e
+weak_scaling.*.txt

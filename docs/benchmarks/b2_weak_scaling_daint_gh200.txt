@@ -1,0 +1,7 @@
+# Weak scaling, scripts/sbatch_daint_weak.sh (scripts/benchmark_weak_scaling.jl), CUDA backend,
+# GH200 on daint, one MPI process per GPU, block 4096 x 4096 per GPU, n2 = 1010, nt2 = 202,
+# communication not hidden. Columns: procs dimx dimy nx_l ny_l t_it [s] t_out [s]
+1 1 1 4096 4096 0.00093236630325 0.00223105259
+4 2 2 4096 4096 0.00106140298 0.0027938655499999986
+8 4 2 4096 4096 0.00111559786875 0.003885760975000001
+16 4 4 4096 4096 0.0011258491052499999 0.0033491380350000057
