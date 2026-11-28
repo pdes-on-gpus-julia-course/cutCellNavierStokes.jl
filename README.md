@@ -138,14 +138,16 @@ srun -n N julia --project=. scripts/benchmark_weak_scaling.jl [nx_lXny_l] [--n2=
 
 Every process gets the same block of cells (default 4096 × 4096), the global grid is the block times the layout from `MPI_Dims_create`. `t_it` and `t_out` are measured with the same differences of whole calls as above (with more iterations and steps, `--n2` and `--nt2`, so that the differences are seconds), each call between two MPI barriers and timed as the slowest process. `T_eff` is per GPU, from `A_eff` of one block. The weak-scaling efficiency is `t_it(1) / t_it(N)` (ideal: 1); with `--out=FILE` the script appends its result to FILE and prints the efficiency against a 1-process line of the same block in it.
 
-GH200 on daint, block 4096 × 4096 per GPU, `sbatch scripts/sbatch_daint_weak.sh`:
+GH200 on daint, block 4096 × 4096 per GPU, communication not hidden, `sbatch scripts/sbatch_daint_weak.sh`, raw times in [docs/benchmarks/b2_weak_scaling_daint_gh200.txt](docs/benchmarks/b2_weak_scaling_daint_gh200.txt):
 
-| GPUs | layout | global grid | t_it [ms] | T_eff [GB/s] per GPU | t_out [ms] | efficiency t_it(1)/t_it(N) |
-| ---: | :---: | :--- | ---: | ---: | ---: | ---: |
-| 1 | 1 × 1 | 4096 × 4096 | *to be measured* | | | |
-| 4 | 2 × 2 | 8192 × 8192 | | | | |
-| 8 | 4 × 2 | 16384 × 8192 | | | | |
-| 16 | 4 × 4 | 16384 × 16384 | | | | |
+| GPUs | layout | global grid | t_it [ms] | T_eff [GB/s] per GPU | t_out [ms] | efficiency t_it(1)/t_it(N) | efficiency t_out(1)/t_out(N) |
+| ---: | :---: | :--- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 × 1 | 4096 × 4096 | 0.932 | 1008 | 2.23 | 1 | 1 |
+| 4 | 2 × 2 | 8192 × 8192 | 1.061 | 885 | 2.79 | 0.88 | 0.80 |
+| 8 | 4 × 2 | 16384 × 8192 | 1.116 | 842 | 3.89 | 0.84 | 0.57 |
+| 16 | 4 × 4 | 16384 × 16384 | 1.126 | 835 | 3.35 | 0.83 | 0.67 |
+
+A pressure iteration costs 0.13 ms more on 4 GPUs (one node) than on one, and 0.18–0.19 ms more from 8 GPUs (2 and 4 nodes) on; from 8 to 16 GPUs it stays nearly flat (0.83). Not profiled yet, the extra time is most likely the halo exchange of P after every pressure update, which waits for the whole update and then blocks the GPU, plus the global maximum and sums of the convergence check and the dot products. Hiding the P halo exchange behind the inner part of the update (ParallelStencil's `@hide_communication`) targets the first part. `t_out` (velocity halo exchange and the global reductions of the time step, once per step) scales worse and not monotonically, 3.89 ms on 8 GPUs against 3.35 ms on 16; it comes from only 200 steps per difference, and a single job was run.
 
 ## Running on daint
 
