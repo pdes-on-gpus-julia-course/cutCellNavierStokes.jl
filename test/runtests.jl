@@ -3,6 +3,10 @@ using Test
 using DelimitedFiles
 
 include("reference_case.jl")
+include("broadcast_reference.jl")
+using .BroadcastReference
+
+println("CutCellNavierStokes tests, backend: ", CutCellNavierStokes.backend_info())
 
 # small cases without visualisation, so that the whole suite runs in well under a minute
 quiet = (; do_vis = false, verbose = false)
@@ -208,6 +212,94 @@ quiet = (; do_vis = false, verbose = false)
             @test maximum(abs, Vy .+ reverse(Vy; dims = 2)) / scale < 1e-4
             @test maximum(abs, P .- reverse(P; dims = 2)) / maximum(abs, P) < 1e-4
         end
+    end
+
+    @testset "kernels vs broadcasting reference" begin
+        # The kernels repeat the arithmetic of the broadcasts element by element and the
+        # reductions (maximum, dot) are the same calls on the same Arrays, so on Threads the
+        # fields agree exactly, for any number of threads. On a GPU the reductions run in a
+        # different order and the compiler may contract a * b + c into an FMA: differences
+        # at rounding level, which are allowed up to the 1e-10 relative tolerance of the
+        # regression test below. The two velocity components share one scale, and the
+        # divergence theta is compared on the scale max|V| / h of the velocity differences
+        # it is made of: theta itself cancels down to the solver tolerance, so that rounding
+        # differences of the velocities are far more than 1e-10 of it.
+        tol = CutCellNavierStokes.BACKEND == "Threads" ? 0.0 : 1e-10
+        cases = (
+            # the regression case: converged pressure solves
+            REF_CASE,
+            # non-default physics and numerics, nchck and ndrel not dividing niter
+            (;
+                lx = 8.0,
+                ly = 3.0,
+                eta = 5e-3,
+                f = 0.5,
+                Pout = 2.0,
+                potential = ellipse(-1.0, 0.3, 1.0, 0.5),
+                nx = 40,
+                ny = 15,
+                nt = 15,
+                niter = 300,
+                nchck = 13,
+                ndrel = 7,
+                eps_tol = 1e-7,
+            ),
+            # bodies touching the inlet and the bottom wall, the top wall, and the outlet
+            (;
+                potential = body_union(
+                    rectangle(-10.0, -3.0, 2.0, 4.0),
+                    cylinder(4.0, 5.0, 1.5),
+                    rectangle(10.0, 0.0, 1.0, 2.0),
+                ),
+                nx = 48,
+                ny = 24,
+                nt = 15,
+            ),
+            # odd grid, fixed number of pressure iterations (eps_tol = 0)
+            (; nx = 37, ny = 23, nt = 15, eps_tol = 0.0, niter = 55, nchck = 1000),
+            # tiny grids, ny = 1 has no interior y-faces
+            (; nx = 3, ny = 2, nt = 10),
+            (; nx = 2, ny = 1, nt = 5),
+        )
+        for case in cases
+            r = navier_stokes_2d(; case..., quiet...)
+            ref = navier_stokes_2d_broadcast(; case..., quiet...)
+            @test r.omega_x == ref.omega_x && r.omega_y == ref.omega_y
+            @test abs(r.t - ref.t) <= tol * ref.t
+            V_scale = max(maximum(abs, ref.Vx), maximum(abs, ref.Vy))
+            h = min(step(ref.xv), step(ref.yv))
+            scales =
+                (; Vx = V_scale, Vy = V_scale, P = maximum(abs, ref.P), theta = V_scale / h)
+            for name in (:Vx, :Vy, :P, :theta)
+                field, field_ref = getfield(r, name), getfield(ref, name)
+                @test field isa Array{Float64,2} && size(field) == size(field_ref)
+                @test all(isfinite, field)
+                @test maximum(abs, field .- field_ref) <= tol * scales[name]
+            end
+        end
+        # visualisation kernels against the broadcasts they replace, on random fields
+        nx, ny, dx, dy = 7, 5, 0.3, 0.2
+        Vx, Vy = rand(nx + 3, ny + 2), rand(nx + 2, ny + 3)
+        Vc, vort_z = zeros(nx, ny), zeros(nx - 1, ny - 1)
+        Data = CutCellNavierStokes.Data
+        Vc_d, vort_z_d = Data.Array(Vc), Data.Array(vort_z)
+        CutCellNavierStokes.vis_fields!(
+            Vc_d,
+            vort_z_d,
+            Data.Array(Vx),
+            Data.Array(Vy),
+            dx,
+            dy,
+        )
+        @views @. Vc = sqrt(
+            (0.5 * (Vx[2:(end-2), 2:(end-1)] + Vx[3:(end-1), 2:(end-1)]))^2 +
+            (0.5 * (Vy[2:(end-1), 2:(end-2)] + Vy[2:(end-1), 3:(end-1)]))^2,
+        )
+        @views @. vort_z =
+            (Vy[3:(end-1), 3:(end-2)] - Vy[2:(end-2), 3:(end-2)]) / dx -
+            (Vx[3:(end-2), 3:(end-1)] - Vx[3:(end-2), 2:(end-2)]) / dy
+        @test maximum(abs, Array(Vc_d) .- Vc) <= tol * maximum(abs, Vc)
+        @test maximum(abs, Array(vort_z_d) .- vort_z) <= tol * maximum(abs, vort_z)
     end
 
     @testset "regression: full fields" begin

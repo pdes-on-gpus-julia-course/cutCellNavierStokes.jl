@@ -1,7 +1,8 @@
-# CPU baseline of the solver: time per pressure iteration, cost of a time step outside
-# the pressure loop and effective memory throughput of the pressure iteration.
+# Benchmark of the solver: time per pressure iteration, cost of a time step outside the
+# pressure loop and effective memory throughput of the pressure iteration, on the backend
+# selected for the package (Threads or CUDA, see the README).
 #
-#     julia --project=. scripts/benchmark.jl [nx ...]
+#     julia --project=. [--threads=N,0] scripts/benchmark.jl [nx ...]
 #
 # Without arguments a sweep with ny = nx / 2 is run; sizes given as `nx` (then ny = nx / 2)
 # or `nx`x`ny` (e.g. `512x256`) on the command line replace the sweep.
@@ -13,7 +14,8 @@
 #
 #     T(nt, niter) = t_setup + nt * (t_out + c_1 + niter * t_it)
 #
-# with `t_setup` the per-call cost (grid, face fractions, allocation), `t_out` the
+# with `t_setup` the per-call cost (grid, face fractions, allocation, copies between host
+# and device), `t_out` the
 # per-step cost outside the pressure loop (time-step reductions, viscous and advection
 # steps, velocity correction, divergence) and `c_1` the extra check at `iter == 1`. Hence
 #
@@ -28,9 +30,17 @@
 # code outside the loop, whose cost does not depend on the field values. Each wall time is
 # the minimum over `NREP` repetitions, after warm-up calls that compile everything.
 #
-# BLAS is set to one thread: `dot` is the only BLAS call of the solver and OpenBLAS would
-# otherwise run it on all cores for large arrays, while the broadcasts are serial. The
-# baseline is thus a single-core number.
+# On a GPU the kernels run asynchronously to the host, but every `@parallel` launch of
+# ParallelStencil synchronises at its end, the reductions return their value to the host and
+# the solver copies the returned fields to the host, so the wall time of a call includes all
+# GPU work of that call.
+#
+# BLAS runs on one thread: `dot` is the only BLAS call of the solver on the CPU (two calls
+# every ndrel = 10 pressure iterations), and with the Threads backend the package sets one
+# BLAS thread when it is loaded. With OpenBLAS on several threads next to the Julia threads
+# of the kernels, a pressure iteration became up to 25 times slower on the M1 Pro from
+# 256 x 128 on (OpenBLAS threads dot from about 10^4 elements). On the GPU `dot` runs in
+# cuBLAS and the BLAS setting has no effect.
 using CutCellNavierStokes
 using LinearAlgebra
 using Printf
@@ -88,20 +98,20 @@ end
 
 sizes = isempty(ARGS) ? [(nx, div(nx, 2)) for nx in NX_SWEEP] : parse_size.(ARGS)
 
-blas_threads_default = BLAS.get_num_threads()
 BLAS.set_num_threads(1)
 
 # warm-up: compile the solver for both code paths
 timed_run(32, 16, 2, N1)
 timed_run(32, 16, 2, 0)
 
-println("CutCellNavierStokes CPU baseline, scripts/benchmark.jl")
+println("CutCellNavierStokes benchmark, scripts/benchmark.jl")
+println("backend: ", CutCellNavierStokes.backend_info())
 @printf("Julia %s, %s, %s\n", VERSION, Sys.cpu_info()[1].model, Sys.MACHINE)
 @printf(
-    "Julia threads: %d (broadcasting is serial), BLAS threads: %d (set here, default %d)\n",
+    "Julia threads: %d (+ %d interactive), BLAS threads: %d\n",
     Threads.nthreads(),
-    BLAS.get_num_threads(),
-    blas_threads_default
+    Threads.nthreads(:interactive),
+    BLAS.get_num_threads()
 )
 println("eps_tol = 0, nchck > niter, ndrel = 10, min of $NREP runs per wall time")
 println("t_it:  difference of nt = $NT_P runs with niter = $N1 and niter = n2")
@@ -109,7 +119,7 @@ println("t_out: difference of niter = 0 runs with nt = $NT1 and nt = nt2")
 println("T_eff = A_eff / t_it, A_eff = (2*2 + 3) * nx * ny * 8 B")
 println("break-even = t_out / t_it: pressure iterations per step at which the loop costs")
 println("       as much as the rest of the step")
-println("setup: per-call cost (grid, face fractions, allocation),")
+println("setup: per-call cost (grid, face fractions, allocation, host-device copies),")
 println("       T(nt = $NT1, niter = 0) - $NT1 t_out")
 println("fit:   (setup + nt (t_out + niter t_it)) / measured wall time of the nt = $NT_P,")
 println("       niter = $N1 run; the check at iter == 1 is not in the model")
