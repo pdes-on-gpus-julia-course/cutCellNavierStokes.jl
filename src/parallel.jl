@@ -92,7 +92,7 @@ function gather_inner(A::AbstractMatrix, grid)
     G = zeros(Float64, (dims[1] - 1) * nx + n1, (dims[2] - 1) * ny + n2)
     for r = 0:(nprocs-1)
         cx, cy = MPI.Cart_coords(comm, r)
-        block = reshape(view(buf, r*n1*n2 .+ (1:n1*n2)), n1, n2)
+        block = reshape(view(buf, r*n1*n2 .+ (1:(n1*n2))), n1, n2)
         G[cx*nx .+ (1:n1), cy*ny .+ (1:n2)] .= block
     end
     return G

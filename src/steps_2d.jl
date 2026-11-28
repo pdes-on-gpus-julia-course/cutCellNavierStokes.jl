@@ -22,7 +22,7 @@ end
 
 # local y-faces updated by the Vy kernels: all but the faces on a domain wall, whose
 # velocity is zero (on one process the interior faces 2:ny)
-vy_face_range(grid) = (grid.bottom ? 2 : 1):(grid.top ? grid.ny : grid.ny + 1)
+vy_face_range(grid) = (grid.bottom ? 2 : 1):(grid.top ? grid.ny : grid.ny+1)
 
 # ghost values of the velocities: boundary conditions on the sides of the domain, then the
 # halo from the neighbouring processes
@@ -99,7 +99,9 @@ function solve_pressure!(
         if iter == 1 || iter % nchck == 0
             err = global_max(maximum(abs, RP), comm)
             if err < eps_tol
-                verbose && me == 0 && @printf("  converged in %.1f × N iterations\n", iter / nx_g)
+                verbose &&
+                    me == 0 &&
+                    @printf("  converged in %.1f × N iterations\n", iter / nx_g)
                 break
             end
         end

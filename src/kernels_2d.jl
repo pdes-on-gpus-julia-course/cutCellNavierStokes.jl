@@ -44,7 +44,13 @@ end
 # ghost values of the pressure: Dirichlet Pin and Pout on the inlet and outlet faces,
 # zero gradient at the walls (no effect on the result: the wall faces have omega_y = 0);
 # only on the sides of the domain owned by this process
-@parallel_indices (iy) function set_pressure_ghosts_inlet_outlet!(P, Pin, Pout, inlet, outlet)
+@parallel_indices (iy) function set_pressure_ghosts_inlet_outlet!(
+    P,
+    Pin,
+    Pout,
+    inlet,
+    outlet,
+)
     @inbounds begin
         if inlet
             P[1, iy] = 2 * Pin - P[2, iy]

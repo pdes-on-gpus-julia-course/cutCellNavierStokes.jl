@@ -21,7 +21,8 @@ const comm = MPI.COMM_WORLD
 const me = MPI.Comm_rank(comm)
 MPI.Comm_size(comm) == 4 || error("test_mpi.jl runs on 4 MPI processes")
 
-me == 0 && println("CutCellNavierStokes MPI tests, backend: ", CutCellNavierStokes.backend_info())
+me == 0 &&
+    println("CutCellNavierStokes MPI tests, backend: ", CutCellNavierStokes.backend_info())
 
 const quiet = (; do_vis = false, verbose = false)
 const LAYOUTS = ((2, 2), (4, 1), (1, 4))
@@ -123,7 +124,15 @@ end
     @testset "visualisation: one file, written by process 0" begin
         dir = MPI.bcast(me == 0 ? mktempdir() : nothing, comm; root = 0)
         outfile = joinpath(dir, "anim.mp4")
-        navier_stokes_2d(; nx = 32, ny = 16, nt = 4, nvis = 2, do_vis = true, verbose = false, outfile)
+        navier_stokes_2d(;
+            nx = 32,
+            ny = 16,
+            nt = 4,
+            nvis = 2,
+            do_vis = true,
+            verbose = false,
+            outfile,
+        )
         MPI.Barrier(comm)
         me == 0 && @test readdir(dir) == ["anim.mp4"]
     end
