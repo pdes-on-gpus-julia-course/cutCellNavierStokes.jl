@@ -98,37 +98,28 @@ julia --project=. [--threads=N,0] scripts/benchmark.jl [nx ...]
 
 The script times whole solver calls with a fixed number of pressure iterations (`eps_tol = 0`) and takes differences between runs, so the solver needs no internal timers. `t_it` is the wall time of one pressure iteration, `t_out` the time per time step spent outside the pressure loop. `T_eff = A_eff / t_it` is the effective memory throughput of the pressure iteration, with `A_eff = (2·2 + 3) · nx · ny · 8 B` (P and DP read and written; right-hand side, `omega_x` and `omega_y` read). `A_eff` is the minimum an iteration has to access and is kept fixed for all later versions; both versions below access more arrays than that. The header of the output names the backend, the thread count and, for CUDA, the device. On a GPU every kernel launch synchronises and the fields are copied back to the host at the end of a call, so the timed calls include all GPU work.
 
+All plots of this section are made from the raw outputs in [docs/benchmarks](docs/benchmarks), which also list the numbers; the script prints them as tables:
+
+```
+julia --project=. scripts/plot_benchmark.jl                                  # all plots below, into results/
+julia --project=. scripts/plot_benchmark.jl FILE... --out=PNG [--title=TEXT] # other outputs of the benchmarks
+```
+
+FILE is the output of `scripts/benchmark.jl` (one series per run, several runs in one file are fine) or the raw times of `scripts/benchmark_weak_scaling.jl --out=FILE` (two plots, `PNG` with the suffixes `_time` and `_efficiency`).
+
 CPU baseline: the previous array-broadcasting solver (now [test/broadcast_reference.jl](test/broadcast_reference.jl)), one core, BLAS set to one thread; Julia 1.12.7, Apple M1 Pro, raw output in [docs/benchmarks/b0_cpu_baseline_apple_m1_pro.txt](docs/benchmarks/b0_cpu_baseline_apple_m1_pro.txt):
 
-| nx × ny | t_it [ms] | T_eff [GB/s] | t_out [ms] |
-| :--- | ---: | ---: | ---: |
-| 64 × 32 | 0.0094 | 12.2 | 0.053 |
-| 128 × 64 | 0.0325 | 14.1 | 0.17 |
-| 256 × 128 | 0.120 | 15.4 | 0.65 |
-| 512 × 256 | 0.505 | 14.5 | 2.6 |
-| 1024 × 512 | 1.98 | 14.9 | 10.2 |
-| 2048 × 1024 | 7.65 | 15.4 | 41.3 |
+![CPU baseline on the Apple M1 Pro: t_it, T_eff and t_out against the grid size](results/benchmark_cpu_baseline.png)
 
 A time step outside the pressure loop costs about as much as 5 pressure iterations. With the default tolerance the first 300 steps of the default case need 2 `nx` to 6 `nx` pressure iterations each (at `nx` = 128 and 256), so the pressure solve takes nearly all of the run time. Three consecutive runs of the script agreed within about 4 %.
 
-ParallelStencil kernels, Threads backend, same machine, BLAS on one thread, raw output in [docs/benchmarks/b1_threads_apple_m1_pro.txt](docs/benchmarks/b1_threads_apple_m1_pro.txt) (t_it [ms] / T_eff [GB/s]):
+ParallelStencil kernels, Threads backend, same machine, BLAS on one thread, raw output in [docs/benchmarks/b1_threads_apple_m1_pro.txt](docs/benchmarks/b1_threads_apple_m1_pro.txt), with the baseline as the gray dashed reference:
 
-| nx × ny | 1 thread | 4 threads | 8 threads | 8 threads + interactive |
-| :--- | ---: | ---: | ---: | ---: |
-| 64 × 32 | 0.108 / 1.1 | 0.060 / 1.9 | 0.096 / 1.2 | 0.489 / 0.2 |
-| 128 × 64 | 0.118 / 3.9 | 0.061 / 7.5 | 0.101 / 4.6 | 0.467 / 1.0 |
-| 256 × 128 | 0.166 / 11.1 | 0.080 / 23.0 | 0.116 / 15.9 | 0.406 / 4.5 |
-| 512 × 256 | 0.377 / 19.5 | 0.192 / 38.2 | 0.168 / 43.6 | 0.507 / 14.5 |
-| 1024 × 512 | 1.29 / 22.8 | 0.890 / 33.0 | 0.625 / 47.0 | 1.00 / 29.3 |
-| 2048 × 1024 | 4.89 / 24.0 | 2.60 / 45.1 | 2.63 / 44.6 | 2.87 / 40.9 |
+![Threads backend on the Apple M1 Pro with 1, 4 and 8 threads, against the broadcasting baseline: t_it, T_eff and t_out against the grid size](results/benchmark_threads.png)
 
-The columns are `--threads=1`, `--threads=4,0`, `--threads=8,0` and `--threads=8`. The kernels give bit-identical results to the broadcasting version. Per grid point they are faster (1.6 times on one core at 2048 × 1024), but every kernel launch pays the task scheduling of `Threads.@threads`, whatever the grid size: an empty threaded loop takes about 12 µs with 1 thread, 5 µs with 4 and 10 µs with 8 on this machine, and a pressure iteration has 8 launches. Below about 512 × 256 the launches dominate and one core is slower than the broadcasting baseline. With `--threads=8` Julia 1.12 adds an interactive thread that runs the main task; every launch then has to wake the worker threads and costs about 50 µs, which `--threads=N,0` avoids. The pressure iteration reaches about 45 GB/s at 2048 × 1024 with 4 and with 8 threads. `t_out` is in the raw file (6.4 ms at 2048 × 1024 with 8 threads, against 41.3 ms for the baseline).
+The series are `--threads=1`, `--threads=4,0`, `--threads=8,0` and `--threads=8` (8 threads + 1 interactive). The kernels give bit-identical results to the broadcasting version. Per grid point they are faster (1.6 times on one core at 2048 × 1024), but every kernel launch pays the task scheduling of `Threads.@threads`, whatever the grid size: an empty threaded loop takes about 12 µs with 1 thread, 5 µs with 4 and 10 µs with 8 on this machine, and a pressure iteration has 8 launches. Below about 512 × 256 the launches dominate and one core is slower than the broadcasting baseline. With `--threads=8` Julia 1.12 adds an interactive thread that runs the main task; every launch then has to wake the worker threads and costs about 50 µs, which `--threads=N,0` avoids. The pressure iteration reaches about 45 GB/s at 2048 × 1024 with 4 and with 8 threads. `t_out` (right panel) is 6.4 ms at 2048 × 1024 with 8 threads, against 41.3 ms for the baseline.
 
-GPU (CUDA backend, Nvidia GH200 on daint): not measured yet, run `sbatch scripts/sbatch_daint.sh benchmark` (see below) and add the results here.
-
-| nx × ny | t_it [ms] | T_eff [GB/s] | t_out [ms] |
-| :--- | ---: | ---: | ---: |
-| *to be measured* | | | |
+GPU (CUDA backend, Nvidia GH200 on daint): not measured yet, run `sbatch scripts/sbatch_daint.sh benchmark` (see below), plot its output with `julia --project=. scripts/plot_benchmark.jl cutcell.<jobid>.o --out=results/benchmark_gh200.png` and add the plot here.
 
 ### Weak scaling (MPI, one GPU per process)
 
@@ -136,11 +127,7 @@ GPU (CUDA backend, Nvidia GH200 on daint): not measured yet, run `sbatch scripts
 srun -n N julia --project=. scripts/benchmark_weak_scaling.jl [nx_lXny_l] [--n2=N] [--nt2=N] [--out=FILE]
 ```
 
-Every process gets the same block of cells (default 4096 × 4096), the global grid is the block times the layout from `MPI_Dims_create`. `t_it` and `t_out` are measured with the same differences of whole calls as above (with more iterations and steps, `--n2` and `--nt2`, so that the differences are seconds), each call between two MPI barriers and timed as the slowest process. `T_eff` is per GPU, from `A_eff` of one block. The weak-scaling efficiency is `t_it(1) / t_it(N)` (ideal: 1); with `--out=FILE` the script appends its result to FILE and prints the efficiency against a 1-process line of the same block in it. The plots below are made from such a file (default: the daint result below), written to `results/weak_scaling_time.png` and `results/weak_scaling_efficiency.png`, and the numbers are printed as a table:
-
-```
-julia --project=. scripts/plot_weak_scaling.jl [FILE] [--label=TEXT]
-```
+Every process gets the same block of cells (default 4096 × 4096), the global grid is the block times the layout from `MPI_Dims_create`. `t_it` and `t_out` are measured with the same differences of whole calls as above (with more iterations and steps, `--n2` and `--nt2`, so that the differences are seconds), each call between two MPI barriers and timed as the slowest process. `T_eff` is per GPU, from `A_eff` of one block. The weak-scaling efficiency is `t_it(1) / t_it(N)` (ideal: 1); with `--out=FILE` the script appends its result to FILE and prints the efficiency against a 1-process line of the same block in it. `julia --project=. scripts/plot_benchmark.jl weak_scaling.<jobid>.txt --out=results/weak_scaling.png` plots such a file.
 
 GH200 on daint, block 4096 × 4096 per GPU (global grid 4096 × 4096 on 1 GPU up to 16384 × 16384 on 16), communication not hidden, `sbatch scripts/sbatch_daint_weak.sh`, raw times in [docs/benchmarks/b2_weak_scaling_daint_gh200.txt](docs/benchmarks/b2_weak_scaling_daint_gh200.txt):
 

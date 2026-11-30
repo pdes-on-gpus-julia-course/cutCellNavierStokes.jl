@@ -1,0 +1,382 @@
+# Plots the benchmark results shown in the README, from the raw output of the benchmarks:
+#
+#     julia --project=. scripts/plot_benchmark.jl
+#     julia --project=. scripts/plot_benchmark.jl FILE... --out=PNG [--title=TEXT]
+#
+# Without arguments the committed results in docs/benchmarks are plotted into results/:
+# benchmark_cpu_baseline.png (b0), benchmark_threads.png (b1, with the baseline as a
+# reference), weak_scaling_time.png and weak_scaling_efficiency.png (b2).
+#
+# With arguments the FILEs are plotted into PNG. Two kinds of files are recognised:
+#
+# - the output of scripts/benchmark.jl (one device), e.g. cutcell.<jobid>.o of
+#   `sbatch scripts/sbatch_daint.sh benchmark`; several runs may follow each other in one
+#   file. Every run becomes one series, labelled from its header (backend, thread count),
+#   in one figure with t_it, T_eff and t_out against the grid size.
+# - the raw times of scripts/benchmark_weak_scaling.jl written with `--out=FILE`, e.g.
+#   weak_scaling.<jobid>.txt of scripts/sbatch_daint_weak.sh: one line per run,
+#   procs dimx dimy nx_l ny_l t_it t_out (seconds), `#` lines are comments. All runs must
+#   have the same block, and a 1-process run is the reference of the weak-scaling
+#   efficiencies t_it(1) / t_it(N) and t_out(1) / t_out(N). Two figures are written,
+#   PNG with the suffixes _time and _efficiency.
+#
+# `--title` sets the hardware part of the titles; by default it is taken from the output of
+# scripts/benchmark.jl, and left out for weak scaling (the raw times do not name it).
+using CairoMakie
+using Printf
+
+include("benchmark_common.jl")
+
+const ROOT = joinpath(@__DIR__, "..")
+const BENCHDIR = joinpath(ROOT, "docs", "benchmarks")
+const RESULTS = joinpath(ROOT, "results")
+const COLORS = Makie.wong_colors()
+const MARKERS = [:circle, :rect, :diamond, :utriangle, :dtriangle, :star5, :xcross]
+
+# ---------------------------------------------------------------- shared helpers
+
+function series!(ax, x, y; label, color, marker = :circle, linestyle = :solid)
+    scatterlines!(ax, x, y; label, color, marker, markersize = 12, linewidth = 2, linestyle)
+end
+
+ideal!(ax, y) = hlines!(ax, y; color = :gray, linestyle = :dash, label = "ideal")
+
+function save_figure(file, fig)
+    mkpath(dirname(file))
+    save(file, fig)
+    println("wrote ", normpath(file))
+end
+
+numeric_fields(line) = (f = split(line); (f, all(s -> tryparse(Float64, s) !== nothing, f)))
+
+# a raw-times file of the weak-scaling benchmark: every non-comment line has 7 numbers
+function is_weak_scaling_file(file)
+    lines = [strip(l) for l in readlines(file)]
+    lines = [l for l in lines if !isempty(l) && !startswith(l, "#")]
+    return !isempty(lines) && all(lines) do l
+        f, isnum = numeric_fields(l)
+        length(f) == 7 && isnum
+    end
+end
+
+# ---------------------------------------------------------------- scripts/benchmark.jl
+
+# runs in the output of scripts/benchmark.jl: label, hardware and rows (nx, ny, t_it [ms],
+# T_eff [GB/s], t_out [ms])
+function read_benchmark(file)
+    runs = []
+    run = nothing
+    in_table = false
+    for line in readlines(file)
+        l = strip(line)
+        if startswith(l, "CutCellNavierStokes") && occursin("baseline", l)
+            run = (; label = Ref("broadcasting baseline, 1 core"), hw = Ref(""), rows = [])
+            push!(runs, run)
+            in_table = false
+        elseif startswith(l, "CutCellNavierStokes") && occursin("benchmark", l)
+            run = (; label = Ref(""), hw = Ref(""), rows = [])
+            push!(runs, run)
+            in_table = false
+        elseif run === nothing
+            continue
+        elseif startswith(l, "backend:")
+            run.label[] = strip(l[9:end])
+            if occursin("device:", l)
+                run.hw[] = strip(split(l, "device:"; limit = 2)[end])
+            end
+        elseif startswith(l, "Julia threads:") && startswith(run.label[], "Threads")
+            m = match(r"Julia threads: (\d+) \(\+ (\d+) interactive\)", l)
+            if m !== nothing
+                n, k = m.captures
+                run.label[] =
+                    "$n thread" *
+                    (n == "1" ? "" : "s") *
+                    (k == "0" ? "" : " + $k interactive")
+            end
+        elseif startswith(l, "Julia ") && isempty(run.hw[])
+            parts = split(l, ", ")
+            length(parts) >= 3 && (run.hw[] = parts[2])
+        elseif startswith(l, "nx") && occursin("t_it", l)
+            in_table = true
+        elseif in_table
+            f, isnum = numeric_fields(l)
+            if length(f) == 10 && isnum
+                v = parse.(Float64, f)
+                push!(
+                    run.rows,
+                    (;
+                        nx = Int(v[1]),
+                        ny = Int(v[2]),
+                        t_it = v[5],
+                        T_eff = v[6],
+                        t_out = v[7],
+                    ),
+                )
+            else
+                in_table = false
+            end
+        end
+    end
+    runs = [
+        (; label = r.label[], hw = r.hw[], rows = r.rows) for r in runs if !isempty(r.rows)
+    ]
+    isempty(runs) && error("$file: no results of scripts/benchmark.jl found")
+    return runs
+end
+
+function print_benchmark(file, runs)
+    for r in runs
+        println("$(r.label) ($(r.hw)) from $file")
+        @printf(
+            "%11s %10s %12s %11s\n",
+            "nx x ny",
+            "t_it [ms]",
+            "T_eff [GB/s]",
+            "t_out [ms]"
+        )
+        for x in r.rows
+            @printf(
+                "%11s %10.4f %12.2f %11.4f\n",
+                "$(x.nx)x$(x.ny)",
+                x.t_it,
+                x.T_eff,
+                x.t_out
+            )
+        end
+    end
+end
+
+# t_it, T_eff and t_out against the grid size, one series per run; `reference` runs are
+# drawn gray and dashed
+function plot_benchmark(outfile, runs; title, reference = [])
+    sizes = sort(
+        unique((x.nx, x.ny) for r in vcat(runs, reference) for x in r.rows);
+        by = s -> s[1] * s[2],
+    )
+    xs = [nx * ny for (nx, ny) in sizes]
+    xlabels = ["$nx\n× $ny" for (nx, ny) in sizes]
+    xlim = (xs[1] / 1.6, xs[end] * 1.6)
+
+    fig = Figure(size = (1300, 470))
+    Label(fig[0, 1:3], title; fontsize = 18, font = :bold)
+    axes = [
+        Axis(
+            fig[1, i];
+            xscale = log2,
+            xticks = (xs, xlabels),
+            xlabel = "grid nx × ny",
+            ylabel,
+            yscale,
+            title = t,
+            limits = (xlim, nothing),
+        ) for (i, (ylabel, yscale, t)) in enumerate([
+            ("t_it [ms]", log10, "time per pressure iteration"),
+            ("T_eff [GB/s]", identity, "effective memory throughput"),
+            ("t_out [ms]", log10, "time per step, outside the iterations"),
+        ])
+    ]
+    fields = (:t_it, :T_eff, :t_out)
+    for r in reference, (ax, f) in zip(axes, fields)
+        series!(
+            ax,
+            [x.nx * x.ny for x in r.rows],
+            [getfield(x, f) for x in r.rows];
+            label = r.label,
+            color = :gray,
+            marker = :circle,
+            linestyle = :dash,
+        )
+    end
+    for (i, r) in enumerate(runs), (ax, f) in zip(axes, fields)
+        series!(
+            ax,
+            [x.nx * x.ny for x in r.rows],
+            [getfield(x, f) for x in r.rows];
+            label = r.label,
+            color = COLORS[mod1(i, length(COLORS))],
+            marker = MARKERS[mod1(i, length(MARKERS))],
+        )
+    end
+    ylims!(axes[2], 0, nothing)
+    Legend(fig[2, 1:3], axes[1]; orientation = :horizontal, framevisible = false)
+    save_figure(outfile, fig)
+end
+
+# hardware named in the runs, for the default title
+function benchmark_title(runs, title)
+    title !== nothing && return title
+    hw = unique(filter(!isempty, [r.hw for r in runs]))
+    return isempty(hw) ? "Benchmark" : join(hw, ", ")
+end
+
+# ---------------------------------------------------------------- weak scaling
+
+function read_weak_scaling(file)
+    runs = []
+    for line in readlines(file)
+        l = strip(line)
+        (isempty(l) || startswith(l, "#")) && continue
+        f = split(l)
+        procs, dimx, dimy, nx_l, ny_l = parse.(Int, f[1:5])
+        t_it, t_out = parse.(Float64, f[6:7])
+        push!(runs, (; procs, dimx, dimy, nx_l, ny_l, t_it, t_out))
+    end
+    return runs
+end
+
+function plot_weak_scaling(outbase, runs; title)
+    length(unique((r.nx_l, r.ny_l) for r in runs)) == 1 ||
+        error("runs with different blocks")
+    runs = sort(runs; by = r -> r.procs)
+    i1 = findfirst(r -> r.procs == 1, runs)
+    i1 === nothing && error("no 1-process run, the reference of the efficiencies")
+    ref = runs[i1]
+    nx_l, ny_l = ref.nx_l, ref.ny_l
+
+    procs = [r.procs for r in runs]
+    t_it = [1e3 * r.t_it for r in runs]
+    t_out = [1e3 * r.t_out for r in runs]
+    eff_it = [ref.t_it / r.t_it for r in runs]
+    eff_out = [ref.t_out / r.t_out for r in runs]
+    T_eff = [a_eff(nx_l, ny_l) / r.t_it for r in runs]
+
+    println("weak scaling, block $(nx_l)x$(ny_l) per process")
+    @printf(
+        "%6s %6s %10s %15s %11s %9s %9s\n",
+        "procs",
+        "layout",
+        "t_it [ms]",
+        "T_eff [GB/s]/GPU",
+        "t_out [ms]",
+        "eff_it",
+        "eff_out"
+    )
+    for (i, r) in enumerate(runs)
+        @printf(
+            "%6d %6s %10.4f %15.2f %11.4f %9.3f %9.3f\n",
+            r.procs,
+            "$(r.dimx)x$(r.dimy)",
+            t_it[i],
+            T_eff[i],
+            t_out[i],
+            eff_it[i],
+            eff_out[i]
+        )
+    end
+
+    # x axis: number of processes (log2), labelled with the layout of the first run of each
+    xs = unique(procs)
+    first_run(n) = runs[findfirst(r -> r.procs == n, runs)]
+    xlabels = ["$n\n($(first_run(n).dimx) × $(first_run(n).dimy))" for n in xs]
+    xlim = (xs[1] / 1.4, xs[end] * 1.4)
+    head =
+        "Weak scaling, " *
+        (title === nothing ? "" : "$title, ") *
+        "block $nx_l × $ny_l per GPU"
+    gpu_axis(pos; ylabel, title) = Axis(
+        pos;
+        xscale = log2,
+        xticks = (xs, xlabels),
+        xlabel = "GPUs (layout)",
+        ylabel,
+        title,
+        limits = (xlim, nothing),
+    )
+
+    # times per pressure iteration and per time step outside the pressure iterations
+    fig = Figure(size = (1000, 420))
+    Label(fig[0, 1:2], head; fontsize = 18, font = :bold)
+    ax1 = gpu_axis(fig[1, 1]; ylabel = "t_it [ms]", title = "per pressure iteration")
+    ideal!(ax1, t_it[1])
+    series!(ax1, procs, t_it; label = "measured", color = COLORS[1])
+    ylims!(ax1, 0, 1.15 * maximum(t_it))
+    axislegend(ax1; position = :rb)
+    ax2 = gpu_axis(
+        fig[1, 2];
+        ylabel = "t_out [ms]",
+        title = "per time step, outside the iterations",
+    )
+    ideal!(ax2, t_out[1])
+    series!(ax2, procs, t_out; label = "measured", color = COLORS[2], marker = :rect)
+    ylims!(ax2, 0, 1.15 * maximum(t_out))
+    axislegend(ax2; position = :rb)
+    save_figure(outbase * "_time.png", fig)
+
+    # efficiencies and effective memory throughput per GPU
+    fig = Figure(size = (1000, 420))
+    Label(fig[0, 1:2], head; fontsize = 18, font = :bold)
+    ax1 = gpu_axis(fig[1, 1]; ylabel = "t(1) / t(N)", title = "weak-scaling efficiency")
+    ideal!(ax1, 1.0)
+    series!(ax1, procs, eff_it; label = "t_it", color = COLORS[1])
+    series!(ax1, procs, eff_out; label = "t_out", color = COLORS[2], marker = :rect)
+    ylims!(ax1, 0, 1.1)
+    axislegend(ax1; position = :lb)
+    ax2 = gpu_axis(
+        fig[1, 2];
+        ylabel = "T_eff [GB/s] per GPU",
+        title = "effective memory throughput",
+    )
+    ideal!(ax2, T_eff[1])
+    series!(ax2, procs, T_eff; label = "measured", color = COLORS[3], marker = :diamond)
+    ylims!(ax2, 0, 1.15 * maximum(T_eff))
+    axislegend(ax2; position = :rb)
+    save_figure(outbase * "_efficiency.png", fig)
+end
+
+# ---------------------------------------------------------------- main
+
+function main(args)
+    files, out, title = String[], nothing, nothing
+    for arg in args
+        if startswith(arg, "--out=")
+            out = arg[7:end]
+        elseif startswith(arg, "--title=")
+            title = arg[9:end]
+        else
+            push!(files, arg)
+        end
+    end
+
+    if isempty(files)
+        out === nothing && title === nothing ||
+            error("--out and --title need FILEs, see the header of this script")
+        b0 = read_benchmark(joinpath(BENCHDIR, "b0_cpu_baseline_apple_m1_pro.txt"))
+        b1 = read_benchmark(joinpath(BENCHDIR, "b1_threads_apple_m1_pro.txt"))
+        print_benchmark("b0", b0)
+        print_benchmark("b1", b1)
+        plot_benchmark(
+            joinpath(RESULTS, "benchmark_cpu_baseline.png"),
+            b0;
+            title = "CPU baseline, " * benchmark_title(b0, nothing),
+        )
+        plot_benchmark(
+            joinpath(RESULTS, "benchmark_threads.png"),
+            b1;
+            reference = b0,
+            title = "Threads backend, " * benchmark_title(b1, nothing),
+        )
+        b2 = read_weak_scaling(joinpath(BENCHDIR, "b2_weak_scaling_daint_gh200.txt"))
+        plot_weak_scaling(joinpath(RESULTS, "weak_scaling"), b2; title = "GH200 on daint")
+        return
+    end
+
+    out === nothing && error("--out=PNG is needed with FILEs")
+    weak = is_weak_scaling_file.(files)
+    all(weak) ||
+        !any(weak) ||
+        error("cannot mix weak-scaling raw times and benchmark output")
+    if all(weak)
+        runs = reduce(vcat, read_weak_scaling.(files))
+        plot_weak_scaling(replace(out, r"\.png$" => ""), runs; title)
+    else
+        runs = []
+        for f in files
+            r = read_benchmark(f)
+            print_benchmark(f, r)
+            append!(runs, r)
+        end
+        plot_benchmark(out, runs; title = benchmark_title(runs, title))
+    end
+end
+
+main(ARGS)
