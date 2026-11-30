@@ -1,0 +1,22 @@
+CutCellNavierStokes benchmark, scripts/benchmark.jl
+backend: CUDA, device: NVIDIA GH200 120GB, 1 MPI processes
+Julia 1.13.1, unknown, aarch64-linux-gnu
+Julia threads: 1 (+ 1 interactive), BLAS threads: 1
+eps_tol = 0, nchck > niter, ndrel = 10, min of 3 runs per wall time
+t_it:  difference of nt = 4 runs with niter = 10 and niter = n2
+t_out: difference of niter = 0 runs with nt = 2 and nt = nt2
+T_eff = A_eff / t_it, A_eff = (2*2 + 3) * nx * ny * 8 B
+break-even = t_out / t_it: pressure iterations per step at which the loop costs
+       as much as the rest of the step
+setup: per-call cost (grid, face fractions, allocation, host-device copies),
+       T(nt = 2, niter = 0) - 2 t_out
+fit:   (setup + nt (t_out + niter t_it)) / measured wall time of the nt = 4,
+       niter = 10 run; the check at iter == 1 is not in the model
+
+   nx    ny     n2   nt2  t_it [ms] T_eff [GB/s]  t_out [ms]  break-even  setup [ms]    fit
+   64    32  20010  2002     0.1208         0.95      0.3687         3.1     2363.47  1.025
+  128    64   6110  1955     0.1198         3.83      0.3727         3.1     2274.96  0.998
+  256   128   1540   490     0.1198        15.31      0.3736         3.1     2276.26  1.000
+  512   256    390   124     0.1256        58.46      0.3672         2.9     2278.14  0.999
+ 1024   512    110    33     0.1364       215.28      0.3595         2.6     2301.58  1.000
+ 2048  1024     50    10     0.2515       466.99      0.8823         3.5     2386.48  0.999
