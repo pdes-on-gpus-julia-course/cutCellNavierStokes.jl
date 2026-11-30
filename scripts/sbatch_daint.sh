@@ -16,7 +16,7 @@
 #     sbatch scripts/sbatch_daint.sh benchmark [nx ...]
 #
 # The backend is the one set in LocalPreferences.toml (CUDA, see "Running on daint" in the
-# README); the first lines of the output name the backend and the device. The output is
+# documentation); the first lines of the output name the backend and the device. The output is
 # written to cutcell.<jobid>.o and cutcell.<jobid>.e in the submission directory.
 
 case "$1" in

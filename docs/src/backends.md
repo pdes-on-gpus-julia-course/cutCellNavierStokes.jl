@@ -1,0 +1,64 @@
+# Backends and MPI
+
+The solver's loops are written once as [ParallelStencil.jl](https://github.com/omlins/ParallelStencil.jl) kernels. They run either on CPU threads or on an Nvidia GPU. On top of that, [ImplicitGlobalGrid.jl](https://github.com/eth-cscs/ImplicitGlobalGrid.jl) can split the grid over several MPI processes, each with its own CPU threads or its own GPU.
+
+## Choosing the backend
+
+The backend is `"Threads"` (CPU, the default) or `"CUDA"`. It is a package preference, read when the package is precompiled, so you set it once and restart Julia:
+
+```julia
+using CutCellNavierStokes
+CutCellNavierStokes.set_backend("CUDA")   # then restart Julia
+```
+
+After the restart, check what is running:
+
+```julia
+CutCellNavierStokes.backend_info()
+```
+
+[`set_backend`](@ref CutCellNavierStokes.set_backend) writes the choice to `LocalPreferences.toml` next to the active `Project.toml`. That file is not committed, so each machine keeps its own setting.
+
+Nothing else changes in your script. In particular, `navier_stokes_2d` always returns host `Array`s.
+
+## Running on CPU threads
+
+Start Julia with the number of threads and with zero interactive threads:
+
+```
+julia --project=. --threads=8,0
+```
+
+The `,0` matters. With plain `--threads=8`, Julia 1.12 adds an interactive thread and runs your script on it. Every kernel then has to wake the worker threads first, which makes each launch several times slower (see [Performance](@ref)).
+
+With the Threads backend the package also sets BLAS to a single thread when it is loaded, for the whole Julia session. The BLAS threads otherwise compete with the kernel threads: on an Apple M1 Pro the default case ran 2 to 17 times slower with the default 8 OpenBLAS threads.
+
+## Several processes and GPUs
+
+The same script runs under MPI. Only code that uses the returned fields needs a guard (see below):
+
+```
+mpiexecjl -n 4 julia --project=. script.jl      # on your machine
+srun -n 4 julia --project=. script.jl           # on a cluster
+```
+
+`mpiexecjl` comes with MPI.jl. Install it once with `MPI.install_mpiexecjl()`, which puts it into `~/.julia/bin`, and add that directory to your `PATH`.
+
+`nx` and `ny` remain the size of the whole grid. The solver splits it into `dimx × dimy` equal blocks, one per process:
+
+- By default MPI chooses the layout, for example 2 × 2 for four processes.
+- Set `dimx` and `dimy` to choose it yourself, for example `dimx = 4, dimy = 1` for four blocks side by side.
+- `nx` must be divisible by `dimx` and `ny` by `dimy`. Otherwise the solver stops with an error.
+
+Process 0 prints the log, writes the animation and returns the fields of the whole grid. The other processes return `nothing`, so guard any post-processing:
+
+```julia
+r = navier_stokes_2d(; nx = 1024, ny = 512, do_vis = false)
+if r !== nothing
+    # only on process 0
+end
+```
+
+With the CUDA backend each process uses one GPU. If the job scheduler shows each process a single GPU (Slurm's `--gpus-per-task=1`), that one is used. If a process sees several, it picks one by its rank on the node.
+
+The number of processes changes the results only by rounding. On the short cases of the test suite, runs on four processes agree with a serial run to a relative 10⁻¹⁰. In a long run with vortex shedding such differences grow, as they do for any chaotic flow.

@@ -1,4 +1,4 @@
-# Plots the benchmark results shown in the README, from the raw output of the benchmarks:
+# Plots the benchmark results shown in the documentation, from the raw output of the benchmarks:
 #
 #     julia --project=. scripts/plot_benchmark.jl
 #     julia --project=. scripts/plot_benchmark.jl FILE... --out=PNG [--title=TEXT]

@@ -1,0 +1,90 @@
+# Usage
+
+The package has one entry point, [`navier_stokes_2d`](@ref). Everything is set through keyword arguments, and every keyword has a default, so `navier_stokes_2d()` runs the cylinder case from the home page.
+
+## The setup
+
+The channel is the rectangle `[-lx/2, lx/2] × [-ly/2, ly/2]` with solid walls at the bottom and top. The fluid has unit density and viscosity `eta`. It starts at rest and is driven from left to right by the pressure drop `f * lx` between the inlet and the outlet, so `f` is the mean pressure gradient.
+
+```julia
+navier_stokes_2d(; lx = 20.0, ly = 10.0, eta = 1e-3, f = 1.0)   # the defaults
+```
+
+No inflow velocity is prescribed. The fluid starts at rest and speeds up under the pressure drop, so the flow speed, and with it the Reynolds number, is a result of the run and not an input.
+
+## Resolution and run length
+
+`nx` and `ny` are the number of cells in each direction, and `nt` is the number of time steps. The size of a time step is chosen by the solver from the stability limits, so the simulated time is returned rather than set.
+
+```julia
+navier_stokes_2d(; nx = 512, ny = 256, nt = 10_000)
+```
+
+The pressure solve in every time step is iterative. It stops when the largest mass-conservation error in any cell falls below `eps_tol`, or after `niter` iterations. If it reaches `niter` without converging, the solver carries on with the last iterate and prints no warning. To check a run, look at the returned `theta`, which should be of the order of `eps_tol`, and raise `niter` if it is not. The [docstring](@ref navier_stokes_2d) lists the remaining numerical keywords.
+
+## Output
+
+With `do_vis = true` (the default) the solver records a frame every `nvis` time steps and writes an animation to `outfile`, by default `results/navier_stokes_2d.mp4`. With `verbose = true` it prints one line per time step.
+
+For parameter studies or post-processing, turn both off and work with the returned fields:
+
+```julia
+r = navier_stokes_2d(; nx = 128, ny = 64, nt = 500, do_vis = false, verbose = false)
+```
+
+`r` is a named tuple:
+
+| Field | Size | Meaning |
+| :--- | :--- | :--- |
+| `Vx` | `(nx+1, ny)` | x-velocity on the vertical cell faces |
+| `Vy` | `(nx, ny+1)` | y-velocity on the horizontal cell faces |
+| `P` | `(nx, ny)` | pressure in the cell centres |
+| `theta` | `(nx, ny)` | divergence of the fluid flux, a measure of the mass-conservation error |
+| `omega_x`, `omega_y` | as `Vx`, `Vy` | fraction of each face that is open to the fluid |
+| `xc`, `yc` | `nx`, `ny` | coordinates of the cell centres |
+| `xv`, `yv` | `nx+1`, `ny+1` | coordinates of the cell corners (the grid lines) |
+| `t` | scalar | simulated time |
+
+The arrays are ordinary `Array`s on the host, also when the solver ran on a GPU.
+
+## Bodies
+
+A body is a function `potential(x, y)` with a sign convention: positive in the fluid, zero or negative in the solid. Only the sign matters, so the function does not have to be a distance.
+
+The package provides the common shapes:
+
+| Function | Body |
+| :--- | :--- |
+| [`cylinder(xi, yi, ri)`](@ref cylinder) | circle with centre `(xi, yi)` and radius `ri` |
+| [`ellipse(xi, yi, a, b)`](@ref ellipse) | axis-aligned ellipse with semi-axes `a` and `b` |
+| [`rectangle(xi, yi, wx, wy)`](@ref rectangle) | axis-aligned rectangle of width `wx` and height `wy` |
+| [`triangle(x1, y1, x2, y2, x3, y3)`](@ref triangle) | triangle through three points |
+| [`no_body()`](@ref no_body) | empty channel |
+
+and three ways to combine them:
+
+| Function | Result |
+| :--- | :--- |
+| [`body_union(a, b, ...)`](@ref body_union) | solid where any of the bodies is solid |
+| [`body_intersection(a, b, ...)`](@ref body_intersection) | solid only where all of them overlap |
+| [`complement(a)`](@ref complement) | fluid and solid swapped |
+
+For example, two separate obstacles:
+
+```julia
+bodies = body_union(rectangle(-5.0, 1.5, 1.0, 1.5), ellipse(-3.0, -1.5, 1.2, 0.5))
+navier_stokes_2d(; potential = bodies)
+```
+
+### Your own shapes
+
+Any function of `x` and `y` works. For example, making everything below a sloped line solid turns the lower wall into a ramp:
+
+```julia
+ramp(x, y) = y - (-4.0 + 0.1 * (x + 10.0))   # fluid above the line
+navier_stokes_2d(; potential = ramp)
+```
+
+One limit to keep in mind: the solver finds the surface by sampling the potential at nine points along each cell face. A feature thinner than about an eighth of a cell, such as a thin plate, can slip between the samples and be missed. Anything thinner than a cell is seen, but only coarsely. Refine the grid until the body is a few cells thick.
+
+The cut cells stop fluid from passing through a body, but they only approximate the no-slip condition on its surface. [Method](@ref) explains what that means for the accuracy.

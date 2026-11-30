@@ -5,9 +5,11 @@
     face_fraction(phi, ax, ay, bx, by; nsub = 8)
 
 Fluid fraction of the face from `(ax, ay)` to `(bx, by)` for the potential `phi` (fluid where
-`phi > 0`). 
+`phi > 0`).
 
-We're assuming here the boundary doesnt cross a voxel face more than once. Should be accurate as long as the grid spacing is small enough.
+The face is split into `nsub` intervals. Where `phi` changes sign between the ends of an
+interval, the crossing is located by bisection. This assumes that the boundary crosses each
+interval at most once, which holds as long as the grid is fine compared to the body.
 """
 function face_fraction(phi, ax, ay, bx, by; nsub = 8)
     p(s) = phi(ax + s * (bx - ax), ay + s * (by - ay)) #Helper function, parametrixes the potential along the voxel face

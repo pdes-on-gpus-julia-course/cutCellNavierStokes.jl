@@ -1,4 +1,4 @@
-# Generates the result videos shown in the README (5000 time steps each, default resolution).
+# Generates the result videos shown in the README and the documentation (5000 time steps each, default resolution).
 #
 #     julia --project=. scripts/generate_videos.jl [cylinder] [rectangle] [triangle]
 #
