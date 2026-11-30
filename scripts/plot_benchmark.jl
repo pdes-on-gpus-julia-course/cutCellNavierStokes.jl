@@ -5,7 +5,8 @@
 #
 # Without arguments the committed results in docs/benchmarks are plotted into results/:
 # benchmark_cpu_baseline.png (b0), benchmark_threads.png (b1, with the baseline as a
-# reference), weak_scaling_time.png and weak_scaling_efficiency.png (b2).
+# reference), benchmark_gh200.png (b3, with the baseline and the 8-thread run of b1 as
+# references), weak_scaling_time.png and weak_scaling_efficiency.png (b2).
 #
 # With arguments the FILEs are plotted into PNG. Two kinds of files are recognised:
 #
@@ -82,7 +83,10 @@ function read_benchmark(file)
         elseif startswith(l, "backend:")
             run.label[] = strip(l[9:end])
             if occursin("device:", l)
-                run.hw[] = strip(split(l, "device:"; limit = 2)[end])
+                # e.g. "CUDA, device: NVIDIA GH200 120GB, 1 MPI processes"
+                backend, device = strip.(split(run.label[], ", device:"; limit = 2))
+                run.label[] = backend
+                run.hw[] = replace(device, r",\s*\d+ MPI process(es)?$" => "")
             end
         elseif startswith(l, "Julia threads:") && startswith(run.label[], "Threads")
             m = match(r"Julia threads: (\d+) \(\+ (\d+) interactive\)", l)
@@ -147,7 +151,7 @@ function print_benchmark(file, runs)
 end
 
 # t_it, T_eff and t_out against the grid size, one series per run; `reference` runs are
-# drawn gray and dashed
+# drawn gray and dashed, each with its own marker
 function plot_benchmark(outfile, runs; title, reference = [])
     sizes = sort(
         unique((x.nx, x.ny) for r in vcat(runs, reference) for x in r.rows);
@@ -176,14 +180,14 @@ function plot_benchmark(outfile, runs; title, reference = [])
         ])
     ]
     fields = (:t_it, :T_eff, :t_out)
-    for r in reference, (ax, f) in zip(axes, fields)
+    for (i, r) in enumerate(reference), (ax, f) in zip(axes, fields)
         series!(
             ax,
             [x.nx * x.ny for x in r.rows],
             [getfield(x, f) for x in r.rows];
             label = r.label,
             color = :gray,
-            marker = :circle,
+            marker = MARKERS[mod1(i, length(MARKERS))],
             linestyle = :dash,
         )
     end
@@ -354,6 +358,17 @@ function main(args)
             b1;
             reference = b0,
             title = "Threads backend, " * benchmark_title(b1, nothing),
+        )
+        b3 = read_benchmark(joinpath(BENCHDIR, "b3_cuda_daint_gh200.txt"))
+        print_benchmark("b3", b3)
+        # references on the CPU: the baseline and the fastest Threads run at large grids
+        m1(r) = (; r..., label = r.label * " (" * r.hw * ")")
+        threads8 = only(filter(r -> r.label == "8 threads", b1))
+        plot_benchmark(
+            joinpath(RESULTS, "benchmark_gh200.png"),
+            b3;
+            reference = m1.([b0[1], threads8]),
+            title = "CUDA backend, " * benchmark_title(b3, nothing),
         )
         b2 = read_weak_scaling(joinpath(BENCHDIR, "b2_weak_scaling_daint_gh200.txt"))
         plot_weak_scaling(joinpath(RESULTS, "weak_scaling"), b2; title = "GH200 on daint")
