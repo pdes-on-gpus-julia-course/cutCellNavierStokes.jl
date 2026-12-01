@@ -1,30 +1,64 @@
 """
     navier_stokes_2d(; kwargs...)
 
-Solve the 2D incompressible Navier-Stokes equations in a channel with an immersed rigid body
-(Chorin projection, variational cut cells). The flow is driven by the pressure drop `f * lx`.
+Simulate 2D incompressible flow through a channel with an immersed rigid body and return
+the final fields.
 
-The body is given by `potential(x, y)`: fluid where `potential > 0`, solid where `potential <= 0`.
-Predefined potentials: `cylinder`, `ellipse`, `rectangle`, `triangle`, `no_body`, combined with `body_union`,
-`body_intersection` and `complement`. The default is a cylinder of radius 1 at `(-lx/4, 0.05)`,
-slightly off the centreline to trigger vortex shedding.
+The channel is `[-lx/2, lx/2] × [-ly/2, ly/2]` with walls at the bottom and top. The fluid
+starts at rest and is driven by the pressure drop `f * lx` between inlet and outlet. Time
+stepping uses Chorin's projection method; the body is represented with variational cut
+cells.
 
-Physics keywords: `lx`, `ly`, `potential`, `eta`, `f`, `Pout`.
-Numerics keywords: `nx`, `ny`, `nt`, `nvis`, `eps_tol`, `niter`, `nchck`, `ndrel`.
-Parallelisation keywords: `dimx`, `dimy`.
-Output keywords: `do_vis` (figure and animation saved to `outfile`), `verbose` (per-step log).
+# Keywords
 
-Returns a named tuple `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)` with the final fields, the
-divergence of the fluid flux `theta`, the face fluid fractions `omega_x`, `omega_y`, the grid and the final time.
-The fields are plain `Array`s on the host, whatever the backend.
+Physics:
+- `lx = 20.0`, `ly = 10.0`: length and height of the channel.
+- `eta = 1e-3`: kinematic viscosity (the density is 1).
+- `f = 1.0`: mean pressure gradient along the channel.
+- `Pout = 0.0`: pressure at the outlet. The inlet pressure is `Pout + f * lx`.
+- `potential = cylinder(-lx / 4, 0.05, 1.0)`: the body, a function `(x, y) -> phi` with
+  `phi > 0` in the fluid and `phi <= 0` in the solid. See [`cylinder`](@ref),
+  [`ellipse`](@ref), [`rectangle`](@ref), [`triangle`](@ref), [`no_body`](@ref),
+  [`body_union`](@ref), [`body_intersection`](@ref) and [`complement`](@ref). The default
+  cylinder sits slightly off the centreline to trigger vortex shedding.
 
-The kernels run on the backend selected with [`CutCellNavierStokes.set_backend`](@ref).
+Numerics:
+- `nx = 256`, `ny = 128`: number of cells in x and y.
+- `nt = 5000`: number of time steps. The step size is chosen by the solver.
+- `eps_tol = 1e-6`: the pressure iterations stop when the largest continuity residual is
+  below this value.
+- `niter = 50nx`: maximum number of pressure iterations per time step.
+- `nchck = nx`: the residual is checked every `nchck` pressure iterations.
+- `ndrel = 10`: the acceleration parameter of the pressure iterations is updated every
+  `ndrel` iterations.
 
-Started on several MPI processes (e.g. `mpiexecjl -n 4 julia --project script.jl`), the
-global `nx × ny` grid is split into `dimx × dimy` equal blocks, one per process and device
-(`dimx = dimy = 0`: chosen by `MPI_Dims_create`); `nx` and `ny` must be divisible by them.
-Process 0 then writes the log, the figure and the animation, and returns the global fields;
-the other processes return `nothing`.
+Parallelisation:
+- `dimx = 0`, `dimy = 0`: number of MPI processes in x and y. With `0` the layout is chosen
+  by `MPI_Dims_create`. `nx` must be divisible by `dimx` and `ny` by `dimy`.
+
+Output:
+- `do_vis = true`: record an animation of velocity magnitude, vorticity and pressure.
+- `nvis = 20`: a frame is recorded every `nvis` time steps.
+- `outfile = "results/navier_stokes_2d.mp4"`: where the animation is written.
+- `verbose = true`: print one line per time step.
+
+# Returns
+
+A named tuple `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)`:
+- `Vx` `(nx+1, ny)`, `Vy` `(nx, ny+1)`: velocities on the cell faces.
+- `P` `(nx, ny)`: pressure in the cell centres.
+- `theta` `(nx, ny)`: divergence of the fluid flux.
+- `omega_x`, `omega_y`: fluid fractions of the faces, sized like `Vx` and `Vy`.
+- `xc`, `yc`, `xv`, `yv`: coordinates of the cell centres and cell corners.
+- `t`: the simulated time.
+
+The arrays are plain `Array`s on the host, whatever the backend (see
+[`CutCellNavierStokes.set_backend`](@ref)).
+
+When started on several MPI processes (e.g. `mpiexecjl -n 4 julia --project script.jl`),
+the grid is split into `dimx × dimy` equal blocks, one per process and device. Process 0
+writes the log and the animation and returns the fields of the whole grid; the other
+processes return `nothing`.
 """
 function navier_stokes_2d(;
     # physics

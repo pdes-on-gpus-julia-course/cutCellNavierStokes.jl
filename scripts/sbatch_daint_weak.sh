@@ -16,7 +16,7 @@
 #
 # The arguments are passed to scripts/benchmark_weak_scaling.jl (default block 4096x4096
 # per GPU). The backend is the one set in LocalPreferences.toml (CUDA, see "Running on
-# daint" in the README). The output is written to cutcell.<jobid>.o and cutcell.<jobid>.e,
+# daint" in the documentation). The output is written to cutcell.<jobid>.o and cutcell.<jobid>.e,
 # the raw times to weak_scaling.<jobid>.txt in the submission directory.
 
 export MPICH_GPU_SUPPORT_ENABLED=1 # CUDA-aware MPI

@@ -1,6 +1,6 @@
 # Benchmark of the solver: time per pressure iteration, cost of a time step outside the
 # pressure loop and effective memory throughput of the pressure iteration, on the backend
-# selected for the package (Threads or CUDA, see the README).
+# selected for the package (Threads or CUDA, see the documentation).
 #
 #     julia --project=. [--threads=N,0] scripts/benchmark.jl [nx ...]
 #
