@@ -39,6 +39,7 @@ r.Vx, r.Vy, r.P
 - [Backends and MPI](@ref) explains how to switch to the GPU and how to run on several processes.
 - [Method](@ref) describes the equations and the numerical scheme.
 - [Examples](@ref) shows more bodies and a check against an analytical solution.
+- [Onset of vortex shedding](@ref) finds the Reynolds number at which the wake starts to oscillate.
 - [Performance](@ref) has the benchmarks on CPU and GPU and the weak scaling on up to 16 GPUs.
 - [Running on daint](@ref) has the setup and job scripts for the CSCS cluster.
 - [Development](@ref) describes the code layout, the tests and how to build these pages.

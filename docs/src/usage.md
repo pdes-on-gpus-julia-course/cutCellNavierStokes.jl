@@ -44,8 +44,20 @@ r = navier_stokes_2d(; nx = 128, ny = 64, nt = 500, do_vis = false, verbose = fa
 | `xc`, `yc` | `nx`, `ny` | coordinates of the cell centres |
 | `xv`, `yv` | `nx+1`, `ny+1` | coordinates of the cell corners (the grid lines) |
 | `t` | scalar | simulated time |
+| `history` | see below | time series at the probes, `nothing` without probes |
 
 The arrays are ordinary `Array`s on the host, also when the solver ran on a GPU.
+
+## Time series
+
+The fields are only returned at the end of a run. To follow the flow over time, pass a list of points as `probes`:
+
+```julia
+r = navier_stokes_2d(; probes = [(-2.0, 0.05), (1.0, 0.05)], do_vis = false)
+h = r.history
+```
+
+`h.t` is the time after every step and `h.Q` the flow rate through the inlet. `h.Vx` and `h.Vy` hold the velocity at the probes, one row per time step and one column per probe. The velocity is taken in the centre of the cell that contains the point. [Onset of vortex shedding](@ref) uses this to tell whether the wake oscillates.
 
 ## Bodies
 

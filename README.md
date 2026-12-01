@@ -57,4 +57,16 @@ On one Nvidia GH200 the pressure iteration reaches 467 GB/s at 2048 × 1024, 10 
 
 ![Weak scaling on GH200: efficiency and throughput per GPU](results/weak_scaling_efficiency.png)
 
+## Milestones
+
+Open points, roughly in order of priority:
+
+- [ ] Hide the halo exchange behind the pressure update; profile one iteration with Nsight
+- [ ] Fuse the pressure kernels; compare `T_eff` with the peak throughput of the GH200
+- [ ] High-resolution showcase run on 16 GPUs
+- [ ] Grid-convergence study, with and without a body
+- [ ] Repeat the scaling runs; add strong scaling
+- [ ] Hand-tuned CUDA kernels with shared memory
+- [ ] 3D version?
+
 ![Footer](https://capsule-render.vercel.app/api?type=venom&color=0:2ec4b6,50:00b4d8,100:0077b6&height=120&section=footer)

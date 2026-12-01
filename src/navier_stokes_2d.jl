@@ -41,16 +41,22 @@ Output:
 - `nvis = 20`: a frame is recorded every `nvis` time steps.
 - `outfile = "results/navier_stokes_2d.mp4"`: where the animation is written.
 - `verbose = true`: print one line per time step.
+- `probes = ()`: points `(x, y)` at which the velocity is recorded after every time step,
+  e.g. `probes = [(-2.0, 0.05)]`. See `history` below.
 
 # Returns
 
-A named tuple `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)`:
+A named tuple `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t, history)`:
 - `Vx` `(nx+1, ny)`, `Vy` `(nx, ny+1)`: velocities on the cell faces.
 - `P` `(nx, ny)`: pressure in the cell centres.
 - `theta` `(nx, ny)`: divergence of the fluid flux.
 - `omega_x`, `omega_y`: fluid fractions of the faces, sized like `Vx` and `Vy`.
 - `xc`, `yc`, `xv`, `yv`: coordinates of the cell centres and cell corners.
 - `t`: the simulated time.
+- `history`: `nothing` without `probes`. Otherwise a named tuple `(; t, Q, Vx, Vy)` with one
+  entry per time step: the time `t`, the flow rate `Q` through the inlet, and the
+  velocities `Vx`, `Vy` in the centre of the cell containing each probe, as `nt × nprobes`
+  matrices.
 
 The arrays are plain `Array`s on the host, whatever the backend (see
 [`CutCellNavierStokes.set_backend`](@ref)).
@@ -84,6 +90,7 @@ function navier_stokes_2d(;
     do_vis = true,
     verbose = true,
     outfile = joinpath("results", "navier_stokes_2d.mp4"),
+    probes = (),
 )
     Pin = Pout + f * lx   # inlet pressure
     dec = init_decomposition(nx, ny; dimx, dimy)
@@ -92,6 +99,7 @@ function navier_stokes_2d(;
         ops = cut_cell_operators(grid, potential)
         F = init_fields(grid, Pin, Pout)
         vis = do_vis ? init_vis(grid, F, potential) : nothing
+        hist = isempty(probes) ? nothing : init_history(probes, grid, nt)
         beta = 0.8
         t = 0.0
         for it = 1:nt
@@ -115,6 +123,7 @@ function navier_stokes_2d(;
             project!(F, ops, grid, delta_t)
             t += delta_t
             flux_divergence!(F, ops, grid)
+            hist === nothing || record_history!(hist, it, t, F, ops, grid)
             verbose && print_step(it, t, delta_t, F, grid)
             if do_vis && (it % nvis == 0 || it == nt)
                 record_frame!(vis, F, grid)
@@ -128,7 +137,8 @@ function navier_stokes_2d(;
         omega_y = gather_inner(ops.omega_y, grid)
         grid.me == 0 || return nothing
         xc, yc, xv, yv = grid.xc_g, grid.yc_g, grid.xv_g, grid.yv_g
-        return (; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t)
+        history = hist === nothing ? nothing : (; hist.t, hist.Q, hist.Vx, hist.Vy)
+        return (; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t, history)
     finally
         finalize_decomposition()
     end
