@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="CutCellNavierStokes.jl">
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="CutCellNavierStokes.jl">
   <!-- CutCellNavierStokes.jl mark: a body on a Cartesian grid, flow bending around it and a vortex wake.
        Colours: ocean #0077b6, cyan #00b4d8, teal #2ec4b6, navy #03045e (see "Visual identity" in development.md). -->
   <defs>

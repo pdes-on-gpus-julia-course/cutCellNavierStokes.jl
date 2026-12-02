@@ -14,28 +14,6 @@
   </div>
 </div>
 
-<div class="ccns-features">
-  <div class="ccns-feature is-guide">
-    <p class="ccns-feature-label">Guide</p>
-    <p class="ccns-feature-title">Any body, one function</p>
-    <p class="ccns-feature-text">Describe a body by a potential that is positive in the fluid. The grid stays regular.</p>
-  </div>
-  <div class="ccns-feature is-science">
-    <p class="ccns-feature-label">Science</p>
-    <p class="ccns-feature-title">Cut cells and projection</p>
-    <p class="ccns-feature-text">Chorin's projection method with the variational cut-cell approach of Batty et al.</p>
-  </div>
-  <div class="ccns-feature is-hpc">
-    <p class="ccns-feature-label">HPC</p>
-    <p class="ccns-feature-title">CPU, GPU and MPI</p>
-    <p class="ccns-feature-text">ParallelStencil kernels and ImplicitGlobalGrid, weak scaling on up to 16 GH200.</p>
-  </div>
-  <div class="ccns-feature is-ref">
-    <p class="ccns-feature-label">Reference</p>
-    <p class="ccns-feature-title">Tested and documented</p>
-    <p class="ccns-feature-text">Analytical solutions, stored references and MPI runs against the serial solver.</p>
-  </div>
-</div>
 ```
 
 ![Flow past a cylinder: velocity magnitude, vorticity and pressure](assets/results/navier_stokes_2d.gif)
@@ -71,14 +49,46 @@ r.Vx, r.Vy, r.P
 
 ## Where to go next
 
-- [Usage](@ref) covers the keywords of `navier_stokes_2d`, what it returns, and how to build bodies.
-- [Backends and MPI](@ref) explains how to switch to the GPU and how to run on several processes.
-- [Method](@ref) describes the equations and the numerical scheme.
-- [Examples](@ref) shows more bodies and a check against an analytical solution.
-- [Onset of vortex shedding](@ref) finds the Reynolds number at which the wake starts to oscillate.
-- [Performance](@ref) has the benchmarks on CPU and GPU and the weak scaling on up to 16 GPUs.
-- [Running on daint](@ref) has the setup and job scripts for the CSCS cluster.
-- [Development](@ref) describes the code layout, the tests and how to build these pages.
-- [API reference](@ref) lists all docstrings.
+```@raw html
+<div class="ccns-index">
+<div class="ccns-index-col is-guide">
+<p class="ccns-index-label">Guide</p>
+```
+
+- [Usage](usage.md): keywords, returned fields and how to build bodies
+- [Backends and MPI](backends.md): switching to the GPU and running on several processes
+
+```@raw html
+</div>
+<div class="ccns-index-col is-science">
+<p class="ccns-index-label">Science</p>
+```
+
+- [Method](method.md): the equations and the numerical scheme
+- [Examples](examples.md): more bodies and a check against an analytical solution
+- [Onset of vortex shedding](shedding.md): the Reynolds number at which the wake starts to oscillate
+
+```@raw html
+</div>
+<div class="ccns-index-col is-hpc">
+<p class="ccns-index-label">HPC</p>
+```
+
+- [Performance](performance.md): benchmarks on CPU and GPU, weak scaling on up to 16 GPUs
+- [Running on daint](daint.md): setup and job scripts for the CSCS cluster
+
+```@raw html
+</div>
+<div class="ccns-index-col is-ref">
+<p class="ccns-index-label">Reference</p>
+```
+
+- [Development](development.md): code layout, tests and building these pages
+- [API reference](api.md): all docstrings
+
+```@raw html
+</div>
+</div>
+```
 
 This package is a final project of the ETH Zurich course *Solving partial differential equations in parallel on GPUs* (101-0250-01L).
