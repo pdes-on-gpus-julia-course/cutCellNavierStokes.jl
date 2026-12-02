@@ -72,6 +72,44 @@ Here each GPU has a 4096 × 4096 block, so the grid grows from 4096 × 4096 on o
 
 A pressure iteration costs 0.13 ms more on 4 GPUs (one node) than on one, and 0.18 to 0.19 ms more from 8 GPUs (2 and 4 nodes) on. From 8 to 16 GPUs it stays nearly flat, at an efficiency of 0.83.
 
-We have not profiled where the extra time goes. The most likely cause is the halo exchange of the pressure after every update, which waits for the whole update and then blocks the GPU, together with the global reductions of the convergence check and the dot products. Hiding the exchange behind the inner part of the update (ParallelStencil's `@hide_communication`) would address the first part.
+These runs were made before the halo exchange could be hidden (see the next section), so the exchange waits for the whole pressure update.
 
 `t_out` scales worse and not monotonically (3.89 ms on 8 GPUs against 3.35 ms on 16). This number comes from only 200 time steps and a single job, so it is less reliable than `t_it`.
+
+## Hiding the halo exchange
+
+After every pressure update the processes exchange the pressure values along their block boundaries. In the runs above the GPU waits during this exchange. With `hide_comm = true`, now the default, the cells near the block boundaries are updated first, and the exchange then runs while the GPU updates the remaining inner cells (ParallelStencil's `@hide_communication`). The results are identical bit for bit.
+
+On 4 GH200 with a 4096 × 4096 block each, in one job ([raw times](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b4_hide_communication_daint_gh200.txt)):
+
+| Run | `t_it` | Efficiency against 1 GPU |
+| :--- | :--- | :--- |
+| 1 GPU | 0.931 ms | |
+| 4 GPUs, exchange exposed (`--no-hide-comm`) | 1.114 ms | 0.84 |
+| 4 GPUs, exchange hidden | 1.072 ms | 0.87 |
+
+Hiding makes the pressure iteration 4 % faster. That is a small gain, and no larger than the spread between jobs: the same exposed configuration took 1.061 ms in the weak-scaling job above.
+
+### Where the time goes
+
+To see why the gain is small we recorded both variants with Nsight Systems (`scripts/sbatch_nsys.sh`). The table shows one pressure iteration on the first of the four GPUs, as medians over 52 iterations; the other three agree within a few microseconds ([all values](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b5_nsys_pressure_iteration_daint_gh200.txt)).
+
+| Time in µs | Exposed | Hidden |
+| :--- | :--- | :--- |
+| Whole iteration | 1135 | 1113 |
+| Some kernel is running | 856 | 871 |
+| GPU idle | 279 | 242 |
+| From the end of the previous kernel to the first pressure-update kernel | 11 | 47 |
+| Pressure-update kernels, first to last | 121 | 159 |
+| From the last pressure-update kernel to the next kernel | 229 | 128 |
+| Halo exchange on the host, first to last MPI call | 156 | 167 |
+
+Three things stand out:
+
+- **The exchange is longer than the kernel that should hide it.** Updating the inner cells takes about 120 µs, the exchange about 160 µs. Even when both start together, the GPU still waits for the exchange to finish.
+- **Splitting the update has a cost.** With hiding, the update is five kernels (four boundary strips and the inner cells) on separate streams. Setting this up takes about 35 µs longer before the first kernel starts, and the strips add about 40 µs.
+- **Most of the idle time is elsewhere.** The six large kernels of an iteration take 850 µs. The GPU is idle for another 240 to 280 µs, of which the wait after the pressure update is only a part. The rest is the gaps between the other kernel launches, each of which is synchronised.
+
+In total the wait after the update drops by 100 µs, but 75 µs of that is spent earlier in the same phase, which leaves about 25 µs per iteration, as in the first row.
+
+We expect hiding to pay off more with a larger block per GPU, where the inner update lasts longer than the exchange. We have not measured that, nor the runs on 8 and 16 GPUs with hiding.

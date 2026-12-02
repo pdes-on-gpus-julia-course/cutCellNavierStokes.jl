@@ -60,6 +60,42 @@ function advect!(F::Fields2D, grid, delta_t)
     return
 end
 
+# Width (x, y) of the boundary strips of the pressure update in @hide_communication: the
+# update of the strips runs first, then the halo exchange of P runs during the update of
+# the inner cells. One cell in each direction holds the values sent to the neighbours
+# (local P[2, :], P[end-1, :], ...); the x strips are wider so that their memory accesses
+# are coalesced on the GPU.
+const HALO_WIDTH_2D = (16, 2)
+
+# whether the halo exchange of the pressure is hidden: only with several processes (on one
+# there is no halo to exchange, and splitting the update only adds kernel launches) and
+# blocks wider than the two boundary strips, as @hide_communication requires
+hides_communication_2d(grid) =
+    grid.nprocs > 1 && grid.nx > 2 * HALO_WIDTH_2D[1] && grid.ny > 2 * HALO_WIDTH_2D[2]
+
+# pressure update along the search vector and halo exchange of P. With `hide`, the update
+# of the boundary strips runs first and the exchange overlaps with the update of the inner
+# cells (on the GPU; with Threads, @hide_communication runs the block as written). The
+# @parallel call is written out (not @launch, see backend.jl), as @hide_communication only
+# recognises @parallel; its ranges have the third dimension 1:1 that it requires.
+function update_pressure_and_halo_2d!(P, DP, alpha, grid, hide)
+    (; nx, ny) = grid
+    if hide
+        @hide_communication HALO_WIDTH_2D begin
+            @parallel memopt = false swap_double_buffers = false (1:nx, 1:ny, 1:1) update_pressure_2d!(
+                P,
+                DP,
+                alpha,
+            )
+            update_halo!(P)
+        end
+    else
+        @launch (1:nx, 1:ny) update_pressure_2d!(P, DP, alpha)
+        update_halo!(P)
+    end
+    return
+end
+
 # pressure Poisson equation, variational immersed boundary (Batty et al., 2007), solved with
 # preconditioned accelerated pseudo-transient iterations. `beta` carries over from one time
 # step to the next: it is passed in and the updated value returned.
@@ -76,17 +112,18 @@ function solve_pressure!(
     nchck,
     ndrel,
     verbose,
+    hide_comm,
 )
     (; nx, ny, nx_g, dx, dy, me, comm) = grid
     (; Vx, Vy, P, DP, RP, ZP, ZP0, qx, qy) = F
     (; omega_x_d, omega_y_d, QP) = ops
+    hide = hide_comm && hides_communication_2d(grid)
     for iter = 1:niter
-        # update solution, refresh the ghost values (Dirichlet pressure at the inlet and
-        # outlet, halo from the neighbouring processes)
+        # update solution, refresh the ghost values (halo from the neighbouring processes,
+        # then Dirichlet pressure at the inlet and outlet)
         alpha = 0.99 * (1 + beta)
-        @launch (1:nx, 1:ny) update_pressure_2d!(P, DP, alpha)
+        update_pressure_and_halo_2d!(P, DP, alpha, grid, hide)
         set_pressure_ghosts_2d!(P, Pin, Pout, grid)
-        update_halo!(P)
 
         # fluid fluxes of the corrected velocity, zero through the walls (omega_y = 0)
         @launch (1:(nx+1), 1:ny) flux_x_2d!(qx, Vx, P, omega_x_d, delta_t, dx)

@@ -1,4 +1,4 @@
-# Running on daint
+# Running on a cluster (daint)
 
 The tests and benchmarks run on the GH200 nodes of CSCS daint with the CUDA backend. The job scripts are in [scripts](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/tree/main/scripts).
 
@@ -54,6 +54,22 @@ This renders every frame of a 3D run with ParaView's `pvbatch` and joins the fra
 What is shown is not set in the script but in the ParaView state file `scripts/paraview/vis_state.pvsm`: the ball as the contour `phi = 0`, a slice and streamtubes coloured by the speed, the colour range and the camera. To change the look, open a run in ParaView, load the state with **File → Load State**, adjust it and save it again with **File → Save State**. The next video uses the new state.
 
 The state looks for a file called `navier_stokes_3d.pvd` with the fields `P`, `V` and `phi`; only the directory is replaced by the one given to the script. The seed line of the streamtubes and the camera are fixed in the state as well, so a run on a domain of a different size needs its own state.
+
+## Profiling with Nsight Systems
+
+```
+sbatch scripts/sbatch_nsys.sh hide      # halo exchange hidden
+sbatch scripts/sbatch_nsys.sh nohide    # halo exchange exposed
+```
+
+Each job runs a short case on 4 GPUs under `nsys` and writes one report per process, `nsys_<hide|nohide>.<rank>.nsys-rep`. Open a report in the Nsight Systems GUI to see the timeline, or summarise one pressure iteration on the command line:
+
+```
+nsys export --type sqlite nsys_hide.0.nsys-rep
+python3 scripts/nsys_iteration.py nsys_hide.0.sqlite
+```
+
+[Performance](@ref) discusses the result.
 
 ## The MPI test
 

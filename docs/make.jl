@@ -24,17 +24,32 @@ makedocs(;
         canonical = "https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl",
         edit_link = "main",
         prettyurls = get(ENV, "CI", "false") == "true",
+        # visual identity: assets/logo.svg is picked up as the sidebar logo automatically,
+        # the colours, fonts and layout are in assets/brand.css
+        assets = [
+            asset(
+                "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
+                class = :css,
+            ),
+            "assets/favicon.ico",
+            "assets/brand.css",
+        ],
+        footer = "CutCellNavierStokes.jl · a final project of the ETH Zurich course *Solving partial differential equations in parallel on GPUs* · built with [Documenter.jl](https://github.com/JuliaDocs/Documenter.jl)",
     ),
+    # each section has its own colour in assets/brand.css, matched by its position here
     pages = [
         "Home" => "index.md",
-        "Usage" => "usage.md",
-        "Backends and MPI" => "backends.md",
-        "Method" => "method.md",
-        "Examples" => "examples.md",
-        "Performance" => "performance.md",
-        "Running on daint" => "daint.md",
-        "Development" => "development.md",
-        "API reference" => "api.md",
+        "Guide" => [
+            "Usage" => "usage.md",
+            "Examples" => "examples.md",
+            "Backends and MPI" => "backends.md",
+        ],
+        "Theory" => ["Method" => "method.md", "Onset of vortex shedding" => "shedding.md"],
+        "HPC" => [
+            "Performance" => "performance.md",
+            "Running on a cluster (daint)" => "daint.md",
+        ],
+        "Reference" => ["API reference" => "api.md", "Development" => "development.md"],
     ],
     checkdocs = :exports,
     # ParallelStencil generates a documented `Data` module inside the package, which does

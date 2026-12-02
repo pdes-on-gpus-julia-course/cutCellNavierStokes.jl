@@ -10,6 +10,7 @@
 | `src/fields_2d.jl`, `src/fields_3d.jl` | the grid and the arrays |
 | `src/cut_cells_2d.jl`, `src/cut_cells_3d.jl` | face fractions and the preconditioner |
 | `src/potentials_2d.jl`, `src/potentials_3d.jl` | the predefined bodies; the combinators in `potentials_2d.jl` serve both |
+| `src/history_2d.jl` | flow rate and probe velocities recorded during a run |
 | `src/visualisation_2d.jl`, `src/visualisation_3d.jl` | figure and animation (2D), VTK files for ParaView (3D) |
 | `src/parallel.jl` | domain decomposition, global reductions, gathering the fields |
 | `src/backend.jl` | backend selection and kernel launch |
@@ -62,3 +63,19 @@ The pages are Markdown files in `docs/src`. The images come from `results/` and 
 On GitHub, every push to `main` rebuilds and publishes the documentation. A pull request from a branch of this repository gets a preview under `previews/PR<number>/`; pull requests from forks are built but not published.
 
 The built pages are pushed to the `gh-pages` branch. For the site to appear, GitHub Pages has to be switched on once in the repository settings (Settings → Pages → Deploy from a branch → `gh-pages`, `/ (root)`).
+
+## Visual identity
+
+The pages use the colours of the README banner. The styling is in `docs/src/assets/brand.css`, the logo in `docs/src/assets/logo.svg` (also used as the favicon).
+
+| Colour | Hex       | Used for                                    |
+|:------ |:--------- |:------------------------------------------- |
+| Navy   | `#03045e` | headings, the body in the logo              |
+| Ocean  | `#0077b6` | links, primary colour, the Guide section    |
+| Cyan   | `#00b4d8` | middle of the gradient in the logo          |
+| Teal   | `#2ec4b6` | end of the gradient, the Theory section     |
+| Amber  | `#f4a261` | the HPC section, warnings                   |
+| Indigo | `#6c63ff` | the Reference section                       |
+| Coral  | `#e76f51` | danger notes                                |
+
+The brand gradient runs from ocean over cyan to teal and appears only in the logo and the README banner; the pages themselves use flat colours, no shadows and small radii. Each sidebar section has its own colour, which marks the section label and the active entry in the sidebar, the bar under the title of its pages, the section name in the top bar and its column on the home page. The colours are matched by the position of the section in `pages` in `docs/make.jl`, so a new section also needs a line in `brand.css`. Text in the section colours uses darker shades in the light theme, so that all text meets the WCAG AA contrast of 4.5 : 1.

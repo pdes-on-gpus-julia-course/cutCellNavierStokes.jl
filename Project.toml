@@ -1,7 +1,7 @@
 name = "CutCellNavierStokes"
 uuid = "a08bacd5-59da-4a83-8db7-f043cda67e67"
 version = "0.1.0"
-authors = ["Clemens Herfarth <cherfarth@ethz.ch>"]
+authors = ["Clemens Herfarth <cherfarth@ethz.ch>", "Henry Schrader <hschrader@ethz.ch>"]
 
 [deps]
 CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"

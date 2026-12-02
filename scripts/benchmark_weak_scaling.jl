@@ -2,7 +2,7 @@
 # the global grid is the block times the process layout.
 #
 #     srun -n N julia --project=. scripts/benchmark_weak_scaling.jl [nx_lXny_l] [--n2=N]
-#          [--nt2=N] [--out=FILE]
+#          [--nt2=N] [--out=FILE] [--no-hide-comm]
 #     mpiexecjl -n N julia --project=. scripts/benchmark_weak_scaling.jl 256x256 --n2=110
 #
 # The local block defaults to 4096x4096; the layout is chosen by MPI_Dims_create (e.g.
@@ -23,6 +23,9 @@
 # `--out=FILE` it also appends a line with these numbers to FILE, and if FILE has a line of
 # a 1-process run with the same block, it prints the weak-scaling efficiencies
 # t_it(1) / t_it(N) and t_out(1) / t_out(N).
+#
+# `--no-hide-comm` runs the solver with `hide_comm = false`: the halo exchange of the
+# pressure then waits for the whole pressure update instead of overlapping with it.
 using CutCellNavierStokes
 using LinearAlgebra
 using Printf
@@ -31,9 +34,11 @@ import MPI
 include("benchmark_common.jl")
 
 function parse_args(args)
-    nx_l, ny_l, n2, nt2, out = 4096, 4096, 1010, 202, nothing
+    nx_l, ny_l, n2, nt2, out, hide_comm = 4096, 4096, 1010, 202, nothing, true
     for arg in args
-        if startswith(arg, "--n2=")
+        if arg == "--no-hide-comm"
+            hide_comm = false
+        elseif startswith(arg, "--n2=")
             n2 = parse(Int, arg[6:end])
         elseif startswith(arg, "--nt2=")
             nt2 = parse(Int, arg[7:end])
@@ -46,14 +51,14 @@ function parse_args(args)
     n2 > N1 && (n2 - N1) % 10 == 0 ||
         error("--n2 must be larger than $N1 and n2 - $N1 a multiple of ndrel = 10")
     nt2 > NT1 || error("--nt2 must be larger than $NT1")
-    return nx_l, ny_l, n2, nt2, out
+    return nx_l, ny_l, n2, nt2, out, hide_comm
 end
 
 MPI.Init()
 const comm = MPI.COMM_WORLD
 const me = MPI.Comm_rank(comm)
 const nprocs = MPI.Comm_size(comm)
-const nx_l, ny_l, n2, nt2, out = parse_args(ARGS)
+const nx_l, ny_l, n2, nt2, out, hide_comm = parse_args(ARGS)
 const dimx, dimy = MPI.Dims_create(nprocs, (0, 0))
 const nx, ny = dimx * nx_l, dimy * ny_l
 
@@ -71,6 +76,7 @@ function timed_run(nx, ny, nt, niter)
         nchck = niter + 1,
         dimx,
         dimy,
+        hide_comm,
         do_vis = false,
         verbose = false,
     )
@@ -103,6 +109,7 @@ if me == 0
     println("backend: ", CutCellNavierStokes.backend_info())
     @printf("Julia %s, %s\n", VERSION, Sys.MACHINE)
     println("eps_tol = 0, nchck > niter, ndrel = 10, min of $NREP runs per wall time")
+    println("hide_comm = $hide_comm")
     println("t_it:  difference of nt = $NT_P runs with niter = $N1 and niter = $n2")
     println("t_out: difference of niter = 0 runs with nt = $NT1 and nt = $nt2")
     println("T_eff = A_eff / t_it per device, A_eff = (2*2 + 3) * nx_l * ny_l * 8 B")

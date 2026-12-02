@@ -122,6 +122,25 @@ end
         end
     end
 
+    # Hiding the halo exchange of the pressure behind its update must not change a single
+    # bit: every cell is updated once with the same arithmetic, only the order of the
+    # launches differs. The cases above have blocks too small to hide the exchange; here the
+    # blocks are wide enough in all layouts (160 × 40: 80 × 20, 40 × 40, 160 × 10). With
+    # Threads, @hide_communication runs the block as written, so this checks the GPU path.
+    @testset "hidden halo exchange, layout $dimx × $dimy" for (dimx, dimy) in LAYOUTS
+        case = (; potential = cylinder(0.3, 0.2, 1.5), nx = 160, ny = 40, nt = 5)
+        grid = (; nprocs = 4, nx = case.nx ÷ dimx, ny = case.ny ÷ dimy)
+        @test CutCellNavierStokes.hides_communication_2d(grid)
+        r_hide = navier_stokes_2d(; case..., quiet..., dimx, dimy, hide_comm = true)
+        r_plain = navier_stokes_2d(; case..., quiet..., dimx, dimy, hide_comm = false)
+        if me == 0
+            for name in (:Vx, :Vy, :P, :theta)
+                @test getfield(r_hide, name) == getfield(r_plain, name)
+            end
+            @test r_hide.t == r_plain.t
+        end
+    end
+
     @testset "regression: full fields" begin
         r = navier_stokes_2d(; REF_CASE_2D...)
         if me == 0
@@ -130,6 +149,25 @@ end
                 ref = readdlm(joinpath(refdir, "$name.txt"), Float64)
                 @test size(field) == size(ref)
                 @test maximum(abs, field .- ref) / maximum(abs, ref) < 1e-10
+            end
+        end
+    end
+
+    @testset "probes and flow rate history, layout $dimx × $dimy" for (dimx, dimy) in
+                                                                      LAYOUTS
+        # one probe in each quarter of the channel, so that they lie on different processes
+        probes = [(-5.0, -2.5), (5.0, -2.5), (-5.0, 2.5), (5.0, 2.5)]
+        nx, ny, nt = 32, 16, 6
+        r = navier_stokes_2d(; nx, ny, nt, probes, dimx, dimy, quiet...)
+        if me == 0
+            h = r.history
+            @test size(h.Vx) == size(h.Vy) == (nt, 4)
+            @test h.t[end] == r.t
+            @test h.Q[end] ≈ step(r.yv) * sum(r.omega_x[1, :] .* r.Vx[1, :])
+            for (k, (x, y)) in enumerate(probes)
+                i, j = searchsortedlast(r.xv, x), searchsortedlast(r.yv, y)
+                @test h.Vx[end, k] ≈ (r.Vx[i, j] + r.Vx[i+1, j]) / 2
+                @test h.Vy[end, k] ≈ (r.Vy[i, j] + r.Vy[i, j+1]) / 2
             end
         end
     end
