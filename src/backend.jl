@@ -24,7 +24,10 @@ import MPI
 # `inbounds = true` is not used: with Threads (v0.17) it puts @inbounds around the
 # Threads.@threads loop, outside the closure holding the loop body, where it has no effect.
 # Julia started with --check-bounds=yes (as Pkg.test does) ignores @inbounds, so the tests
-# catch out-of-bounds indices in the kernels
+# catch out-of-bounds indices in the kernels.
+# `ndims` (2 here) is only a default for `@parallel` kernels and the splat syntax of
+# `@parallel_indices` (`I...`), neither of which is used: a `@parallel_indices` kernel takes its
+# dimension from its index tuple, so the 3D kernels with `(ix, iy, iz)` run unchanged.
 @static if BACKEND == "CUDA"
     @init_parallel_stencil(CUDA, Float64, 2, inbounds = false)
 else

@@ -1,0 +1,159 @@
+"""
+    navier_stokes_3d(; kwargs...)
+
+Simulate 3D incompressible flow through a duct with an immersed rigid body and return the
+final fields.
+
+The duct is `[-lx/2, lx/2] × [-ly/2, ly/2] × [-lz/2, lz/2]` with no-slip walls at the sides
+in y and z. The fluid starts at rest and is driven by the pressure drop `f * lx` between
+inlet and outlet. Time stepping uses Chorin's projection method; the body is represented with
+variational cut cells, as in [`navier_stokes_2d`](@ref).
+
+# Keywords
+
+Physics:
+- `lx = 20.0`, `ly = 10.0`, `lz = 10.0`: length, height and depth of the duct.
+- `eta = 1e-3`: kinematic viscosity (the density is 1).
+- `f = 1.0`: mean pressure gradient along the duct.
+- `Pout = 0.0`: pressure at the outlet. The inlet pressure is `Pout + f * lx`.
+- `potential = ball(-lx / 4, 0.05, 0.05, 1.0)`: the body, a function `(x, y, z) -> phi` with
+  `phi > 0` in the fluid and `phi <= 0` in the solid. See [`ball`](@ref); bodies are
+  combined with [`body_union`](@ref), [`body_intersection`](@ref) and [`complement`](@ref).
+  The default ball sits slightly off the centreline to break the symmetry of the flow.
+
+Numerics:
+- `nx = 128`, `ny = 64`, `nz = 64`: number of cells in x, y and z.
+- `nt = 5000`: number of time steps. The step size is chosen by the solver.
+- `eps_tol = 1e-6`: the pressure iterations stop when the largest continuity residual is
+  below this value.
+- `niter = 50nx`: maximum number of pressure iterations per time step.
+- `nchck = nx`: the residual is checked every `nchck` pressure iterations.
+- `ndrel = 10`: the acceleration parameter of the pressure iterations is updated every
+  `ndrel` iterations.
+
+Parallelisation:
+- `dimx = 0`, `dimy = 0`, `dimz = 0`: number of MPI processes in x, y and z. With `0` the
+  layout is chosen by `MPI_Dims_create`. `nx`, `ny` and `nz` must be divisible by `dimx`,
+  `dimy` and `dimz`.
+
+Output:
+- `do_vis = true`: write the fields as VTK files for ParaView: pressure `P`, velocity `V`
+  (in the cell centres) and the body potential `phi` (the body is its contour at 0).
+- `nvis = 100`: a frame is written every `nvis` time steps, and after the last step.
+- `outdir = "results/navier_stokes_3d"`: where the files are written. Open
+  `navier_stokes_3d.pvd` in ParaView: it lists the frames with their times. Each frame is
+  one `.pvtr` file with a directory holding a block per MPI process.
+- `verbose = true`: print one line per time step.
+
+# Returns
+
+A named tuple `(; Vx, Vy, Vz, P, theta, omega_x, omega_y, omega_z, xc, yc, zc, xv, yv, zv, t)`:
+- `Vx` `(nx+1, ny, nz)`, `Vy` `(nx, ny+1, nz)`, `Vz` `(nx, ny, nz+1)`: velocities on the
+  cell faces.
+- `P` `(nx, ny, nz)`: pressure in the cell centres.
+- `theta` `(nx, ny, nz)`: divergence of the fluid flux.
+- `omega_x`, `omega_y`, `omega_z`: fluid fractions of the face areas, sized like `Vx`, `Vy`
+  and `Vz`.
+- `xc`, `yc`, `zc`, `xv`, `yv`, `zv`: coordinates of the cell centres and cell corners.
+- `t`: the simulated time.
+
+The arrays are plain `Array`s on the host, whatever the backend (see
+[`CutCellNavierStokes.set_backend`](@ref)).
+
+When started on several MPI processes (e.g. `mpiexecjl -n 8 julia --project script.jl`), the
+grid is split into `dimx × dimy × dimz` equal blocks, one per process and device. Process 0
+writes the log and the collection and returns the fields of the whole grid; the other
+processes return `nothing`. Every process writes its own block of each frame.
+"""
+function navier_stokes_3d(;
+    # physics
+    lx = 20.0,       # duct length
+    ly = 10.0,       # duct height
+    lz = 10.0,       # duct depth
+    eta = 1e-3,      # fluid viscosity, density ρ = 1
+    f = 1.0,         # pressure gradient in the x direction
+    Pout = 0.0,      # outlet pressure
+    potential = ball(-lx / 4, 0.05, 0.05, 1.0), # body, fluid where potential > 0
+    # numerics
+    nx = 128,
+    ny = 64,
+    nz = 64,
+    nt = 5000,
+    eps_tol = 1e-6,
+    niter = 50nx,
+    nchck = 1nx,
+    ndrel = 10,
+    # parallelisation: MPI processes in x, y and z (0: chosen by MPI_Dims_create)
+    dimx = 0,
+    dimy = 0,
+    dimz = 0,
+    # output
+    do_vis = true,
+    nvis = 100,
+    outdir = joinpath("results", "navier_stokes_3d"),
+    verbose = true,
+)
+    Pin = Pout + f * lx   # inlet pressure
+    dec = init_decomposition_3d(nx, ny, nz; dimx, dimy, dimz)
+    try
+        grid = make_grid_3d(lx, ly, lz, nx, ny, nz, dec)
+        ops = cut_cell_operators_3d(grid, potential)
+        F = init_fields_3d(grid, Pin, Pout)
+        out = do_vis ? init_output_3d(grid, potential, outdir) : nothing
+        beta = 0.8
+        t = 0.0
+        for it = 1:nt
+            delta_t = time_step(F, grid, eta, f)
+            diffuse!(F, grid, delta_t, eta)
+            advect!(F, grid, delta_t)
+            beta = solve_pressure!(
+                F,
+                ops,
+                grid,
+                delta_t,
+                beta,
+                Pin,
+                Pout;
+                eps_tol,
+                niter,
+                nchck,
+                ndrel,
+                verbose,
+            )
+            project!(F, ops, grid, delta_t)
+            t += delta_t
+            flux_divergence!(F, ops, grid)
+            verbose && print_step(it, t, delta_t, F, grid)
+            if do_vis && (it % nvis == 0 || it == nt)
+                write_frame!(out, F, grid, t)
+            end
+        end
+        # global inner values as plain host arrays on process 0, without the ghost values
+        Vx, Vy, Vz, P = gather_fields(F, grid)
+        theta = gather_inner(Array(F.theta), grid)
+        omega_x = gather_inner(ops.omega_x, grid)
+        omega_y = gather_inner(ops.omega_y, grid)
+        omega_z = gather_inner(ops.omega_z, grid)
+        grid.me == 0 || return nothing
+        (; xc_g, yc_g, zc_g, xv_g, yv_g, zv_g) = grid
+        return (;
+            Vx,
+            Vy,
+            Vz,
+            P,
+            theta,
+            omega_x,
+            omega_y,
+            omega_z,
+            xc = xc_g,
+            yc = yc_g,
+            zc = zc_g,
+            xv = xv_g,
+            yv = yv_g,
+            zv = zv_g,
+            t,
+        )
+    finally
+        finalize_decomposition()
+    end
+end

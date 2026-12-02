@@ -27,7 +27,7 @@ host_inner(A) = Array(A)[2:(end-1), 2:(end-1)]
 
 # global inner values of the velocities and the pressure on process 0, as plain host
 # arrays (`nothing` on the other processes)
-function gather_fields(F::Fields, grid)
+function gather_fields(F::Fields2D, grid)
     Vx = gather_inner(host_inner(F.Vx), grid)
     Vy = gather_inner(host_inner(F.Vy), grid)
     P = gather_inner(host_inner(F.P), grid)
@@ -39,7 +39,7 @@ end
 # with the device buffers of the plotted fields and of the global velocities they are
 # computed from (Vx_d, Vy_d, whose ghost values are not read and stay zero). Called by all
 # processes: the pressure is gathered
-@views function init_vis(grid, F::Fields, potential)
+@views function init_vis(grid, F::Fields2D, potential)
     _, _, P = gather_fields(F, grid)
     grid.me == 0 || return nothing
     nx, ny = grid.nx_g, grid.ny_g
@@ -82,7 +82,7 @@ end
 
 # update the figure from the current fields and record it as a frame of the animation;
 # called by all processes (the fields are gathered), process 0 plots
-@views function record_frame!(vis, F::Fields, grid)
+@views function record_frame!(vis, F::Fields2D, grid)
     Vx, Vy, P = gather_fields(F, grid)
     grid.me == 0 || return
     (; plt, anim, Vc, vort_z, Vx_h, Vy_h, Vx_d, Vy_d) = vis

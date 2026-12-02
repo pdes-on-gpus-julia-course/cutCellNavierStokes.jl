@@ -8,7 +8,7 @@
 | `src/steps_2d.jl` | the stages of a time step: diffusion, advection, pressure solve, projection |
 | `src/kernels_2d.jl` | the stencil kernels launched by the stages |
 | `src/fields_2d.jl` | the grid and the arrays |
-| `src/cut_cells.jl` | face fractions and the preconditioner |
+| `src/cut_cells_2d.jl` | face fractions and the preconditioner |
 | `src/potentials.jl` | the predefined bodies |
 | `src/parallel.jl` | domain decomposition, global reductions, gathering the fields |
 | `src/backend.jl` | backend selection and kernel launch |

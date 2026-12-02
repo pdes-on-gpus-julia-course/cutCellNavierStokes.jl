@@ -7,15 +7,23 @@ using CairoMakie
 include("backend.jl")
 include("parallel.jl")
 include("potentials.jl")
-include("cut_cells.jl")
+include("potentials_3d.jl")
+include("cut_cells_2d.jl")
+include("cut_cells_3d.jl")
 include("kernels_2d.jl")
+include("kernels_3d.jl")
 include("fields_2d.jl")
+include("fields_3d.jl")
 include("steps_2d.jl")
+include("steps_3d.jl")
 include("visualisation.jl")
+include("output_3d.jl")
 include("navier_stokes_2d.jl")
+include("navier_stokes_3d.jl")
 
-export navier_stokes_2d, backend_info
+export navier_stokes_2d, navier_stokes_3d, backend_info
 export cylinder,
     ellipse, rectangle, triangle, no_body, body_union, body_intersection, complement
+export ball
 
 end

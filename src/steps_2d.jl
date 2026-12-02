@@ -4,14 +4,14 @@
 
 # maximum of |Vx| and |Vy| over the inner values of all processes; the reductions of the
 # inner views run on the device (GPU arrays: GPUArrays' mapreduce)
-@views function max_abs_velocity(F::Fields, grid)
+@views function max_abs_velocity(F::Fields2D, grid)
     Vx_max = global_max(maximum(abs, F.Vx[2:(end-1), 2:(end-1)]), grid.comm)
     Vy_max = global_max(maximum(abs, F.Vy[2:(end-1), 2:(end-1)]), grid.comm)
     return Vx_max, Vy_max
 end
 
 # time step: advection, diffusion, and acceleration limits, equal on all processes
-function time_step(F::Fields, grid, eta, f)
+function time_step(F::Fields2D, grid, eta, f)
     (; dx, dy) = grid
     Vx_max, Vy_max = max_abs_velocity(F, grid)
     delta_t_adv = min(dx / Vx_max, dy / Vy_max) / 2.1
@@ -34,7 +34,7 @@ end
 
 # velocity diffusion: explicit Euler step of the viscous term into the second buffers, then
 # swap: an in-place update would read neighbours that are already updated
-function diffuse!(F::Fields, grid, delta_t, eta)
+function diffuse!(F::Fields2D, grid, delta_t, eta)
     (; nx, ny, dx, dy) = grid
     (; Vx, Vy, Vx2, Vy2) = F
     jy = vy_face_range(grid)
@@ -46,7 +46,7 @@ function diffuse!(F::Fields, grid, delta_t, eta)
 end
 
 # velocity advection, first order upwind, into the second buffers, then swap
-function advect!(F::Fields, grid, delta_t)
+function advect!(F::Fields2D, grid, delta_t)
     (; nx, ny, dx, dy) = grid
     (; Vx, Vy, Vx2, Vy2, Vyx, Vxy) = F
     jy = vy_face_range(grid)
@@ -64,7 +64,7 @@ end
 # preconditioned accelerated pseudo-transient iterations. `beta` carries over from one time
 # step to the next: it is passed in and the updated value returned.
 function solve_pressure!(
-    F::Fields,
+    F::Fields2D,
     ops,
     grid,
     delta_t,
@@ -128,7 +128,7 @@ end
 
 # velocity correction step, zero velocity inside the body; the wall faces of Vy are
 # included and reset to zero by the mask (omega_y = 0 on the walls)
-function project!(F::Fields, ops, grid, delta_t)
+function project!(F::Fields2D, ops, grid, delta_t)
     (; nx, ny, dx, dy) = grid
     (; Vx, Vy, P) = F
     (; omega_x_d, omega_y_d) = ops
@@ -138,7 +138,7 @@ function project!(F::Fields, ops, grid, delta_t)
 end
 
 # divergence of the fluid flux, into F.theta
-function flux_divergence!(F::Fields, ops, grid)
+function flux_divergence!(F::Fields2D, ops, grid)
     (; nx, ny, dx, dy) = grid
     (; theta, Vx, Vy) = F
     (; omega_x_d, omega_y_d) = ops
@@ -147,7 +147,7 @@ function flux_divergence!(F::Fields, ops, grid)
 end
 
 # per-step log line, global maxima, printed by process 0
-function print_step(it, t, delta_t, F::Fields, grid)
+function print_step(it, t, delta_t, F::Fields2D, grid)
     V_max = max(max_abs_velocity(F, grid)...)
     theta_max = global_max(maximum(abs, F.theta), grid.comm)
     grid.me == 0 && @printf(

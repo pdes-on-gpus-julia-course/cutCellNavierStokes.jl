@@ -7,7 +7,9 @@
 #
 # Only the sign of `phi` is used to compute the cut-cell face fractions, so `phi` does not
 # have to be a distance function. Bodies are combined with [`body_union`](@ref),
-# [`body_intersection`](@ref) and [`complement`](@ref).
+# [`body_intersection`](@ref) and [`complement`](@ref); these and [`no_body`](@ref) take any
+# number of coordinates, so that they serve the 3D potentials `phi(x, y, z)` of
+# potentials_3d.jl as well.
 
 """
     cylinder(xi, yi, ri)
@@ -67,25 +69,25 @@ end
 
 Empty domain: fluid everywhere.
 """
-no_body() = (x, y) -> 1.0
+no_body() = (xs...) -> 1.0
 
 """
     body_union(potentials...)
 
 Body made of all the given bodies (solid where any of them is solid).
 """
-body_union(potentials...) = (x, y) -> minimum(p -> p(x, y), potentials)
+body_union(potentials...) = (xs...) -> minimum(p -> p(xs...), potentials)
 
 """
     body_intersection(potentials...)
 
 Body made of the overlap of the given bodies (solid where all of them are solid).
 """
-body_intersection(potentials...) = (x, y) -> maximum(p -> p(x, y), potentials)
+body_intersection(potentials...) = (xs...) -> maximum(p -> p(xs...), potentials)
 
 """
     complement(potential)
 
 Swaps fluid and solid.
 """
-complement(potential) = (x, y) -> -potential(x, y)
+complement(potential) = (xs...) -> -potential(xs...)

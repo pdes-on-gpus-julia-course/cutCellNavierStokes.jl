@@ -34,7 +34,7 @@ These functions are not part of the public interface and may change. They are do
 
 ```@docs
 CutCellNavierStokes.face_fraction
-CutCellNavierStokes.init_decomposition
+CutCellNavierStokes.init_decomposition_2d
 CutCellNavierStokes.finalize_decomposition
 CutCellNavierStokes.gather_inner
 ```

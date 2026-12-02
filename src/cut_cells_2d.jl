@@ -2,17 +2,17 @@
 # once on the host.
 
 """
-    face_fraction(phi, ax, ay, bx, by; nsub = 8)
+    segment_fraction(p; nsub = 8)
 
-Fluid fraction of the face from `(ax, ay)` to `(bx, by)` for the potential `phi` (fluid where
-`phi > 0`).
+Fluid fraction of a segment parametrised by `s ∈ [0, 1]`, where `p(s)` is the potential at
+parameter `s` (fluid where `p(s) > 0`). Shared by the 2D faces ([`face_fraction`](@ref)) and
+the lines across the 3D faces ([`face_fraction_3d`](@ref)).
 
-The face is split into `nsub` intervals. Where `phi` changes sign between the ends of an
+The segment is split into `nsub` intervals. Where `p` changes sign between the ends of an
 interval, the crossing is located by bisection. This assumes that the boundary crosses each
 interval at most once, which holds as long as the grid is fine compared to the body.
 """
-function face_fraction(phi, ax, ay, bx, by; nsub = 8)
-    p(s) = phi(ax + s * (bx - ax), ay + s * (by - ay)) #Helper function, parametrixes the potential along the voxel face
+function segment_fraction(p; nsub = 8)
     frac = 0.0
     s0, f0 = 0.0, p(0.0)
     for k = 1:nsub
@@ -20,7 +20,7 @@ function face_fraction(phi, ax, ay, bx, by; nsub = 8)
         f1 = p(s1)
         if f0 > 0 && f1 > 0
             frac += s1 - s0
-        elseif (f0 > 0) != (f1 > 0) #Check where the crossing took place in this subsection
+        elseif (f0 > 0) != (f1 > 0) # the boundary crosses this interval
             lo, hi, flo = s0, s1, f0
             while hi - lo > 4 * eps(hi)
                 m = (lo + hi) / 2
@@ -38,6 +38,15 @@ function face_fraction(phi, ax, ay, bx, by; nsub = 8)
     end
     return frac
 end
+
+"""
+    face_fraction(phi, ax, ay, bx, by; nsub = 8)
+
+Fluid fraction of the 2D face from `(ax, ay)` to `(bx, by)` for the potential `phi` (fluid
+where `phi > 0`), with [`segment_fraction`](@ref).
+"""
+face_fraction(phi, ax, ay, bx, by; nsub = 8) =
+    segment_fraction(s -> phi(ax + s * (bx - ax), ay + s * (by - ay)); nsub)
 
 # fluid fractions of the local faces for the body described by `potential`, zero on the
 # walls (bottom/top: this block has the bottom/top wall of the domain)
