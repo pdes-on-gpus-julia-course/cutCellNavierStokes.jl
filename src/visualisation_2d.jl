@@ -1,5 +1,5 @@
 # visualisation: velocity magnitude in the cell centres
-@parallel_indices (ix, iy) function velocity_magnitude!(Vc, Vx, Vy)
+@parallel_indices (ix, iy) function velocity_magnitude_2d!(Vc, Vx, Vy)
     @inbounds Vc[ix, iy] = sqrt(
         (0.5 * (Vx[ix+1, iy+1] + Vx[ix+2, iy+1]))^2 +
         (0.5 * (Vy[ix+1, iy+1] + Vy[ix+1, iy+2]))^2,
@@ -8,30 +8,18 @@
 end
 
 # visualisation: vorticity in the interior vertices
-@parallel_indices (ix, iy) function vorticity!(vort_z, Vx, Vy, dx, dy)
+@parallel_indices (ix, iy) function vorticity_2d!(vort_z, Vx, Vy, dx, dy)
     @inbounds vort_z[ix, iy] =
         (Vy[ix+2, iy+2] - Vy[ix+1, iy+2]) / dx - (Vx[ix+2, iy+2] - Vx[ix+2, iy+1]) / dy
     return
 end
 
 # velocity magnitude and vorticity for the figures, on the device
-function vis_fields!(Vc, vort_z, Vx, Vy, dx, dy)
+function vis_fields_2d!(Vc, vort_z, Vx, Vy, dx, dy)
     nx, ny = size(Vc)
-    @launch (1:nx, 1:ny) velocity_magnitude!(Vc, Vx, Vy)
-    nx > 1 && ny > 1 && @launch (1:(nx-1), 1:(ny-1)) vorticity!(vort_z, Vx, Vy, dx, dy)
+    @launch (1:nx, 1:ny) velocity_magnitude_2d!(Vc, Vx, Vy)
+    nx > 1 && ny > 1 && @launch (1:(nx-1), 1:(ny-1)) vorticity_2d!(vort_z, Vx, Vy, dx, dy)
     return
-end
-
-# inner values of a field with ghost layer, as a plain host Array
-host_inner(A) = Array(A)[2:(end-1), 2:(end-1)]
-
-# global inner values of the velocities and the pressure on process 0, as plain host
-# arrays (`nothing` on the other processes)
-function gather_fields(F::Fields2D, grid)
-    Vx = gather_inner(host_inner(F.Vx), grid)
-    Vy = gather_inner(host_inner(F.Vy), grid)
-    P = gather_inner(host_inner(F.P), grid)
-    return Vx, Vy, P
 end
 
 # figure of |V|, vorticity and pressure of the global grid with the body outline, plotted
@@ -39,7 +27,7 @@ end
 # with the device buffers of the plotted fields and of the global velocities they are
 # computed from (Vx_d, Vy_d, whose ghost values are not read and stay zero). Called by all
 # processes: the pressure is gathered
-@views function init_vis(grid, F::Fields2D, potential)
+@views function init_vis_2d(grid, F::Fields2D, potential)
     _, _, P = gather_fields(F, grid)
     grid.me == 0 || return nothing
     nx, ny = grid.nx_g, grid.ny_g
@@ -90,7 +78,7 @@ end
     Vy_h[2:(end-1), 2:(end-1)] .= Vy
     copyto!(Vx_d, Vx_h)
     copyto!(Vy_d, Vy_h)
-    vis_fields!(Vc, vort_z, Vx_d, Vy_d, grid.dx, grid.dy)
+    vis_fields_2d!(Vc, vort_z, Vx_d, Vy_d, grid.dx, grid.dy)
     plt[1][3] = Array(Vc)
     plt[2][3] = Array(vort_z)
     plt[3][3] = P

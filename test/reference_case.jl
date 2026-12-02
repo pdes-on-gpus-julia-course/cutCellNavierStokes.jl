@@ -1,8 +1,10 @@
 using CutCellNavierStokes: cylinder, ball, body_union
 using DelimitedFiles
 
-# parameters of the full-field regression test, shared by runtests.jl and generate_reference.jl
-const REF_CASE = (;
+# parameters of the 2D full-field regression test, shared by test_2d.jl, test_mpi.jl and
+# generate_reference.jl; the stored fields are in reference/2d
+const REF_DIR_2D = joinpath(@__DIR__, "reference", "2d")
+const REF_CASE_2D = (;
     lx = 20.0,
     ly = 10.0,
     potential = cylinder(-5.0, 0.05, 1.0),
@@ -16,7 +18,7 @@ const REF_CASE = (;
     verbose = false,
 )
 
-# 3D regression cases, shared by runtests.jl, test_mpi.jl and generate_reference.jl: the
+# 3D regression cases, shared by test_3d.jl, test_mpi.jl and generate_reference.jl: the
 # stored fields are those of the serial run, and test_mpi.jl compares every decomposition of
 # the grid on 4 processes with them
 const REF_CASES_3D = (;

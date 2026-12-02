@@ -3,7 +3,7 @@
 # The inlet/outlet ghosts are set first, then the wall ghosts of Vx, corners included.
 # Each side is set only if this process owns it (flags `inlet`, `outlet`, `bottom`, `top`);
 # the ghost values on the process boundaries come from update_halo!
-@parallel_indices (iy) function set_ghosts_inlet_outlet!(Vx, Vy, inlet, outlet)
+@parallel_indices (iy) function set_ghosts_inlet_outlet_2d!(Vx, Vy, inlet, outlet)
     @inbounds begin
         if inlet
             if 2 <= iy <= size(Vx, 2) - 1
@@ -21,7 +21,7 @@
     return
 end
 
-@parallel_indices (ix) function set_ghosts_walls!(Vx, bottom, top)
+@parallel_indices (ix) function set_ghosts_walls_bottom_top_2d!(Vx, bottom, top)
     @inbounds begin
         if bottom
             Vx[ix, 1] = -Vx[ix, 2]
@@ -33,18 +33,18 @@ end
     return
 end
 
-function set_ghost_cells!(Vx, Vy, grid)
+function set_ghost_cells_2d!(Vx, Vy, grid)
     (; inlet, outlet, bottom, top) = grid
     (inlet || outlet) &&
-        @launch (1:size(Vy, 2)) set_ghosts_inlet_outlet!(Vx, Vy, inlet, outlet)
-    (bottom || top) && @launch (1:size(Vx, 1)) set_ghosts_walls!(Vx, bottom, top)
+        @launch (1:size(Vy, 2)) set_ghosts_inlet_outlet_2d!(Vx, Vy, inlet, outlet)
+    (bottom || top) && @launch (1:size(Vx, 1)) set_ghosts_walls_bottom_top_2d!(Vx, bottom, top)
     return
 end
 
 # ghost values of the pressure: Dirichlet Pin and Pout on the inlet and outlet faces,
 # zero gradient at the walls (no effect on the result: the wall faces have omega_y = 0);
 # only on the sides of the domain owned by this process
-@parallel_indices (iy) function set_pressure_ghosts_inlet_outlet!(
+@parallel_indices (iy) function set_pressure_ghosts_inlet_outlet_2d!(
     P,
     Pin,
     Pout,
@@ -62,7 +62,7 @@ end
     return
 end
 
-@parallel_indices (ix) function set_pressure_ghosts_walls!(P, bottom, top)
+@parallel_indices (ix) function set_pressure_ghosts_walls_bottom_top_2d!(P, bottom, top)
     @inbounds begin
         if bottom
             P[ix, 1] = P[ix, 2]
@@ -74,21 +74,21 @@ end
     return
 end
 
-function set_pressure_ghosts!(P, Pin, Pout, grid)
+function set_pressure_ghosts_2d!(P, Pin, Pout, grid)
     (; inlet, outlet, bottom, top) = grid
-    (inlet || outlet) && @launch (2:(size(P, 2)-1)) set_pressure_ghosts_inlet_outlet!(
+    (inlet || outlet) && @launch (2:(size(P, 2)-1)) set_pressure_ghosts_inlet_outlet_2d!(
         P,
         Pin,
         Pout,
         inlet,
         outlet,
     )
-    (bottom || top) && @launch (1:size(P, 1)) set_pressure_ghosts_walls!(P, bottom, top)
+    (bottom || top) && @launch (1:size(P, 1)) set_pressure_ghosts_walls_bottom_top_2d!(P, bottom, top)
     return
 end
 
 # Kernels of the time step, one per broadcast statement of the broadcasting version in
-# test/broadcast_reference.jl, with the same arithmetic (the velocity correction and its
+# test/broadcast_reference_2d.jl, with the same arithmetic (the velocity correction and its
 # mask share one kernel per component). Index (ix, iy) runs over the updated values; the
 # inner values of P, Vx and Vy are at offset +1 in both directions (ghost layer). The kernels
 # updating Vy (and Vxy) are indexed by the local y-face (ix, iy), iy = 1:ny+1, and launched
@@ -97,7 +97,7 @@ end
 # ParallelStencil does not handle.
 
 # explicit Euler step of the viscous term, into the second buffers
-@parallel_indices (ix, iy) function viscous_step_x!(Vx2, Vx, delta_t, eta, dx, dy)
+@parallel_indices (ix, iy) function viscous_step_x_2d!(Vx2, Vx, delta_t, eta, dx, dy)
     @inbounds Vx2[ix+1, iy+1] =
         Vx[ix+1, iy+1] +
         delta_t *
@@ -109,7 +109,7 @@ end
     return
 end
 
-@parallel_indices (ix, iy) function viscous_step_y!(Vy2, Vy, delta_t, eta, dx, dy)
+@parallel_indices (ix, iy) function viscous_step_y_2d!(Vy2, Vy, delta_t, eta, dx, dy)
     @inbounds Vy2[ix+1, iy+1] =
         Vy[ix+1, iy+1] +
         delta_t *
@@ -122,21 +122,21 @@ end
 end
 
 # y-velocity on the x-faces
-@parallel_indices (ix, iy) function interpolate_Vyx!(Vyx, Vy)
+@parallel_indices (ix, iy) function interpolate_Vyx_2d!(Vyx, Vy)
     @inbounds Vyx[ix, iy] =
         0.25 * (Vy[ix, iy+1] + Vy[ix+1, iy+1] + Vy[ix, iy+2] + Vy[ix+1, iy+2])
     return
 end
 
 # x-velocity on the y-faces
-@parallel_indices (ix, iy) function interpolate_Vxy!(Vxy, Vx)
+@parallel_indices (ix, iy) function interpolate_Vxy_2d!(Vxy, Vx)
     @inbounds Vxy[ix, iy] =
         0.25 * (Vx[ix+1, iy] + Vx[ix+2, iy] + Vx[ix+1, iy+1] + Vx[ix+2, iy+1])
     return
 end
 
 # first order upwind advection, non-conservative form (V⋅∇)V, into the second buffers
-@parallel_indices (ix, iy) function advection_step_x!(Vx2, Vx, Vyx, delta_t, dx, dy)
+@parallel_indices (ix, iy) function advection_step_x_2d!(Vx2, Vx, Vyx, delta_t, dx, dy)
     @inbounds Vx2[ix+1, iy+1] =
         Vx[ix+1, iy+1] -
         delta_t * (
@@ -148,7 +148,7 @@ end
     return
 end
 
-@parallel_indices (ix, iy) function advection_step_y!(Vy2, Vy, Vxy, delta_t, dx, dy)
+@parallel_indices (ix, iy) function advection_step_y_2d!(Vy2, Vy, Vxy, delta_t, dx, dy)
     @inbounds Vy2[ix+1, iy+1] =
         Vy[ix+1, iy+1] -
         delta_t * (
@@ -161,58 +161,58 @@ end
 end
 
 # pressure update along the search vector
-@parallel_indices (ix, iy) function update_pressure!(P, DP, alpha)
+@parallel_indices (ix, iy) function update_pressure_2d!(P, DP, alpha)
     @inbounds P[ix+1, iy+1] += alpha * DP[ix, iy]
     return
 end
 
 # fluid fluxes of the corrected velocity, zero through the walls (omega_y = 0)
-@parallel_indices (ix, iy) function flux_x!(qx, Vx, P, omega_x, delta_t, dx)
+@parallel_indices (ix, iy) function flux_x_2d!(qx, Vx, P, omega_x, delta_t, dx)
     @inbounds qx[ix, iy] =
         omega_x[ix, iy] * (Vx[ix+1, iy+1] - delta_t * (P[ix+1, iy+1] - P[ix, iy+1]) / dx)
     return
 end
 
-@parallel_indices (ix, iy) function flux_y!(qy, Vy, P, omega_y, delta_t, dy)
+@parallel_indices (ix, iy) function flux_y_2d!(qy, Vy, P, omega_y, delta_t, dy)
     @inbounds qy[ix, iy] =
         omega_y[ix, iy] * (Vy[ix+1, iy+1] - delta_t * (P[ix+1, iy+1] - P[ix+1, iy]) / dy)
     return
 end
 
 # continuity residual
-@parallel_indices (ix, iy) function residual!(RP, qx, qy, dx, dy)
+@parallel_indices (ix, iy) function residual_2d!(RP, qx, qy, dx, dy)
     @inbounds RP[ix, iy] =
         -((qx[ix+1, iy] - qx[ix, iy]) / dx + (qy[ix, iy+1] - qy[ix, iy]) / dy)
     return
 end
 
 # save the preconditioned residual
-@parallel_indices (ix, iy) function save_residual!(ZP0, ZP)
+@parallel_indices (ix, iy) function save_residual_2d!(ZP0, ZP)
     @inbounds ZP0[ix, iy] = ZP[ix, iy]
     return
 end
 
 # preconditioned residual
-@parallel_indices (ix, iy) function precondition!(ZP, QP, RP, delta_t)
+@parallel_indices (ix, iy) function precondition_2d!(ZP, QP, RP, delta_t)
     @inbounds ZP[ix, iy] = QP[ix, iy] * RP[ix, iy] / delta_t
     return
 end
 
 # change of the preconditioned residual since it was saved
-@parallel_indices (ix, iy) function residual_change!(ZP0, ZP)
+@parallel_indices (ix, iy) function residual_change_2d!(ZP0, ZP)
     @inbounds ZP0[ix, iy] = ZP[ix, iy] - ZP0[ix, iy]
     return
 end
 
 # search vector
-@parallel_indices (ix, iy) function update_search!(DP, ZP, beta)
+@parallel_indices (ix, iy) function update_search_2d!(DP, ZP, beta)
     @inbounds DP[ix, iy] = DP[ix, iy] * beta + ZP[ix, iy]
     return
 end
 
 # velocity correction, then zero velocity inside the body; the wall faces of Vy are included
 # and reset to zero by the mask (omega_y = 0 on the walls)
-@parallel_indices (ix, iy) function correct_Vx!(Vx, P, omega_x, delta_t, dx)
+@parallel_indices (ix, iy) function correct_Vx_2d!(Vx, P, omega_x, delta_t, dx)
     @inbounds begin
         Vx[ix+1, iy+1] -= delta_t * (P[ix+1, iy+1] - P[ix, iy+1]) / dx
         Vx[ix+1, iy+1] = ifelse(omega_x[ix, iy] > 0, Vx[ix+1, iy+1], 0.0)
@@ -220,7 +220,7 @@ end
     return
 end
 
-@parallel_indices (ix, iy) function correct_Vy!(Vy, P, omega_y, delta_t, dy)
+@parallel_indices (ix, iy) function correct_Vy_2d!(Vy, P, omega_y, delta_t, dy)
     @inbounds begin
         Vy[ix+1, iy+1] -= delta_t * (P[ix+1, iy+1] - P[ix+1, iy]) / dy
         Vy[ix+1, iy+1] = ifelse(omega_y[ix, iy] > 0, Vy[ix+1, iy+1], 0.0)
@@ -229,7 +229,7 @@ end
 end
 
 # divergence of the fluid flux
-@parallel_indices (ix, iy) function divergence!(theta, Vx, Vy, omega_x, omega_y, dx, dy)
+@parallel_indices (ix, iy) function divergence_2d!(theta, Vx, Vy, omega_x, omega_y, dx, dy)
     @inbounds theta[ix, iy] =
         (omega_x[ix+1, iy] * Vx[ix+2, iy+1] - omega_x[ix, iy] * Vx[ix+1, iy+1]) / dx +
         (omega_y[ix, iy+1] * Vy[ix+1, iy+2] - omega_y[ix, iy] * Vy[ix+1, iy+1]) / dy

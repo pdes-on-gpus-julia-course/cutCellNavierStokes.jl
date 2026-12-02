@@ -22,7 +22,7 @@ navier_stokes_2d(; potential = triangle(-6.0, 0.05, -4.0, 1.05, -4.0, -0.95))
 
 ![Flow past a triangle](assets/results/navier_stokes_2d_triangle.gif)
 
-The script that produced them is [scripts/generate_videos.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos.jl).
+The script that produced them is [scripts/generate_videos_2d.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos_2d.jl).
 
 ## Flow past a ball in 3D
 

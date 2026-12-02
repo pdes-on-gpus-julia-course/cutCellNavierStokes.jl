@@ -35,7 +35,18 @@ end
     end
 
     @testset "potentials" begin
-        # the combinators of potentials.jl take any number of coordinates
+        @test ball(1.0, 0.0, 0.0, 0.5)(1.2, 0.0, 0.0) < 0 &&
+              ball(1.0, 0.0, 0.0, 0.5)(0.0, 0.0, 0.0) > 0
+        for axis in (:x, :y, :z)
+            g = gear(1.0, 2.0, 3.0, 2.0; axis)
+            e = ntuple(d -> d == findfirst(==(axis), (:x, :y, :z)) ? 1.0 : 0.0, 3)
+            @test g(1.0, 2.0, 3.0) < 0                         # hub
+            @test g((1.0, 2.0, 3.0) .- 1.5 .* e...) < 0        # hub, towards -axis
+            @test g((1.0, 2.0, 3.0) .+ 1.5 .* e...) > 0        # beyond the disc
+            @test g(10.0, 2.0, 3.0) > 0 && g(1.0, -9.0, 3.0) > 0
+        end
+        @test_throws ArgumentError gear(0.0, 0.0, 0.0, 1.0; axis = :w)
+        # the combinators of potentials_2d.jl take any number of coordinates
         u = body_union(ball(-1.0, 0.0, 0.0, 0.5), ball(1.0, 0.0, 0.0, 0.5))
         @test u(-1.0, 0.0, 0.0) < 0 && u(1.0, 0.1, -0.1) < 0 && u(0.0, 0.0, 0.0) > 0
         n = body_intersection(ball(-0.5, 0.0, 0.0, 1.0), ball(0.5, 0.0, 0.0, 1.0))
@@ -62,7 +73,7 @@ end
         # faces of the 2D grid, the z-faces are all equal
         cyl = cylinder(-1.1, 0.13, 0.9)
         ox, oy, oz = get_omega_3d(nx, ny, nz, xv, yv, zv, (x, y, z) -> cyl(x, y))
-        ox2, oy2 = CutCellNavierStokes.get_omega(nx, ny, xv, yv, cyl)
+        ox2, oy2 = CutCellNavierStokes.get_omega_2d(nx, ny, xv, yv, cyl)
         @test all(k -> isapprox(ox[:, :, k], ox2; atol = 1e-14), 1:nz)
         @test all(k -> isapprox(oy[:, :, k], oy2; atol = 1e-14), 1:nz)
         @test all(iszero, oz[:, :, 1]) && all(iszero, oz[:, :, end])
@@ -336,6 +347,23 @@ end
             navier_stokes_3d(; nx, ny, nz, nt = 1, do_vis = true, verbose = false, outdir)
             pvd = read(joinpath(outdir, "navier_stokes_3d.pvd"), String)
             @test count("<DataSet", pvd) == 1
+        end
+    end
+
+    @testset "regression: full fields" begin
+        # compares the serial run against the stored fields (also the reference of the 3D
+        # MPI tests), regenerate with test/generate_reference.jl
+        for (name, case) in pairs(REF_CASES_3D)
+            r = navier_stokes_3d(; case..., quiet...)
+            ref = read_reference_3d(name)
+            @test r.t ≈ ref.t rtol = 1e-10
+            for field in REF_FIELDS_3D
+                A, A_ref = getfield(r, field), getfield(ref, field)
+                @test size(A) == size(A_ref)
+                # theta cancels down to the solver tolerance: on the scale of the velocities
+                scale = field === :theta ? maximum(abs, ref.Vx) : maximum(abs, A_ref)
+                @test maximum(abs, A .- A_ref) / scale < 1e-10
+            end
         end
     end
 end

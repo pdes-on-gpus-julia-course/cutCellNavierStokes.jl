@@ -19,8 +19,8 @@ julia --project=. -e 'using CutCellNavierStokes; CutCellNavierStokes.set_backend
 From the repository root:
 
 ```
-sbatch scripts/sbatch_daint.sh test
-sbatch scripts/sbatch_daint.sh benchmark [nx ...]
+sbatch scripts/sbatch_daint_2d.sh test
+sbatch scripts/sbatch_daint_2d.sh benchmark [nx ...]
 ```
 
 The output goes to `cutcell.<jobid>.o`. Its first lines name the backend and the device, which is a quick way to confirm the job really ran on the GPU.
@@ -46,7 +46,7 @@ This runs [`navier_stokes_3d`](@ref) with its default body (a ball slightly off 
 ### Making a video
 
 ```
-scripts/make_3d_video.sh results/navier_stokes_3d results/navier_stokes_3d.mp4
+scripts/make_video_3d.sh results/navier_stokes_3d results/navier_stokes_3d.mp4
 ```
 
 This renders every frame of a 3D run with ParaView's `pvbatch` and joins the frames into an MP4 with `ffmpeg`, so both have to be installed. The script can be started from any directory and needs no display, so it also runs on a compute node if ParaView there is a headless (EGL or OSMesa) build. The frames go to a temporary directory that is deleted afterwards.

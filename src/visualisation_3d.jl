@@ -44,7 +44,7 @@ mutable struct VTKOutput3D{A<:AbstractArray{Float64,3}}
 end
 
 # set up the output into `outdir` (created by process 0); called by all processes
-function init_output_3d(grid, potential, outdir; name = "navier_stokes_3d")
+function init_vis_3d(grid, potential, outdir; name = "navier_stokes_3d")
     (; nx, ny, nz, xc, yc, zc, dims, me, comm) = grid
     me == 0 && mkpath(outdir)
     phi = Float32[potential(x, y, z) for x in xc, y in yc, z in zc]
@@ -68,7 +68,7 @@ end
 
 # write the current fields as the next frame, at time t, and add it to the collection;
 # called by all processes
-function write_frame!(out::VTKOutput3D, F::Fields3D, grid, t)
+function record_frame!(out::VTKOutput3D, F::Fields3D, grid, t)
     (; nx, ny, nz, xv, yv, zv, me, comm) = grid
     (; Vcx, Vcy, Vcz) = out
     @launch (1:nx, 1:ny, 1:nz) cell_velocity_3d!(Vcx, Vcy, Vcz, F.Vx, F.Vy, F.Vz)

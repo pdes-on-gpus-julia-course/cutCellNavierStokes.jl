@@ -37,7 +37,7 @@ These functions are not part of the public interface and may change. They are do
 
 ```@docs
 CutCellNavierStokes.segment_fraction
-CutCellNavierStokes.face_fraction
+CutCellNavierStokes.face_fraction_2d
 CutCellNavierStokes.face_fraction_3d
 CutCellNavierStokes.init_decomposition_2d
 CutCellNavierStokes.finalize_decomposition

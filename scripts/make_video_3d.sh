@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/make_3d_video.sh <data_dir> <output.mp4>
+# Usage: scripts/make_video_3d.sh <data_dir> <output.mp4>
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then
@@ -14,6 +14,6 @@ output="$(realpath -m "$2")"
 frames="$(mktemp -d)"
 trap 'rm -rf "$frames"' EXIT
 
-pvbatch "$script_dir/make_3d_video.py" -d "$data_dir" -o "$frames"
+pvbatch "$script_dir/make_video_3d.py" -d "$data_dir" -o "$frames"
 ffmpeg -y -framerate 10 -i "$frames/frame.%04d.png" \
        -pix_fmt yuv420p -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" "$output"

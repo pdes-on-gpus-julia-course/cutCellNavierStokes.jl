@@ -99,7 +99,7 @@ function navier_stokes_3d(;
         grid = make_grid_3d(lx, ly, lz, nx, ny, nz, dec)
         ops = cut_cell_operators_3d(grid, potential)
         F = init_fields_3d(grid, Pin, Pout)
-        out = do_vis ? init_output_3d(grid, potential, outdir) : nothing
+        out = do_vis ? init_vis_3d(grid, potential, outdir) : nothing
         beta = 0.8
         t = 0.0
         for it = 1:nt
@@ -125,7 +125,7 @@ function navier_stokes_3d(;
             flux_divergence!(F, ops, grid)
             verbose && print_step(it, t, delta_t, F, grid)
             if do_vis && (it % nvis == 0 || it == nt)
-                write_frame!(out, F, grid, t)
+                record_frame!(out, F, grid, t)
             end
         end
         # global inner values as plain host arrays on process 0, without the ghost values

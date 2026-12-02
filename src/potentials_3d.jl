@@ -1,11 +1,11 @@
 # Potentials (level-set functions) describing rigid bodies immersed in the fluid of the 3D
-# solver: functions `phi(x, y, z)` with the sign convention of potentials.jl
+# solver: functions `phi(x, y, z)` with the sign convention of potentials_2d.jl
 #
 # - `phi(x, y, z) > 0`: fluid,
 # - `phi(x, y, z) <= 0`: solid (the body, including its boundary `phi = 0`).
 #
 # [`no_body`](@ref), [`body_union`](@ref), [`body_intersection`](@ref) and
-# [`complement`](@ref) of potentials.jl work for 3D potentials as well.
+# [`complement`](@ref) of potentials_2d.jl work for 3D potentials as well.
 
 """
     ball(xi, yi, zi, ri)

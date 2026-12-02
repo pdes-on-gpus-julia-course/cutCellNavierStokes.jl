@@ -37,7 +37,7 @@ JuliaLocalPreferences.toml
 *.tmp
 *.swp
 
-# output of the cluster jobs (scripts/sbatch_daint.sh), written to the submission directory
+# output of the cluster jobs (scripts/sbatch_daint_2d.sh), written to the submission directory
 cutcell.*.o
 cutcell.*.e
 weak_scaling.*.txt

@@ -15,8 +15,8 @@ using DelimitedFiles
 import MPI
 
 include("reference_case.jl")
-include("broadcast_reference.jl")
-using .BroadcastReference
+include("broadcast_reference_2d.jl")
+using .BroadcastReference2D
 
 MPI.Initialized() || MPI.Init()
 const comm = MPI.COMM_WORLD
@@ -79,7 +79,7 @@ end
 @testset "CutCellNavierStokes.jl on 4 MPI processes" begin
     cases = (
         # the regression case, cylinder crossing process boundaries in x (4 × 1) and y
-        REF_CASE,
+        REF_CASE_2D,
         # cylinder at the corner of the four blocks of the 2 × 2 layout
         (; potential = cylinder(0.3, 0.2, 1.5), nx = 48, ny = 24, nt = 15),
         # bodies touching the inlet and the bottom wall, the top wall, and the outlet
@@ -123,9 +123,9 @@ end
     end
 
     @testset "regression: full fields" begin
-        r = navier_stokes_2d(; REF_CASE...)
+        r = navier_stokes_2d(; REF_CASE_2D...)
         if me == 0
-            refdir = joinpath(@__DIR__, "reference")
+            refdir = REF_DIR_2D
             for (name, field) in (("Vx", r.Vx), ("Vy", r.Vy), ("P", r.P))
                 ref = readdlm(joinpath(refdir, "$name.txt"), Float64)
                 @test size(field) == size(ref)

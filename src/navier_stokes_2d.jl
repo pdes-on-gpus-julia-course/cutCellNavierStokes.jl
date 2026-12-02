@@ -89,9 +89,9 @@ function navier_stokes_2d(;
     dec = init_decomposition_2d(nx, ny; dimx, dimy)
     try
         grid = make_grid_2d(lx, ly, nx, ny, dec)
-        ops = cut_cell_operators(grid, potential)
+        ops = cut_cell_operators_2d(grid, potential)
         F = init_fields_2d(grid, Pin, Pout)
-        vis = do_vis ? init_vis(grid, F, potential) : nothing
+        vis = do_vis ? init_vis_2d(grid, F, potential) : nothing
         beta = 0.8
         t = 0.0
         for it = 1:nt

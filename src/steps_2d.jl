@@ -27,7 +27,7 @@ vy_face_range(grid) = (grid.bottom ? 2 : 1):(grid.top ? grid.ny : grid.ny+1)
 # ghost values of the velocities: boundary conditions on the sides of the domain, then the
 # halo from the neighbouring processes
 function update_velocity_ghosts!(Vx, Vy, grid)
-    set_ghost_cells!(Vx, Vy, grid)
+    set_ghost_cells_2d!(Vx, Vy, grid)
     update_halo!(Vx, Vy)
     return
 end
@@ -39,8 +39,8 @@ function diffuse!(F::Fields2D, grid, delta_t, eta)
     (; Vx, Vy, Vx2, Vy2) = F
     jy = vy_face_range(grid)
     update_velocity_ghosts!(Vx, Vy, grid)
-    @launch (1:(nx+1), 1:ny) viscous_step_x!(Vx2, Vx, delta_t, eta, dx, dy)
-    isempty(jy) || @launch (1:nx, jy) viscous_step_y!(Vy2, Vy, delta_t, eta, dx, dy)
+    @launch (1:(nx+1), 1:ny) viscous_step_x_2d!(Vx2, Vx, delta_t, eta, dx, dy)
+    isempty(jy) || @launch (1:nx, jy) viscous_step_y_2d!(Vy2, Vy, delta_t, eta, dx, dy)
     swap_velocity_buffers!(F)
     return
 end
@@ -51,11 +51,11 @@ function advect!(F::Fields2D, grid, delta_t)
     (; Vx, Vy, Vx2, Vy2, Vyx, Vxy) = F
     jy = vy_face_range(grid)
     update_velocity_ghosts!(Vx, Vy, grid)
-    @launch (1:(nx+1), 1:ny) interpolate_Vyx!(Vyx, Vy)
-    isempty(jy) || @launch (1:nx, jy) interpolate_Vxy!(Vxy, Vx)
+    @launch (1:(nx+1), 1:ny) interpolate_Vyx_2d!(Vyx, Vy)
+    isempty(jy) || @launch (1:nx, jy) interpolate_Vxy_2d!(Vxy, Vx)
     # hint: non-conservative form (V⋅∇)V, select the one-sided difference with max(V, 0) and min(V, 0)
-    @launch (1:(nx+1), 1:ny) advection_step_x!(Vx2, Vx, Vyx, delta_t, dx, dy)
-    isempty(jy) || @launch (1:nx, jy) advection_step_y!(Vy2, Vy, Vxy, delta_t, dx, dy)
+    @launch (1:(nx+1), 1:ny) advection_step_x_2d!(Vx2, Vx, Vyx, delta_t, dx, dy)
+    isempty(jy) || @launch (1:nx, jy) advection_step_y_2d!(Vy2, Vy, Vxy, delta_t, dx, dy)
     swap_velocity_buffers!(F)
     return
 end
@@ -84,16 +84,16 @@ function solve_pressure!(
         # update solution, refresh the ghost values (Dirichlet pressure at the inlet and
         # outlet, halo from the neighbouring processes)
         alpha = 0.99 * (1 + beta)
-        @launch (1:nx, 1:ny) update_pressure!(P, DP, alpha)
-        set_pressure_ghosts!(P, Pin, Pout, grid)
+        @launch (1:nx, 1:ny) update_pressure_2d!(P, DP, alpha)
+        set_pressure_ghosts_2d!(P, Pin, Pout, grid)
         update_halo!(P)
 
         # fluid fluxes of the corrected velocity, zero through the walls (omega_y = 0)
-        @launch (1:(nx+1), 1:ny) flux_x!(qx, Vx, P, omega_x_d, delta_t, dx)
-        @launch (1:nx, 1:(ny+1)) flux_y!(qy, Vy, P, omega_y_d, delta_t, dy)
+        @launch (1:(nx+1), 1:ny) flux_x_2d!(qx, Vx, P, omega_x_d, delta_t, dx)
+        @launch (1:nx, 1:(ny+1)) flux_y_2d!(qy, Vy, P, omega_y_d, delta_t, dy)
 
         # compute residual
-        @launch (1:nx, 1:ny) residual!(RP, qx, qy, dx, dy)
+        @launch (1:nx, 1:ny) residual_2d!(RP, qx, qy, dx, dy)
 
         # check convergence; global maximum, so that all processes stop at the same iteration
         if iter == 1 || iter % nchck == 0
@@ -107,13 +107,13 @@ function solve_pressure!(
         end
         # save old residual
         if iter % ndrel == 0
-            @launch (1:nx, 1:ny) save_residual!(ZP0, ZP)
+            @launch (1:nx, 1:ny) save_residual_2d!(ZP0, ZP)
         end
         # preconditioned residual
-        @launch (1:nx, 1:ny) precondition!(ZP, QP, RP, delta_t)
+        @launch (1:nx, 1:ny) precondition_2d!(ZP, QP, RP, delta_t)
         # update beta
         if iter % ndrel == 0
-            @launch (1:nx, 1:ny) residual_change!(ZP0, ZP)
+            @launch (1:nx, 1:ny) residual_change_2d!(ZP0, ZP)
             DP2 = global_sum(dot(vec(DP), vec(DP)), comm)
             if DP2 > 0
                 gamma = abs(global_sum(dot(vec(DP), vec(ZP0)), comm)) / DP2
@@ -121,7 +121,7 @@ function solve_pressure!(
             end
         end
         # update search vector
-        @launch (1:nx, 1:ny) update_search!(DP, ZP, beta)
+        @launch (1:nx, 1:ny) update_search_2d!(DP, ZP, beta)
     end
     return beta
 end
@@ -132,8 +132,8 @@ function project!(F::Fields2D, ops, grid, delta_t)
     (; nx, ny, dx, dy) = grid
     (; Vx, Vy, P) = F
     (; omega_x_d, omega_y_d) = ops
-    @launch (1:(nx+1), 1:ny) correct_Vx!(Vx, P, omega_x_d, delta_t, dx)
-    @launch (1:nx, 1:(ny+1)) correct_Vy!(Vy, P, omega_y_d, delta_t, dy)
+    @launch (1:(nx+1), 1:ny) correct_Vx_2d!(Vx, P, omega_x_d, delta_t, dx)
+    @launch (1:nx, 1:(ny+1)) correct_Vy_2d!(Vy, P, omega_y_d, delta_t, dy)
     return
 end
 
@@ -142,7 +142,7 @@ function flux_divergence!(F::Fields2D, ops, grid)
     (; nx, ny, dx, dy) = grid
     (; theta, Vx, Vy) = F
     (; omega_x_d, omega_y_d) = ops
-    @launch (1:nx, 1:ny) divergence!(theta, Vx, Vy, omega_x_d, omega_y_d, dx, dy)
+    @launch (1:nx, 1:ny) divergence_2d!(theta, Vx, Vy, omega_x_d, omega_y_d, dx, dy)
     return
 end
 

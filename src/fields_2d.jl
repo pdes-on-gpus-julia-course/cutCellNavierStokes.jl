@@ -66,7 +66,7 @@ end
     P_h = zeros(nx+2, ny+2)
     @. P_h[2:(end-1), 2:(end-1)] = Pin + (Pout - Pin) * (xc + lx / 2) / lx + 0 * yc'
     P = Data.Array(P_h)
-    set_pressure_ghosts!(P, Pin, Pout, grid)
+    set_pressure_ghosts_2d!(P, Pin, Pout, grid)
     update_halo!(P)
     return Fields2D(;
         Vx = @zeros(nx+3, ny+2),
@@ -91,4 +91,14 @@ function swap_velocity_buffers!(F::Fields2D)
     F.Vx, F.Vx2 = F.Vx2, F.Vx
     F.Vy, F.Vy2 = F.Vy2, F.Vy
     return
+end
+
+# global inner values of the velocities and the pressure on process 0, as plain host arrays
+# without the ghost values (`nothing` on the other processes)
+function gather_fields(F::Fields2D, grid)
+    inner(A) = Array(A)[2:(end-1), 2:(end-1)]
+    Vx = gather_inner(inner(F.Vx), grid)
+    Vy = gather_inner(inner(F.Vy), grid)
+    P = gather_inner(inner(F.P), grid)
+    return Vx, Vy, P
 end
