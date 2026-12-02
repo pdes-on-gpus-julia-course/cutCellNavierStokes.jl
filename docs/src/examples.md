@@ -34,7 +34,7 @@ navier_stokes_3d(; potential = ball(-5.0, 0.05, 0.05, 1.0))
 
 ![Flow past a ball in 3D](assets/results/navier_stokes_3d_ball.gif)
 
-The animation comes from the 3D job on daint, with a frame every 100 of the 5000 time steps, rendered in ParaView. It shows the speed on a diagonal slice through the duct and streamtubes started just upstream of the ball, which wind up in its wake. [Running on daint](@ref) describes the job and how to turn its output into a video.
+The animation comes from the 3D job on daint, with a frame every 100 of the 5000 time steps, rendered in ParaView. It shows the speed on a diagonal slice through the duct and streamtubes started just upstream of the ball, which wind up in its wake. [Running on a cluster (daint)](@ref) describes the job and how to turn its output into a video.
 
 ## Checking against an exact solution
 
