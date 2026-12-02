@@ -1,0 +1,686 @@
+/*
+ * CutCellNavierStokes.jl visual identity for the Documenter pages.
+ *
+ * Palette (same as the README banner):
+ *   navy  #03045e   ocean #0077b6   cyan #00b4d8   teal #2ec4b6
+ * Sections of the sidebar, matched by their position in `pages` in docs/make.jl:
+ *   2 Guide = ocean, 3 Science = teal, 4 HPC = amber, 5 Reference = indigo
+ *
+ * Every rule starts with `#documenter#documenter`. Documenter's theme selectors carry at most
+ * two ids, so the doubled id makes these rules win in all themes without `!important`.
+ * Light is the default theme (and catppuccin-latte); the dark themes set a class on <html>.
+ */
+
+/* ---------- tokens ---------- */
+
+:root {
+    --ccns-navy: #03045e;
+    --ccns-ocean: #0077b6;
+    --ccns-cyan: #00b4d8;
+    --ccns-teal: #2ec4b6;
+    --ccns-gradient: linear-gradient(120deg, #0077b6 0%, #00b4d8 50%, #2ec4b6 100%);
+    --ccns-hero: linear-gradient(135deg, #03045e 0%, #023e8a 45%, #0077b6 100%);
+
+    --ccns-bg: #ffffff;
+    --ccns-surface: #f3f7fb;
+    --ccns-sidebar: #f7fafd;
+    --ccns-border: #dfe8f1;
+    --ccns-text: #1b2636;
+    --ccns-heading: #03045e;
+    --ccns-muted: #56657a;
+    --ccns-link: #0077b6;
+    --ccns-link-hover: #00a0c4;
+    --ccns-code-bg: #f1f6fb;
+    --ccns-code-text: #0a5b8c;
+    --ccns-shadow: 0 1px 2px rgba(3, 4, 94, 0.05), 0 8px 24px rgba(3, 4, 94, 0.06);
+
+    /* section colours: accent for bars, dots and fills, ink for text */
+    --ccns-guide: #0077b6;
+    --ccns-guide-ink: #0077b6;
+    --ccns-science: #2ec4b6;
+    --ccns-science-ink: #0b7a70;
+    --ccns-hpc: #f4a261;
+    --ccns-hpc-ink: #b45309;
+    --ccns-ref: #6c63ff;
+    --ccns-ref-ink: #5046e5;
+
+    /* admonitions */
+    --ccns-note: #0077b6;
+    --ccns-tip: #2ec4b6;
+    --ccns-warning: #f4a261;
+    --ccns-danger: #e76f51;
+    --ccns-compat: #6c63ff;
+
+    --ccns-font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ccns-radius: 12px;
+}
+
+html.theme--documenter-dark,
+html.theme--catppuccin-frappe,
+html.theme--catppuccin-macchiato,
+html.theme--catppuccin-mocha {
+    --ccns-bg: #0b1220;
+    --ccns-surface: #111b2e;
+    --ccns-sidebar: #080e1a;
+    --ccns-border: #1e2b44;
+    --ccns-text: #d8e3ef;
+    --ccns-heading: #ffffff;
+    --ccns-muted: #8ea0b6;
+    --ccns-link: #48cae4;
+    --ccns-link-hover: #90e0ef;
+    --ccns-code-bg: #0f1a2c;
+    --ccns-code-text: #90e0ef;
+    --ccns-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+
+    --ccns-guide: #5aa9e6;
+    --ccns-guide-ink: #5aa9e6;
+    --ccns-science-ink: #2ec4b6;
+    --ccns-hpc-ink: #f4a261;
+    --ccns-ref: #a5a0ff;
+    --ccns-ref-ink: #a5a0ff;
+    --ccns-note: #5aa9e6;
+    --ccns-compat: #a5a0ff;
+}
+
+/* the colour of the current section, used for the page accents */
+#documenter#documenter {
+    --ccns-page: var(--ccns-ocean);
+    --ccns-page-ink: var(--ccns-link);
+}
+#documenter#documenter:has(.docs-menu > li:nth-child(2) li.is-active) {
+    --ccns-page: var(--ccns-guide);
+    --ccns-page-ink: var(--ccns-guide-ink);
+}
+#documenter#documenter:has(.docs-menu > li:nth-child(3) li.is-active) {
+    --ccns-page: var(--ccns-science);
+    --ccns-page-ink: var(--ccns-science-ink);
+}
+#documenter#documenter:has(.docs-menu > li:nth-child(4) li.is-active) {
+    --ccns-page: var(--ccns-hpc);
+    --ccns-page-ink: var(--ccns-hpc-ink);
+}
+#documenter#documenter:has(.docs-menu > li:nth-child(5) li.is-active) {
+    --ccns-page: var(--ccns-ref);
+    --ccns-page-ink: var(--ccns-ref-ink);
+}
+
+/* ---------- base ---------- */
+
+/* :root:root outranks the themes' html.theme--x background */
+:root:root,
+:root:root body {
+    background-color: var(--ccns-bg);
+}
+body,
+#documenter#documenter,
+#documenter#documenter .docs-main,
+#documenter#documenter .content {
+    font-family: var(--ccns-font);
+    color: var(--ccns-text);
+    background-color: var(--ccns-bg);
+    -webkit-font-smoothing: antialiased;
+}
+#documenter#documenter .content {
+    font-size: 1rem;
+    line-height: 1.7;
+}
+#documenter#documenter .content a {
+    color: var(--ccns-link);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+}
+#documenter#documenter .content a:hover {
+    color: var(--ccns-link-hover);
+    border-bottom-color: currentColor;
+}
+::selection {
+    background: rgba(0, 180, 216, 0.25);
+}
+
+/* ---------- sidebar ---------- */
+
+#documenter#documenter .docs-sidebar {
+    background-color: var(--ccns-sidebar);
+    border-right: 1px solid var(--ccns-border);
+    box-shadow: none;
+    font-family: var(--ccns-font);
+}
+#documenter#documenter .docs-sidebar .docs-logo {
+    margin: 1.6rem auto 0.2rem;
+}
+#documenter#documenter .docs-sidebar .docs-logo > img {
+    max-height: 4.5rem;
+    border-radius: 18px;
+    box-shadow: 0 6px 20px rgba(0, 119, 182, 0.25);
+}
+#documenter#documenter .docs-sidebar .docs-package-name {
+    padding: 0.4rem 1rem 0.2rem;
+}
+#documenter#documenter .docs-sidebar .docs-package-name a {
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: var(--ccns-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+#documenter#documenter .docs-sidebar #documenter-search-query {
+    background-color: var(--ccns-bg);
+    border: 1px solid var(--ccns-border);
+    border-radius: 999px;
+    color: var(--ccns-muted);
+    font-family: var(--ccns-font);
+    width: 88%;
+}
+#documenter#documenter .docs-sidebar #documenter-search-query:hover {
+    border-color: var(--ccns-cyan);
+}
+#documenter#documenter .docs-sidebar ul.docs-menu {
+    border-top: none;
+    margin-top: 0.6rem;
+    padding: 0 0.6rem 1rem;
+}
+#documenter#documenter .docs-sidebar ul.docs-menu li {
+    border: none;
+}
+#documenter#documenter .docs-sidebar ul.docs-menu .tocitem {
+    color: var(--ccns-text);
+    background: transparent;
+    border-radius: 8px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.92rem;
+    font-weight: 500;
+    line-height: 1.4;
+}
+#documenter#documenter .docs-sidebar ul.docs-menu a.tocitem:hover,
+#documenter#documenter .docs-sidebar ul.docs-menu .tocitem:hover {
+    background: var(--ccns-surface);
+    color: var(--ccns-heading);
+}
+
+/* section labels: small caps with the section colour */
+#documenter#documenter .docs-sidebar ul.docs-menu > li > ul {
+    margin-left: 0.6rem;
+    padding-left: 0.4rem;
+    border-left: 2px solid color-mix(in srgb, var(--ccns-sec, var(--ccns-ocean)) 35%, transparent);
+}
+#documenter#documenter .docs-sidebar ul.docs-menu > li {
+    margin-top: 0.15rem;
+}
+#documenter#documenter .docs-sidebar ul.docs-menu > li:nth-child(2) { --ccns-sec: var(--ccns-guide); --ccns-sec-ink: var(--ccns-guide-ink); }
+#documenter#documenter .docs-sidebar ul.docs-menu > li:nth-child(3) { --ccns-sec: var(--ccns-science); --ccns-sec-ink: var(--ccns-science-ink); }
+#documenter#documenter .docs-sidebar ul.docs-menu > li:nth-child(4) { --ccns-sec: var(--ccns-hpc); --ccns-sec-ink: var(--ccns-hpc-ink); }
+#documenter#documenter .docs-sidebar ul.docs-menu > li:nth-child(5) { --ccns-sec: var(--ccns-ref); --ccns-sec-ink: var(--ccns-ref-ink); }
+
+#documenter#documenter .docs-sidebar ul.docs-menu > li > label.tocitem {
+    margin-top: 0.9rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ccns-sec-ink, var(--ccns-muted));
+}
+#documenter#documenter .docs-sidebar ul.docs-menu > li > label.tocitem::before {
+    content: "";
+    display: inline-block;
+    width: 0.55rem;
+    height: 0.55rem;
+    margin-right: 0.55rem;
+    border-radius: 3px;
+    background: var(--ccns-sec, var(--ccns-ocean));
+    vertical-align: 0.05em;
+}
+#documenter#documenter .docs-sidebar ul.docs-menu > li > label.tocitem:hover {
+    background: transparent;
+    color: var(--ccns-sec-ink, var(--ccns-heading));
+}
+
+/* the current page */
+#documenter#documenter .docs-sidebar ul.docs-menu li.is-active > .tocitem {
+    background: color-mix(in srgb, var(--ccns-sec, var(--ccns-ocean)) 14%, transparent);
+    color: var(--ccns-sec-ink, var(--ccns-link));
+    font-weight: 600;
+}
+#documenter#documenter .docs-sidebar ul.docs-menu ul.internal {
+    margin: 0.15rem 0 0.4rem 0.9rem;
+    padding-left: 0.5rem;
+    border-left: 1px solid var(--ccns-border);
+    border-top: none;
+}
+#documenter#documenter .docs-sidebar ul.docs-menu ul.internal .tocitem {
+    font-size: 0.82rem;
+    font-weight: 400;
+    color: var(--ccns-muted);
+    padding: 0.2rem 0.6rem;
+}
+#documenter#documenter .docs-sidebar ul.docs-menu ul.internal .tocitem:hover {
+    color: var(--ccns-heading);
+}
+#documenter#documenter .docs-sidebar .docs-version-selector {
+    border-top: 1px solid var(--ccns-border);
+}
+
+/* ---------- top bar ---------- */
+
+#documenter#documenter .docs-main header.docs-navbar {
+    background-color: color-mix(in srgb, var(--ccns-bg) 85%, transparent);
+    backdrop-filter: saturate(1.6) blur(10px);
+    -webkit-backdrop-filter: saturate(1.6) blur(10px);
+    border-bottom: 1px solid var(--ccns-border);
+    box-shadow: none;
+}
+#documenter#documenter .docs-main header.docs-navbar::after {
+    /* thin section-coloured line under the bar */
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--ccns-page);
+    opacity: 0.85;
+}
+#documenter#documenter .docs-main header.docs-navbar .breadcrumb a {
+    color: var(--ccns-muted);
+    font-weight: 500;
+}
+#documenter#documenter .docs-main header.docs-navbar .breadcrumb li.is-active a {
+    color: var(--ccns-heading);
+    font-weight: 600;
+}
+#documenter#documenter .docs-main header.docs-navbar .breadcrumb li:first-child:not(.is-active) a {
+    color: var(--ccns-page-ink);
+    background: color-mix(in srgb, var(--ccns-page) 14%, transparent);
+    padding: 0.1rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.85em;
+    font-weight: 600;
+}
+#documenter#documenter .docs-main header.docs-navbar .docs-right .docs-navbar-link {
+    color: var(--ccns-muted);
+}
+#documenter#documenter .docs-main header.docs-navbar .docs-right .docs-navbar-link:hover {
+    color: var(--ccns-link);
+}
+
+/* ---------- headings ---------- */
+
+#documenter#documenter .content h1,
+#documenter#documenter .content h2,
+#documenter#documenter .content h3,
+#documenter#documenter .content h4 {
+    color: var(--ccns-heading);
+    font-family: var(--ccns-font);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+}
+#documenter#documenter .content h1 {
+    font-size: 2.4rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.9rem;
+    border-bottom: none;
+    position: relative;
+}
+#documenter#documenter .content h1::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 3.5rem;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--ccns-page);
+}
+#documenter#documenter .content h2 {
+    font-size: 1.6rem;
+    margin-top: 2.6rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--ccns-border);
+}
+#documenter#documenter .content h3 {
+    font-size: 1.25rem;
+    margin-top: 2rem;
+}
+#documenter#documenter .content h1 a,
+#documenter#documenter .content h2 a,
+#documenter#documenter .content h3 a,
+#documenter#documenter .content h4 a {
+    color: inherit;
+    border-bottom: none;
+}
+#documenter#documenter .content .docs-heading-anchor-permalink {
+    color: var(--ccns-page-ink);
+}
+
+/* ---------- code ---------- */
+
+#documenter#documenter .content code {
+    background-color: var(--ccns-code-bg);
+    color: var(--ccns-code-text);
+    border-radius: 6px;
+    padding: 0.12em 0.38em;
+    font-size: 0.86em;
+}
+#documenter#documenter .content pre {
+    background-color: var(--ccns-code-bg);
+    border: 1px solid var(--ccns-border);
+    border-radius: var(--ccns-radius);
+    padding: 1rem 1.2rem;
+    line-height: 1.55;
+}
+#documenter#documenter .content pre > code,
+#documenter#documenter .content pre > code.hljs {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    font-size: 0.86rem;
+}
+#documenter#documenter .content pre > code.nohighlight {
+    color: var(--ccns-text);
+}
+#documenter#documenter .content a code {
+    color: inherit;
+}
+
+/* ---------- tables, images, rules ---------- */
+
+#documenter#documenter .content table {
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid var(--ccns-border);
+    border-radius: var(--ccns-radius);
+    overflow: hidden;
+    font-size: 0.92rem;
+}
+#documenter#documenter .content table th {
+    background: var(--ccns-surface);
+    color: var(--ccns-heading);
+    font-weight: 600;
+    border-color: var(--ccns-border);
+}
+#documenter#documenter .content table td {
+    border-color: var(--ccns-border);
+}
+#documenter#documenter .content table tbody tr:hover {
+    background: color-mix(in srgb, var(--ccns-cyan) 6%, transparent);
+}
+#documenter#documenter .content p > img,
+#documenter#documenter .content figure img {
+    border-radius: var(--ccns-radius);
+    box-shadow: var(--ccns-shadow);
+}
+#documenter#documenter .content hr {
+    background: var(--ccns-border);
+    height: 1px;
+}
+#documenter#documenter .content blockquote {
+    border-left: 4px solid var(--ccns-page);
+    background: var(--ccns-surface);
+    border-radius: 0 var(--ccns-radius) var(--ccns-radius) 0;
+}
+
+/* ---------- admonitions ---------- */
+
+#documenter#documenter .content .admonition {
+    --ccns-adm: var(--ccns-ocean);
+    background: color-mix(in srgb, var(--ccns-adm) 8%, var(--ccns-bg));
+    border: 1px solid color-mix(in srgb, var(--ccns-adm) 30%, transparent);
+    border-left: 4px solid var(--ccns-adm);
+    border-radius: var(--ccns-radius);
+    box-shadow: none;
+}
+#documenter#documenter .content .admonition.is-info { --ccns-adm: var(--ccns-note); }
+#documenter#documenter .content .admonition.is-success { --ccns-adm: var(--ccns-tip); }
+#documenter#documenter .content .admonition.is-warning { --ccns-adm: var(--ccns-warning); }
+#documenter#documenter .content .admonition.is-danger { --ccns-adm: var(--ccns-danger); }
+#documenter#documenter .content .admonition.is-compat { --ccns-adm: var(--ccns-compat); }
+#documenter#documenter .content .admonition > .admonition-header {
+    background: transparent;
+    color: var(--ccns-heading);
+    font-weight: 700;
+    padding-bottom: 0.2rem;
+}
+#documenter#documenter .content .admonition > .admonition-header::before {
+    color: var(--ccns-adm);
+}
+#documenter#documenter .content .admonition > .admonition-body {
+    background: transparent;
+    color: var(--ccns-text);
+    border: none;
+    padding-top: 0.3rem;
+}
+
+/* ---------- docstrings ---------- */
+
+#documenter#documenter .content details.docstring {
+    border: 1px solid var(--ccns-border);
+    border-radius: var(--ccns-radius);
+    box-shadow: var(--ccns-shadow);
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+}
+#documenter#documenter .content details.docstring > summary {
+    background: var(--ccns-surface);
+    border-bottom: 1px solid var(--ccns-border);
+    border-left: 4px solid var(--ccns-ref);
+    padding: 0.6rem 1rem;
+}
+#documenter#documenter .content details.docstring > summary .docstring-binding,
+#documenter#documenter .content details.docstring > summary .docstring-binding code {
+    color: var(--ccns-heading);
+    background: transparent;
+    font-weight: 700;
+    border-bottom: none;
+}
+#documenter#documenter .content details.docstring > summary .docstring-category {
+    color: var(--ccns-ref-ink);
+    background: color-mix(in srgb, var(--ccns-ref) 14%, transparent);
+    border-radius: 999px;
+    padding: 0.05rem 0.55rem;
+    font-size: 0.78em;
+    font-weight: 600;
+}
+#documenter#documenter .content details.docstring > section {
+    background: var(--ccns-bg);
+}
+#documenter#documenter .content details.docstring > section > a.docs-sourcelink {
+    background: var(--ccns-surface);
+    color: var(--ccns-muted);
+    border-radius: 999px;
+    border: 1px solid var(--ccns-border);
+}
+
+/* ---------- footer ---------- */
+
+#documenter#documenter .docs-main .docs-footer {
+    border-top: 1px solid var(--ccns-border);
+    color: var(--ccns-muted);
+    font-size: 0.85rem;
+}
+#documenter#documenter .docs-main .docs-footer .docs-footer-prevpage,
+#documenter#documenter .docs-main .docs-footer .docs-footer-nextpage {
+    color: var(--ccns-link);
+    font-weight: 600;
+    border: 1px solid var(--ccns-border);
+    border-radius: var(--ccns-radius);
+    padding: 0.6rem 1rem;
+    transition: border-color 0.15s, background 0.15s;
+}
+#documenter#documenter .docs-main .docs-footer .docs-footer-prevpage:hover,
+#documenter#documenter .docs-main .docs-footer .docs-footer-nextpage:hover {
+    border-color: var(--ccns-cyan);
+    background: var(--ccns-surface);
+}
+#documenter#documenter .docs-main .docs-footer .footer-message a {
+    color: var(--ccns-link);
+}
+
+/* ---------- home page ---------- */
+
+/* the hero replaces the plain title; the h1 stays in the page for search and the tab title */
+#documenter#documenter .content:has(> .ccns-hero) > h1:first-child {
+    display: none;
+}
+#documenter#documenter .content .ccns-hero {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 1.75rem;
+    margin: 0.5rem 0 2rem;
+    padding: 2.4rem 2.2rem 2.6rem;
+    border-radius: 20px;
+    background: var(--ccns-hero);
+    color: #ffffff;
+    box-shadow: 0 12px 40px rgba(3, 4, 94, 0.25);
+}
+#documenter#documenter .content .ccns-hero::before {
+    /* the grid of the cut-cell method, as a faint pattern */
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: linear-gradient(110deg, transparent 20%, #000 75%);
+    -webkit-mask-image: linear-gradient(110deg, transparent 20%, #000 75%);
+    pointer-events: none;
+}
+#documenter#documenter .content .ccns-hero::after {
+    /* the brand gradient as a band along the bottom edge */
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 6px;
+    background: var(--ccns-gradient);
+}
+#documenter#documenter .content .ccns-hero > * {
+    position: relative;
+}
+#documenter#documenter .content .ccns-hero-mark {
+    flex: none;
+    width: 6.5rem;
+    height: 6.5rem;
+    border-radius: 26px;
+    box-shadow: 0 10px 30px rgba(0, 180, 216, 0.35);
+}
+#documenter#documenter .content .ccns-hero-title {
+    margin: 0;
+    font-size: 2.3rem;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+    color: #ffffff;
+}
+#documenter#documenter .content .ccns-hero-tagline {
+    margin: 0.35rem 0 0.8rem;
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: #90e0ef;
+}
+#documenter#documenter .content .ccns-hero-text {
+    margin: 0 0 1.3rem;
+    max-width: 36rem;
+    color: rgba(255, 255, 255, 0.86);
+    line-height: 1.6;
+}
+#documenter#documenter .content .ccns-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+}
+#documenter#documenter .content a.ccns-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.55rem 1.15rem;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.08);
+    transition: background 0.15s, transform 0.15s;
+}
+#documenter#documenter .content a.ccns-btn:hover {
+    background: rgba(255, 255, 255, 0.18);
+    border-bottom-color: rgba(255, 255, 255, 0.35);
+    transform: translateY(-1px);
+}
+#documenter#documenter .content a.ccns-btn-primary {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: var(--ccns-navy);
+}
+#documenter#documenter .content a.ccns-btn-primary:hover {
+    background: #caf0f8;
+    border-bottom-color: #caf0f8;
+    color: var(--ccns-navy);
+}
+
+/* feature cards, one per section colour */
+#documenter#documenter .content .ccns-features {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 1rem;
+    margin: 0 0 2rem;
+}
+#documenter#documenter .content .ccns-feature {
+    --ccns-f: var(--ccns-ocean);
+    --ccns-f-ink: var(--ccns-link);
+    padding: 1.1rem 1.2rem 1.15rem;
+    border: 1px solid var(--ccns-border);
+    border-top: 3px solid var(--ccns-f);
+    border-radius: var(--ccns-radius);
+    background: var(--ccns-bg);
+    box-shadow: var(--ccns-shadow);
+}
+#documenter#documenter .content .ccns-feature.is-guide { --ccns-f: var(--ccns-guide); --ccns-f-ink: var(--ccns-guide-ink); }
+#documenter#documenter .content .ccns-feature.is-science { --ccns-f: var(--ccns-science); --ccns-f-ink: var(--ccns-science-ink); }
+#documenter#documenter .content .ccns-feature.is-hpc { --ccns-f: var(--ccns-hpc); --ccns-f-ink: var(--ccns-hpc-ink); }
+#documenter#documenter .content .ccns-feature.is-ref { --ccns-f: var(--ccns-ref); --ccns-f-ink: var(--ccns-ref-ink); }
+#documenter#documenter .content .ccns-feature-label {
+    margin: 0 0 0.3rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ccns-f-ink);
+}
+#documenter#documenter .content .ccns-feature-title {
+    margin: 0 0 0.35rem;
+    font-weight: 700;
+    color: var(--ccns-heading);
+    line-height: 1.3;
+}
+#documenter#documenter .content .ccns-feature-text {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: var(--ccns-muted);
+}
+
+@media (max-width: 768px) {
+    #documenter#documenter .content .ccns-hero {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 1.8rem 1.4rem 2rem;
+    }
+    #documenter#documenter .content .ccns-hero-mark {
+        width: 4.5rem;
+        height: 4.5rem;
+        border-radius: 18px;
+    }
+    #documenter#documenter .content .ccns-hero-title {
+        font-size: 1.8rem;
+    }
+    #documenter#documenter .content h1 {
+        font-size: 1.9rem;
+    }
+}
