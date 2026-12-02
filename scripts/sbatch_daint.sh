@@ -14,6 +14,7 @@
 #
 #     sbatch scripts/sbatch_daint.sh test
 #     sbatch scripts/sbatch_daint.sh benchmark [nx ...]
+#     sbatch scripts/sbatch_daint.sh benchmark-stages [nx ...]   # with and without --sync-kernels
 #
 # The backend is the one set in LocalPreferences.toml (CUDA, see "Running on daint" in the
 # documentation); the first lines of the output name the backend and the device. The output is
@@ -27,8 +28,14 @@ benchmark)
     shift
     srun --uenv julia/26.3:v1 --view=juliaup julia --project=. scripts/benchmark.jl "$@"
     ;;
+benchmark-stages)
+    shift
+    for flag in --sync-kernels ""; do
+        srun --uenv julia/26.3:v1 --view=juliaup julia --project=. scripts/benchmark.jl $flag "$@"
+    done
+    ;;
 *)
-    echo "usage: sbatch scripts/sbatch_daint.sh test | benchmark [nx ...]"
+    echo "usage: sbatch scripts/sbatch_daint.sh test | benchmark [nx ...] | benchmark-stages [nx ...]"
     exit 1
     ;;
 esac

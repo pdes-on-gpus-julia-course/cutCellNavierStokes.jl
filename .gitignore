@@ -48,3 +48,6 @@ weak_scaling.*.txt
 
 # raw times of scripts/sbatch_daint_stages.sh
 stages.*/
+
+# core dumps of crashed processes
+core_*
