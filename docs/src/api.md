@@ -4,6 +4,7 @@
 
 ```@docs
 navier_stokes_2d
+navier_stokes_3d
 ```
 
 ## Bodies
@@ -17,6 +18,8 @@ no_body
 body_union
 body_intersection
 complement
+ball
+gear
 ```
 
 ## Backend
@@ -33,7 +36,9 @@ CutCellNavierStokes.backend_info
 These functions are not part of the public interface and may change. They are documented here for people working on the package.
 
 ```@docs
+CutCellNavierStokes.segment_fraction
 CutCellNavierStokes.face_fraction
+CutCellNavierStokes.face_fraction_3d
 CutCellNavierStokes.init_decomposition_2d
 CutCellNavierStokes.finalize_decomposition
 CutCellNavierStokes.gather_inner
