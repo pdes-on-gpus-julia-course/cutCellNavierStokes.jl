@@ -12,18 +12,18 @@
 # Nsight Systems timeline of scripts/profile_nsys.jl on 4 GH200 of daint (2 x 2 layout, one
 # MPI process per GPU), submitted from the repository root:
 #
-#     sbatch scripts/sbatch_nsys.sh <stage>   # e.g. async-hidden, see profile_nsys.jl
+#     sbatch scripts/sbatch_nsys.sh <stage> [nx_lXny_l]   # e.g. async-hidden, see profile_nsys.jl
 #
-# Writes one report per process, nsys_<stage>.<rank>.nsys-rep, in the submission
+# Writes one report per process, nsys_<stage>[_<block>].<rank>.nsys-rep, in the submission
 # directory; nsys records only between CUDA.Profile.start() and CUDA.Profile.stop(). The
 # backend must be CUDA (LocalPreferences.toml). Summary of a report:
 #
-#     nsys stats --report cuda_gpu_kern_sum,mpi_event_sum nsys_hide.0.nsys-rep
+#     nsys stats --report cuda_gpu_kern_sum,mpi_event_sum nsys_async-hidden.0.nsys-rep
 #
 # Timeline of one pressure iteration:
 #
-#     nsys export --type sqlite nsys_hide.0.nsys-rep
-#     python3 scripts/nsys_iteration.py nsys_hide.0.sqlite
+#     nsys export --type sqlite nsys_async-hidden.0.nsys-rep
+#     python3 scripts/nsys_iteration.py nsys_async-hidden.0.sqlite
 
 export MPICH_GPU_SUPPORT_ENABLED=1 # CUDA-aware MPI
 export IGG_CUDAAWARE_MPI=1         # halo exchange of ImplicitGlobalGrid from device memory
@@ -34,6 +34,6 @@ export JULIA_CUDA_USE_COMPAT=false # CUDA driver of the system, which nsys suppo
 srun --uenv julia/26.3:v1 --view=juliaup \
     nsys profile --trace=nvtx,cuda,mpi --mpi-impl=mpich \
     --capture-range=cudaProfilerApi --capture-range-end=stop \
-    --force-overwrite=true --output="nsys_$1.%q{SLURM_PROCID}" \
+    --force-overwrite=true --output="nsys_$1${2:+_$2}.%q{SLURM_PROCID}" \
     bash -c 'LD_PRELOAD="$(julia -e "print(Sys.BINDIR)")/../lib/julia/libcrypto.so.3:$LD_PRELOAD" exec julia --project=. "$@"' \
-    bash scripts/profile_nsys.jl "$1"
+    bash scripts/profile_nsys.jl "$@"

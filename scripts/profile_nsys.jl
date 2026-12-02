@@ -2,13 +2,14 @@
 # backend). Started by scripts/sbatch_nsys.sh, which records only between
 # CUDA.Profile.start() and CUDA.Profile.stop():
 #
-#     sbatch scripts/sbatch_nsys.sh <stage>
+#     sbatch scripts/sbatch_nsys.sh <stage> [nx_lXny_l]
 #
 # with a stage of scripts/sbatch_daint_stages.sh: sync-exposed, sync-hidden, async-exposed
-# or async-hidden. (The old names nohide and hide are sync-exposed and sync-hidden.)
+# or async-hidden (the old names nohide and hide are sync-exposed and sync-hidden), and an
+# optional block per GPU (default 4096x4096).
 #
 # A first call compiles the solver; the second call, which is recorded, makes NT time steps
-# with NITER pressure iterations each on a block of 4096 × 4096 cells per GPU (eps_tol = 0,
+# with NITER pressure iterations each on the block per GPU (eps_tol = 0,
 # no convergence check, as in the benchmarks). The recorded call includes the set-up and
 # the gathering of the fields at the end; the pressure iterations are the long regular part
 # of the timeline in between.
@@ -16,7 +17,7 @@ using CutCellNavierStokes
 using CUDA
 import MPI
 
-const NX_L, NY_L = 4096, 4096
+include("benchmark_common.jl")
 const NT, NITER = 2, 30
 
 const STAGES = Dict(
@@ -27,9 +28,11 @@ const STAGES = Dict(
     "nohide" => (sync_kernels = true, hide_comm = false),
     "hide" => (sync_kernels = true, hide_comm = true),
 )
-length(ARGS) == 1 && haskey(STAGES, ARGS[1]) ||
-    error("usage: julia --project=. scripts/profile_nsys.jl <stage>, one of $(keys(STAGES))")
+length(ARGS) in (1, 2) && haskey(STAGES, ARGS[1]) || error(
+    "usage: julia --project=. scripts/profile_nsys.jl <stage> [nx_lXny_l], stages $(keys(STAGES))",
+)
 const sync_kernels, hide_comm = STAGES[ARGS[1]]
+const NX_L, NY_L = length(ARGS) == 2 ? parse_size(ARGS[2]) : (4096, 4096)
 
 MPI.Init()
 const comm = MPI.COMM_WORLD
