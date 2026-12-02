@@ -35,6 +35,22 @@ This runs the weak-scaling benchmark on 1, 4, 8 and 16 GPUs in one job, on up to
 
 The job uses GPU-aware MPI, so halo values go from GPU to GPU without a detour through host memory. The script sets `MPICH_GPU_SUPPORT_ENABLED=1` and `IGG_CUDAAWARE_MPI=1` for this, and MPI.jl uses the Cray MPICH of the uenv.
 
+## Profiling with Nsight Systems
+
+```
+sbatch scripts/sbatch_nsys.sh hide      # halo exchange hidden
+sbatch scripts/sbatch_nsys.sh nohide    # halo exchange exposed
+```
+
+Each job runs a short case on 4 GPUs under `nsys` and writes one report per process, `nsys_<hide|nohide>.<rank>.nsys-rep`. Open a report in the Nsight Systems GUI to see the timeline, or summarise one pressure iteration on the command line:
+
+```
+nsys export --type sqlite nsys_hide.0.nsys-rep
+python3 scripts/nsys_iteration.py nsys_hide.0.sqlite
+```
+
+[Performance](@ref) discusses the result.
+
 ## The MPI test
 
 `Pkg.test()` starts the MPI test only with the MPI library that ships with MPI.jl. With the system MPI on daint, run it by hand inside a job:

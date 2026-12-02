@@ -61,7 +61,6 @@ On one Nvidia GH200 the pressure iteration reaches 467 GB/s at 2048 × 1024, 10 
 
 Open points, roughly in order of priority:
 
-- [ ] Hide the halo exchange behind the pressure update; profile one iteration with Nsight
 - [ ] Fuse the pressure kernels; compare `T_eff` with the peak throughput of the GH200
 - [ ] High-resolution showcase run on 16 GPUs
 - [ ] Grid-convergence study, with and without a body
