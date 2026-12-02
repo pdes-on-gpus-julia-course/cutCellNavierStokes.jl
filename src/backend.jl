@@ -2,49 +2,52 @@
 
 using Preferences
 
-# Backend of the kernels, fixed when the package is precompiled: "Threads" (default, CPU) or
-# "CUDA" (Nvidia GPU). Set with `CutCellNavierStokes.set_backend("CUDA")`, which writes the
-# preference to LocalPreferences.toml of the active project; a change takes effect after
-# restarting Julia (the package is then precompiled again).
+# Backend, fixed at precompile time: "Threads" (default) or "CUDA".
+# Change it with `CutCellNavierStokes.set_backend("CUDA")` and restart Julia.
 const BACKENDS = ("Threads", "CUDA")
 const BACKEND = @load_preference("backend", "Threads")
 BACKEND in BACKENDS || error(
     "unknown backend \"$BACKEND\" in the preferences of CutCellNavierStokes, use one of $BACKENDS",
 )
 
-# CUDA is loaded before ParallelStencil and ImplicitGlobalGrid so that their CUDA extensions
-# are active
+# load CUDA first so that the CUDA extensions of ParallelStencil and ImplicitGlobalGrid load
 @static if BACKEND == "CUDA"
     using CUDA
 end
 using ParallelStencil
 using ImplicitGlobalGrid
 import MPI
-# Bounds checks: each kernel body is wrapped in @inbounds. ParallelStencil's own
-# `inbounds = true` is not used: with Threads (v0.17) it puts @inbounds around the
-# Threads.@threads loop, outside the closure holding the loop body, where it has no effect.
-# Julia started with --check-bounds=yes (as Pkg.test does) ignores @inbounds, so the tests
-# catch out-of-bounds indices in the kernels
+
+# Kernels use their own @inbounds: ParallelStencil's `inbounds = true` has no effect with
+# Threads (v0.17). Tests run with --check-bounds=yes and so still catch bad indices.
 @static if BACKEND == "CUDA"
     @init_parallel_stencil(CUDA, Float64, 2, inbounds = false)
 else
     @init_parallel_stencil(Threads, Float64, 2, inbounds = false)
 end
 
-# Launch of a kernel over explicit index ranges: ParallelStencil's `@parallel ranges kernelcall`
-# with its handling of memory-optimised and double-buffered kernels switched off. Left on
-# (the default of v0.17), that handling adds closures assigning to the kernel arguments at
-# every launch; they never run for the `@parallel_indices` kernels used here, but they make
-# Julia box every variable passed to a kernel, so that the whole solver loop is type-unstable.
+# If true, every launch waits for its kernel (old behaviour, for reproducing earlier
+# timings). Set by the `sync_kernels` keyword of `navier_stokes_2d`.
+const SYNC_KERNELS = Ref(false)
+
+# Launch a kernel without waiting for it. Kernels on one stream run in order, so waits are
+# only needed before halo exchanges (sync_before_exchange) and host reads (copies wait).
+# memopt and swap_double_buffers are off: they make the solver loop type-unstable.
 macro launch(ranges, kernelcall)
-    return esc(:(@parallel memopt = false swap_double_buffers = false $ranges $kernelcall))
+    return esc(quote
+        @parallel_async memopt = false swap_double_buffers = false $ranges $kernelcall
+        SYNC_KERNELS[] && @synchronize()
+    end)
 end
 
-# With the Threads backend BLAS runs on one thread, for the whole Julia session. The only BLAS
-# calls of the solver are two dot products every `ndrel` pressure iterations; with the 8
-# default OpenBLAS threads next to the Julia threads of the kernels, the default case
-# (256 x 128) ran 2 (one Julia thread) to 17 (four) times slower on the Apple M1 Pro. On the
-# GPU the dot products run in cuBLAS and the setting is left alone.
+# Halo exchanges run on their own streams, so queued kernels must finish first.
+function sync_before_exchange(grid)
+    grid.nprocs > 1 && @synchronize()
+    return
+end
+
+# One BLAS thread with Threads: OpenBLAS threads next to the kernel threads made the
+# solver up to 17x slower on an M1 Pro.
 function __init__()
     @static if BACKEND == "Threads"
         BLAS.set_num_threads(1)

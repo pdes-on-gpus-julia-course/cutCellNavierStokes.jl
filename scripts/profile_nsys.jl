@@ -2,8 +2,10 @@
 # backend). Started by scripts/sbatch_nsys.sh, which records only between
 # CUDA.Profile.start() and CUDA.Profile.stop():
 #
-#     sbatch scripts/sbatch_nsys.sh hide      # hide_comm = true
-#     sbatch scripts/sbatch_nsys.sh nohide    # hide_comm = false
+#     sbatch scripts/sbatch_nsys.sh <stage>
+#
+# with a stage of scripts/sbatch_daint_stages.sh: sync-exposed, sync-hidden, async-exposed
+# or async-hidden. (The old names nohide and hide are sync-exposed and sync-hidden.)
 #
 # A first call compiles the solver; the second call, which is recorded, makes NT time steps
 # with NITER pressure iterations each on a block of 4096 × 4096 cells per GPU (eps_tol = 0,
@@ -17,9 +19,17 @@ import MPI
 const NX_L, NY_L = 4096, 4096
 const NT, NITER = 2, 30
 
-length(ARGS) == 1 && ARGS[1] in ("hide", "nohide") ||
-    error("usage: julia --project=. scripts/profile_nsys.jl hide | nohide")
-const hide_comm = ARGS[1] == "hide"
+const STAGES = Dict(
+    "sync-exposed" => (sync_kernels = true, hide_comm = false),
+    "sync-hidden" => (sync_kernels = true, hide_comm = true),
+    "async-exposed" => (sync_kernels = false, hide_comm = false),
+    "async-hidden" => (sync_kernels = false, hide_comm = true),
+    "nohide" => (sync_kernels = true, hide_comm = false),
+    "hide" => (sync_kernels = true, hide_comm = true),
+)
+length(ARGS) == 1 && haskey(STAGES, ARGS[1]) ||
+    error("usage: julia --project=. scripts/profile_nsys.jl <stage>, one of $(keys(STAGES))")
+const sync_kernels, hide_comm = STAGES[ARGS[1]]
 
 MPI.Init()
 const comm = MPI.COMM_WORLD
@@ -35,6 +45,7 @@ run(nx, ny, nt) = navier_stokes_2d(;
     dimx,
     dimy,
     hide_comm,
+    sync_kernels,
     do_vis = false,
     verbose = false,
 )
@@ -48,5 +59,5 @@ CUDA.Profile.stop()
 MPI.Comm_rank(comm) == 0 && println(
     "profiled: ",
     CutCellNavierStokes.backend_info(),
-    ", hide_comm = $hide_comm, $NT steps × $NITER pressure iterations, block $(NX_L)x$(NY_L)",
+    ", stage $(ARGS[1]), hide_comm = $hide_comm, sync_kernels = $sync_kernels, $NT steps × $NITER pressure iterations, block $(NX_L)x$(NY_L)",
 )

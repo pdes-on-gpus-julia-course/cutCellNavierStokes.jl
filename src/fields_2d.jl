@@ -67,6 +67,7 @@ end
     @. P_h[2:(end-1), 2:(end-1)] = Pin + (Pout - Pin) * (xc + lx / 2) / lx + 0 * yc'
     P = Data.Array(P_h)
     set_pressure_ghosts!(P, Pin, Pout, grid)
+    sync_before_exchange(grid)
     update_halo!(P)
     return Fields(;
         Vx = @zeros(nx+3, ny+2),

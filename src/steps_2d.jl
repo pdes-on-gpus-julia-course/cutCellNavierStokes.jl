@@ -1,9 +1,6 @@
-# Stages of one time step of the 2D solver (Chorin projection), each launching the kernels of
-# kernels_2d.jl on the fields. The arrays are taken out of the structs into local variables
-# before the launches.
+# Stages of one time step of the 2D solver (Chorin projection).
 
-# maximum of |Vx| and |Vy| over the inner values of all processes; the reductions of the
-# inner views run on the device (GPU arrays: GPUArrays' mapreduce)
+# global maximum of |Vx| and |Vy| over the inner values
 @views function max_abs_velocity(F::Fields, grid)
     Vx_max = global_max(maximum(abs, F.Vx[2:(end-1), 2:(end-1)]), grid.comm)
     Vy_max = global_max(maximum(abs, F.Vy[2:(end-1), 2:(end-1)]), grid.comm)
@@ -20,20 +17,18 @@ function time_step(F::Fields, grid, eta, f)
     return min(delta_t_adv, delta_t_visc, delta_t_force)
 end
 
-# local y-faces updated by the Vy kernels: all but the faces on a domain wall, whose
-# velocity is zero (on one process the interior faces 2:ny)
+# local y-faces updated by the Vy kernels: all except those on a domain wall
 vy_face_range(grid) = (grid.bottom ? 2 : 1):(grid.top ? grid.ny : grid.ny+1)
 
-# ghost values of the velocities: boundary conditions on the sides of the domain, then the
-# halo from the neighbouring processes
+# velocity ghost values: boundary conditions, then halo exchange
 function update_velocity_ghosts!(Vx, Vy, grid)
     set_ghost_cells!(Vx, Vy, grid)
+    sync_before_exchange(grid)
     update_halo!(Vx, Vy)
     return
 end
 
-# velocity diffusion: explicit Euler step of the viscous term into the second buffers, then
-# swap: an in-place update would read neighbours that are already updated
+# explicit viscous step into the second buffers, then swap
 function diffuse!(F::Fields, grid, delta_t, eta)
     (; nx, ny, dx, dy) = grid
     (; Vx, Vy, Vx2, Vy2) = F
@@ -60,27 +55,20 @@ function advect!(F::Fields, grid, delta_t)
     return
 end
 
-# Width (x, y) of the boundary strips of the pressure update in @hide_communication: the
-# update of the strips runs first, then the halo exchange of P runs during the update of
-# the inner cells. One cell in each direction holds the values sent to the neighbours
-# (local P[2, :], P[end-1, :], ...); the x strips are wider so that their memory accesses
-# are coalesced on the GPU.
+# Boundary strip width (x, y) for @hide_communication. x is wider for coalesced access.
 const HALO_WIDTH = (16, 2)
 
-# whether the halo exchange of the pressure is hidden: only with several processes (on one
-# there is no halo to exchange, and splitting the update only adds kernel launches) and
-# blocks wider than the two boundary strips, as @hide_communication requires
+# hiding needs several processes and blocks wider than two boundary strips
 hides_communication(grid) =
     grid.nprocs > 1 && grid.nx > 2 * HALO_WIDTH[1] && grid.ny > 2 * HALO_WIDTH[2]
 
-# pressure update along the search vector and halo exchange of P. With `hide`, the update
-# of the boundary strips runs first and the exchange overlaps with the update of the inner
-# cells (on the GPU; with Threads, @hide_communication runs the block as written). The
-# @parallel call is written out (not @launch, see backend.jl), as @hide_communication only
-# recognises @parallel; its ranges have the third dimension 1:1 that it requires.
+# Pressure update and halo exchange of P. With `hide`, the exchange overlaps the update of
+# the inner cells. @hide_communication only accepts a plain @parallel with 3D ranges.
 function update_pressure_and_halo!(P, DP, alpha, grid, hide)
     (; nx, ny) = grid
     if hide
+        # @hide_communication uses its own streams: wait for update_search! (DP)
+        sync_before_exchange(grid)
         @hide_communication HALO_WIDTH begin
             @parallel memopt = false swap_double_buffers = false (1:nx, 1:ny, 1:1) update_pressure!(
                 P,
@@ -91,14 +79,14 @@ function update_pressure_and_halo!(P, DP, alpha, grid, hide)
         end
     else
         @launch (1:nx, 1:ny) update_pressure!(P, DP, alpha)
+        sync_before_exchange(grid)
         update_halo!(P)
     end
     return
 end
 
-# pressure Poisson equation, variational immersed boundary (Batty et al., 2007), solved with
-# preconditioned accelerated pseudo-transient iterations. `beta` carries over from one time
-# step to the next: it is passed in and the updated value returned.
+# Pressure Poisson equation with cut cells (Batty et al., 2007), preconditioned accelerated
+# pseudo-transient iterations. Returns the updated `beta` for the next time step.
 function solve_pressure!(
     F::Fields,
     ops,
@@ -119,8 +107,7 @@ function solve_pressure!(
     (; omega_x_d, omega_y_d, QP) = ops
     hide = hide_comm && hides_communication(grid)
     for iter = 1:niter
-        # update solution, refresh the ghost values (halo from the neighbouring processes,
-        # then Dirichlet pressure at the inlet and outlet)
+        # update P, then halo and inlet/outlet ghost values
         alpha = 0.99 * (1 + beta)
         update_pressure_and_halo!(P, DP, alpha, grid, hide)
         set_pressure_ghosts!(P, Pin, Pout, grid)
@@ -132,7 +119,7 @@ function solve_pressure!(
         # compute residual
         @launch (1:nx, 1:ny) residual!(RP, qx, qy, dx, dy)
 
-        # check convergence; global maximum, so that all processes stop at the same iteration
+        # global check, so that all processes stop together
         if iter == 1 || iter % nchck == 0
             err = global_max(maximum(abs, RP), comm)
             if err < eps_tol
@@ -163,8 +150,7 @@ function solve_pressure!(
     return beta
 end
 
-# velocity correction step, zero velocity inside the body; the wall faces of Vy are
-# included and reset to zero by the mask (omega_y = 0 on the walls)
+# velocity correction, zero velocity in the body and on the walls
 function project!(F::Fields, ops, grid, delta_t)
     (; nx, ny, dx, dy) = grid
     (; Vx, Vy, P) = F
@@ -183,7 +169,7 @@ function flux_divergence!(F::Fields, ops, grid)
     return
 end
 
-# per-step log line, global maxima, printed by process 0
+# one log line per step, printed by process 0
 function print_step(it, t, delta_t, F::Fields, grid)
     V_max = max(max_abs_velocity(F, grid)...)
     theta_max = global_max(maximum(abs, F.theta), grid.comm)

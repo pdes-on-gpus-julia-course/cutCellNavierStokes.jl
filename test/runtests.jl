@@ -337,6 +337,19 @@ quiet = (; do_vis = false, verbose = false)
         end
     end
 
+    # waiting or not for each kernel must give identical bits (checks the GPU path)
+    @testset "asynchronous kernel launches" begin
+        case = (; REF_CASE..., do_vis = false, verbose = false, probes = [(-2.0, 0.05)])
+        r_async = navier_stokes_2d(; case..., sync_kernels = false)
+        r_sync = navier_stokes_2d(; case..., sync_kernels = true)
+        for name in (:Vx, :Vy, :P, :theta)
+            @test getfield(r_async, name) == getfield(r_sync, name)
+        end
+        @test r_async.t == r_sync.t
+        @test r_async.history == r_sync.history
+        @test !CutCellNavierStokes.SYNC_KERNELS[]
+    end
+
     # domain decomposition on 4 MPI processes (test_mpi.jl), only with the MPI library of
     # MPI.jl (MPICH_jll): with a system MPI (e.g. Cray MPICH on daint) mpiexec is the job
     # launcher of the cluster, and the decomposition is tested on the local machine

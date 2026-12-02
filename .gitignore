@@ -45,3 +45,6 @@ weak_scaling.*.txt
 # Nsight Systems reports (scripts/sbatch_nsys.sh)
 *.nsys-rep
 *.sqlite
+
+# raw times of scripts/sbatch_daint_stages.sh
+stages.*/

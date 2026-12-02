@@ -38,6 +38,8 @@ Parallelisation:
 - `hide_comm = true`: on the GPU, overlap the halo exchange of the pressure with the
   update of the inner cells (ParallelStencil's `@hide_communication`). Only active with
   several processes and blocks wider than 32 × 4 cells; no effect with Threads.
+- `sync_kernels = false`: wait for every kernel before launching the next. Same results,
+  slower on the GPU; kept to reproduce earlier timings. No effect with Threads.
 
 Output:
 - `do_vis = true`: record an animation of velocity magnitude, vorticity and pressure.
@@ -90,6 +92,7 @@ function navier_stokes_2d(;
     dimx = 0,
     dimy = 0,
     hide_comm = true,
+    sync_kernels = false,
     # output
     do_vis = true,
     verbose = true,
@@ -98,6 +101,8 @@ function navier_stokes_2d(;
 )
     Pin = Pout + f * lx   # inlet pressure
     dec = init_decomposition(nx, ny; dimx, dimy)
+    sync_before = SYNC_KERNELS[]
+    SYNC_KERNELS[] = sync_kernels
     try
         grid = make_grid(lx, ly, nx, ny, dec)
         ops = cut_cell_operators(grid, potential)
@@ -145,6 +150,7 @@ function navier_stokes_2d(;
         history = hist === nothing ? nothing : (; hist.t, hist.Q, hist.Vx, hist.Vy)
         return (; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t, history)
     finally
+        SYNC_KERNELS[] = sync_before
         finalize_decomposition()
     end
 end

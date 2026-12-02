@@ -12,10 +12,9 @@
 # Nsight Systems timeline of scripts/profile_nsys.jl on 4 GH200 of daint (2 x 2 layout, one
 # MPI process per GPU), submitted from the repository root:
 #
-#     sbatch scripts/sbatch_nsys.sh hide      # hide_comm = true
-#     sbatch scripts/sbatch_nsys.sh nohide    # hide_comm = false
+#     sbatch scripts/sbatch_nsys.sh <stage>   # e.g. async-hidden, see profile_nsys.jl
 #
-# Writes one report per process, nsys_<hide|nohide>.<rank>.nsys-rep, in the submission
+# Writes one report per process, nsys_<stage>.<rank>.nsys-rep, in the submission
 # directory; nsys records only between CUDA.Profile.start() and CUDA.Profile.stop(). The
 # backend must be CUDA (LocalPreferences.toml). Summary of a report:
 #
