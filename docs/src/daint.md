@@ -43,6 +43,18 @@ sbatch scripts/sbatch_daint_3d.sh [nx ny nz]
 
 This runs [`navier_stokes_3d`](@ref) with its default body (a ball slightly off the centreline) for 5000 time steps on the 4 GPUs of one node, on a 256×128×128 grid by default. Every 100 steps a frame is written to `results/navier_stokes_3d/`; open `navier_stokes_3d.pvd` in ParaView. The grid sizes must be divisible by the 2×2×1 process layout. Like the weak-scaling job, it uses GPU-aware MPI.
 
+### Making a video
+
+```
+scripts/make_3d_video.sh results/navier_stokes_3d results/navier_stokes_3d.mp4
+```
+
+This renders every frame of a 3D run with ParaView's `pvbatch` and joins the frames into an MP4 with `ffmpeg`, so both have to be installed. The script can be started from any directory and needs no display, so it also runs on a compute node if ParaView there is a headless (EGL or OSMesa) build. The frames go to a temporary directory that is deleted afterwards.
+
+What is shown is not set in the script but in the ParaView state file `scripts/paraview/vis_state.pvsm`: the ball as the contour `phi = 0`, streamtubes coloured by the speed, the colour range and the camera. To change the look, open a run in ParaView, load the state with **File → Load State**, adjust it and save it again with **File → Save State**. The next video uses the new state.
+
+The state looks for a file called `navier_stokes_3d.pvd` with the fields `P`, `V` and `phi`; only the directory is replaced by the one given to the script. The seed line of the streamtubes and the camera are fixed in the state as well, so a run on a domain of a different size needs its own state.
+
 ## The MPI test
 
 `Pkg.test()` starts the MPI test only with the MPI library that ships with MPI.jl. With the system MPI on daint, run it by hand inside a job:
