@@ -69,4 +69,8 @@ Open points, roughly in order of priority:
 - [ ] Hand-tuned CUDA kernels with shared memory
 - [ ] 3D version?
 
+## Use of AI tools
+
+AI tools were used for the documentation, the scripts and the benchmarking, and as a tutor for code review and refinement.
+
 ![Footer](https://capsule-render.vercel.app/api?type=venom&color=0:2ec4b6,50:00b4d8,100:0077b6&height=120&section=footer)
