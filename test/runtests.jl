@@ -118,6 +118,30 @@ quiet = (; do_vis = false, verbose = false)
         @test maximum(abs, Q .- Q[1]) / Q[1] < 1e-3
     end
 
+    @testset "probes and flow rate history" begin
+        nx, ny, nt = 32, 16, 6
+        @test navier_stokes_2d(; nx, ny, nt = 2, quiet...).history === nothing
+        # the first probe lies in cell (20, 9), the second outside the channel: nearest cell
+        probes = [(2.0, 0.1), (100.0, -100.0)]
+        r = navier_stokes_2d(; nx, ny, nt, probes, quiet...)
+        h = r.history
+        @test size(h.Vx) == size(h.Vy) == (nt, 2)
+        @test length(h.t) == length(h.Q) == nt
+        @test issorted(h.t) && h.t[end] == r.t
+        # the last entries are the final fields
+        dy = step(r.yv)
+        @test h.Q[end] ≈ dy * sum(r.omega_x[1, :] .* r.Vx[1, :])
+        for (k, (i, j)) in enumerate(((20, 9), (nx, 1)))
+            @test r.xv[i] <= clamp(probes[k][1], -10, 10) <= r.xv[i+1]
+            @test r.yv[j] <= clamp(probes[k][2], -5, 5) <= r.yv[j+1]
+            @test h.Vx[end, k] ≈ (r.Vx[i, j] + r.Vx[i+1, j]) / 2
+            @test h.Vy[end, k] ≈ (r.Vy[i, j] + r.Vy[i, j+1]) / 2
+        end
+        # the fields do not depend on the recording
+        r0 = navier_stokes_2d(; nx, ny, nt, quiet...)
+        @test r.Vx == r0.Vx && r.Vy == r0.Vy && r.P == r0.P
+    end
+
     @testset "fluid at rest without forcing" begin
         (; Vx, Vy, P, theta) =
             navier_stokes_2d(; f = 0.0, nx = 32, ny = 16, nt = 5, quiet...)

@@ -106,6 +106,25 @@ end
         end
     end
 
+    @testset "probes and flow rate history, layout $dimx × $dimy" for (dimx, dimy) in
+                                                                      LAYOUTS
+        # one probe in each quarter of the channel, so that they lie on different processes
+        probes = [(-5.0, -2.5), (5.0, -2.5), (-5.0, 2.5), (5.0, 2.5)]
+        nx, ny, nt = 32, 16, 6
+        r = navier_stokes_2d(; nx, ny, nt, probes, dimx, dimy, quiet...)
+        if me == 0
+            h = r.history
+            @test size(h.Vx) == size(h.Vy) == (nt, 4)
+            @test h.t[end] == r.t
+            @test h.Q[end] ≈ step(r.yv) * sum(r.omega_x[1, :] .* r.Vx[1, :])
+            for (k, (x, y)) in enumerate(probes)
+                i, j = searchsortedlast(r.xv, x), searchsortedlast(r.yv, y)
+                @test h.Vx[end, k] ≈ (r.Vx[i, j] + r.Vx[i+1, j]) / 2
+                @test h.Vy[end, k] ≈ (r.Vy[i, j] + r.Vy[i, j+1]) / 2
+            end
+        end
+    end
+
     @testset "default layout and grid that cannot be split" begin
         # MPI_Dims_create: 2 × 2
         r = navier_stokes_2d(; nx = 32, ny = 16, nt = 2, quiet...)

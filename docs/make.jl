@@ -31,6 +31,7 @@ makedocs(;
         "Backends and MPI" => "backends.md",
         "Method" => "method.md",
         "Examples" => "examples.md",
+        "Onset of vortex shedding" => "shedding.md",
         "Performance" => "performance.md",
         "Running on daint" => "daint.md",
         "Development" => "development.md",

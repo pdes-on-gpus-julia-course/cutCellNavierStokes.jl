@@ -11,6 +11,7 @@ include("cut_cells.jl")
 include("kernels_2d.jl")
 include("fields_2d.jl")
 include("steps_2d.jl")
+include("history.jl")
 include("visualisation.jl")
 include("navier_stokes_2d.jl")
 
