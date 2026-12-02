@@ -263,7 +263,8 @@ end
                 end
                 pvd = read(joinpath(outdir, "navier_stokes_3d.pvd"), String)
                 @test count("<DataSet", pvd) == 2
-                times = [parse(Float64, m[1]) for m in eachmatch(r"timestep=\"([^\"]+)\"", pvd)]
+                times =
+                    [parse(Float64, m[1]) for m in eachmatch(r"timestep=\"([^\"]+)\"", pvd)]
                 @test times[end] ≈ r.t
             end
         end

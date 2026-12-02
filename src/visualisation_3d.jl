@@ -86,8 +86,10 @@ function record_frame!(out::VTKOutput3D, F::Fields3D, grid, t)
         part = me + 1,
         extents = out.extents,
     )
-    pvtk["P", WriteVTK.VTKCellData()] = Float32.(Array(F.P)[2:(end-1), 2:(end-1), 2:(end-1)])
-    pvtk["V", WriteVTK.VTKCellData()] = Float32.(Array(Vcx)), Float32.(Array(Vcy)), Float32.(Array(Vcz))
+    pvtk["P", WriteVTK.VTKCellData()] =
+        Float32.(Array(F.P)[2:(end-1), 2:(end-1), 2:(end-1)])
+    pvtk["V", WriteVTK.VTKCellData()] =
+        Float32.(Array(Vcx)), Float32.(Array(Vcy)), Float32.(Array(Vcz))
     pvtk["phi", WriteVTK.VTKCellData()] = out.phi
     if me == 0
         # reopened for every frame, so that the collection on disk is complete after each

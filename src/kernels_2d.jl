@@ -37,7 +37,8 @@ function set_ghost_cells_2d!(Vx, Vy, grid)
     (; inlet, outlet, bottom, top) = grid
     (inlet || outlet) &&
         @launch (1:size(Vy, 2)) set_ghosts_inlet_outlet_2d!(Vx, Vy, inlet, outlet)
-    (bottom || top) && @launch (1:size(Vx, 1)) set_ghosts_walls_bottom_top_2d!(Vx, bottom, top)
+    (bottom || top) &&
+        @launch (1:size(Vx, 1)) set_ghosts_walls_bottom_top_2d!(Vx, bottom, top)
     return
 end
 
@@ -83,7 +84,8 @@ function set_pressure_ghosts_2d!(P, Pin, Pout, grid)
         inlet,
         outlet,
     )
-    (bottom || top) && @launch (1:size(P, 1)) set_pressure_ghosts_walls_bottom_top_2d!(P, bottom, top)
+    (bottom || top) &&
+        @launch (1:size(P, 1)) set_pressure_ghosts_walls_bottom_top_2d!(P, bottom, top)
     return
 end
 

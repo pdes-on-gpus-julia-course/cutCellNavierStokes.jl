@@ -51,10 +51,12 @@ face_fraction_2d(phi, ax, ay, bx, by; nsub = 8) =
 # fluid fractions of the local faces for the body described by `potential`, zero on the
 # walls (bottom/top: this block has the bottom/top wall of the domain)
 function get_omega_2d(nx, ny, xv, yv, potential, bottom = true, top = true)
-    omega_x =
-        [face_fraction_2d(potential, xv[i], yv[j], xv[i], yv[j+1]) for i = 1:(nx+1), j = 1:ny]
-    omega_y =
-        [face_fraction_2d(potential, xv[i], yv[j], xv[i+1], yv[j]) for i = 1:nx, j = 1:(ny+1)]
+    omega_x = [
+        face_fraction_2d(potential, xv[i], yv[j], xv[i], yv[j+1]) for i = 1:(nx+1), j = 1:ny
+    ]
+    omega_y = [
+        face_fraction_2d(potential, xv[i], yv[j], xv[i+1], yv[j]) for i = 1:nx, j = 1:(ny+1)
+    ]
     bottom && (@. omega_y[:, 1] = 0)
     top && (@. omega_y[:, end] = 0)
     return omega_x, omega_y

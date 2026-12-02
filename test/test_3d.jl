@@ -64,7 +64,8 @@ end
 
     @testset "cut-cell face fractions" begin
         lx, ly, lz, nx, ny, nz = 8.0, 4.0, 4.0, 32, 16, 16
-        xv, yv, zv = LinRange(-lx/2, lx/2, nx+1), LinRange(-ly/2, ly/2, ny+1),
+        xv, yv, zv = LinRange(-lx/2, lx/2, nx+1),
+        LinRange(-ly/2, ly/2, ny+1),
         LinRange(-lz/2, lz/2, nz+1)
         dx, dy, dz = lx / nx, ly / ny, lz / nz
         get_omega_3d = CutCellNavierStokes.get_omega_3d
@@ -103,10 +104,11 @@ end
         h = sqrt(dx^2 + dy^2 + dz^2)
         far = [
             sqrt((x - xi)^2 + (y - yi)^2 + (z - zi)^2) > ri + h for x in xv,
-            y in LinRange(-ly/2+dy/2, ly/2-dy/2, ny), z in LinRange(-lz/2+dz/2, lz/2-dz/2, nz)
+            y in LinRange(-ly/2+dy/2, ly/2-dy/2, ny),
+            z in LinRange(-lz/2+dz/2, lz/2-dz/2, nz)
         ]
         @test all(ox[far] .== 1)
-        @test ox[argmin(abs.(xv .- xi)), ny ÷ 2 + 1, nz ÷ 2] == 0
+        @test ox[argmin(abs.(xv .- xi)), ny÷2+1, nz÷2] == 0
 
         # a box with its faces on grid planes: the faces are open or closed, and the faces
         # touching the box are closed (phi = 0 is solid)
@@ -284,12 +286,13 @@ end
         # level on a GPU
         tol = CutCellNavierStokes.BACKEND == "Threads" ? 0.0 : 1e-10
         nx, ny, nz = 5, 4, 3
-        Vx, Vy, Vz = rand(nx + 3, ny + 2, nz + 2), rand(nx + 2, ny + 3, nz + 2),
+        Vx, Vy, Vz = rand(nx + 3, ny + 2, nz + 2),
+        rand(nx + 2, ny + 3, nz + 2),
         rand(nx + 2, ny + 2, nz + 3)
         Data = CutCellNavierStokes.Data
         Vc = ntuple(_ -> Data.Array(zeros(nx, ny, nz)), 3)
         Vx_d, Vy_d, Vz_d = Data.Array(Vx), Data.Array(Vy), Data.Array(Vz)
-        @eval CutCellNavierStokes @launch (1:$nx, 1:$ny, 1:$nz) cell_velocity_3d!(
+        @eval CutCellNavierStokes @launch (1:($nx), 1:($ny), 1:($nz)) cell_velocity_3d!(
             $(Vc[1]),
             $(Vc[2]),
             $(Vc[3]),

@@ -85,18 +85,20 @@ function set_ghost_cells_3d!(Vx, Vy, Vz, grid)
         inlet,
         outlet,
     )
-    (bottom || top) && @launch (1:size(Vx, 1), 1:size(Vz, 3)) set_ghosts_walls_bottom_top_3d!(
-        Vx,
-        Vz,
-        bottom,
-        top,
-    )
-    (front || back) && @launch (1:size(Vx, 1), 1:size(Vy, 2)) set_ghosts_walls_front_back_3d!(
-        Vx,
-        Vy,
-        front,
-        back,
-    )
+    (bottom || top) &&
+        @launch (1:size(Vx, 1), 1:size(Vz, 3)) set_ghosts_walls_bottom_top_3d!(
+            Vx,
+            Vz,
+            bottom,
+            top,
+        )
+    (front || back) &&
+        @launch (1:size(Vx, 1), 1:size(Vy, 2)) set_ghosts_walls_front_back_3d!(
+            Vx,
+            Vy,
+            front,
+            back,
+        )
     return
 end
 
@@ -152,22 +154,32 @@ function set_pressure_ghosts_3d!(P, Pin, Pout, grid)
             inlet,
             outlet,
         )
-    (bottom || top) && @launch (1:size(P, 1), 1:size(P, 3)) set_pressure_ghosts_walls_bottom_top_3d!(
-        P,
-        bottom,
-        top,
-    )
-    (front || back) && @launch (1:size(P, 1), 1:size(P, 2)) set_pressure_ghosts_walls_front_back_3d!(
-        P,
-        front,
-        back,
-    )
+    (bottom || top) &&
+        @launch (1:size(P, 1), 1:size(P, 3)) set_pressure_ghosts_walls_bottom_top_3d!(
+            P,
+            bottom,
+            top,
+        )
+    (front || back) &&
+        @launch (1:size(P, 1), 1:size(P, 2)) set_pressure_ghosts_walls_front_back_3d!(
+            P,
+            front,
+            back,
+        )
     return
 end
 
 
 # explicit Euler step of the viscous term (7-point Laplacian), into the second buffers
-@parallel_indices (ix, iy, iz) function viscous_step_x_3d!(Vx2, Vx, delta_t, eta, dx, dy, dz)
+@parallel_indices (ix, iy, iz) function viscous_step_x_3d!(
+    Vx2,
+    Vx,
+    delta_t,
+    eta,
+    dx,
+    dy,
+    dz,
+)
     @inbounds Vx2[ix+1, iy+1, iz+1] =
         Vx[ix+1, iy+1, iz+1] +
         delta_t *
@@ -180,7 +192,15 @@ end
     return
 end
 
-@parallel_indices (ix, iy, iz) function viscous_step_y_3d!(Vy2, Vy, delta_t, eta, dx, dy, dz)
+@parallel_indices (ix, iy, iz) function viscous_step_y_3d!(
+    Vy2,
+    Vy,
+    delta_t,
+    eta,
+    dx,
+    dy,
+    dz,
+)
     @inbounds Vy2[ix+1, iy+1, iz+1] =
         Vy[ix+1, iy+1, iz+1] +
         delta_t *
@@ -193,7 +213,15 @@ end
     return
 end
 
-@parallel_indices (ix, iy, iz) function viscous_step_z_3d!(Vz2, Vz, delta_t, eta, dx, dy, dz)
+@parallel_indices (ix, iy, iz) function viscous_step_z_3d!(
+    Vz2,
+    Vz,
+    delta_t,
+    eta,
+    dx,
+    dy,
+    dz,
+)
     @inbounds Vz2[ix+1, iy+1, iz+1] =
         Vz[ix+1, iy+1, iz+1] +
         delta_t *
@@ -294,8 +322,10 @@ end
     @inbounds Vx2[ix+1, iy+1, iz+1] =
         Vx[ix+1, iy+1, iz+1] -
         delta_t * (
-            max(Vx[ix+1, iy+1, iz+1], 0) * (Vx[ix+1, iy+1, iz+1] - Vx[ix, iy+1, iz+1]) / dx +
-            min(Vx[ix+1, iy+1, iz+1], 0) * (Vx[ix+2, iy+1, iz+1] - Vx[ix+1, iy+1, iz+1]) / dx +
+            max(Vx[ix+1, iy+1, iz+1], 0) * (Vx[ix+1, iy+1, iz+1] - Vx[ix, iy+1, iz+1]) /
+            dx +
+            min(Vx[ix+1, iy+1, iz+1], 0) * (Vx[ix+2, iy+1, iz+1] - Vx[ix+1, iy+1, iz+1]) /
+            dx +
             max(Vyx[ix, iy, iz], 0) * (Vx[ix+1, iy+1, iz+1] - Vx[ix+1, iy, iz+1]) / dy +
             min(Vyx[ix, iy, iz], 0) * (Vx[ix+1, iy+2, iz+1] - Vx[ix+1, iy+1, iz+1]) / dy +
             max(Vzx[ix, iy, iz], 0) * (Vx[ix+1, iy+1, iz+1] - Vx[ix+1, iy+1, iz]) / dz +
@@ -319,8 +349,10 @@ end
         delta_t * (
             max(Vxy[ix, iy, iz], 0) * (Vy[ix+1, iy+1, iz+1] - Vy[ix, iy+1, iz+1]) / dx +
             min(Vxy[ix, iy, iz], 0) * (Vy[ix+2, iy+1, iz+1] - Vy[ix+1, iy+1, iz+1]) / dx +
-            max(Vy[ix+1, iy+1, iz+1], 0) * (Vy[ix+1, iy+1, iz+1] - Vy[ix+1, iy, iz+1]) / dy +
-            min(Vy[ix+1, iy+1, iz+1], 0) * (Vy[ix+1, iy+2, iz+1] - Vy[ix+1, iy+1, iz+1]) / dy +
+            max(Vy[ix+1, iy+1, iz+1], 0) * (Vy[ix+1, iy+1, iz+1] - Vy[ix+1, iy, iz+1]) /
+            dy +
+            min(Vy[ix+1, iy+1, iz+1], 0) * (Vy[ix+1, iy+2, iz+1] - Vy[ix+1, iy+1, iz+1]) /
+            dy +
             max(Vzy[ix, iy, iz], 0) * (Vy[ix+1, iy+1, iz+1] - Vy[ix+1, iy+1, iz]) / dz +
             min(Vzy[ix, iy, iz], 0) * (Vy[ix+1, iy+1, iz+2] - Vy[ix+1, iy+1, iz+1]) / dz
         )
@@ -344,8 +376,10 @@ end
             min(Vxz[ix, iy, iz], 0) * (Vz[ix+2, iy+1, iz+1] - Vz[ix+1, iy+1, iz+1]) / dx +
             max(Vyz[ix, iy, iz], 0) * (Vz[ix+1, iy+1, iz+1] - Vz[ix+1, iy, iz+1]) / dy +
             min(Vyz[ix, iy, iz], 0) * (Vz[ix+1, iy+2, iz+1] - Vz[ix+1, iy+1, iz+1]) / dy +
-            max(Vz[ix+1, iy+1, iz+1], 0) * (Vz[ix+1, iy+1, iz+1] - Vz[ix+1, iy+1, iz]) / dz +
-            min(Vz[ix+1, iy+1, iz+1], 0) * (Vz[ix+1, iy+1, iz+2] - Vz[ix+1, iy+1, iz+1]) / dz
+            max(Vz[ix+1, iy+1, iz+1], 0) * (Vz[ix+1, iy+1, iz+1] - Vz[ix+1, iy+1, iz]) /
+            dz +
+            min(Vz[ix+1, iy+1, iz+1], 0) * (Vz[ix+1, iy+1, iz+2] - Vz[ix+1, iy+1, iz+1]) /
+            dz
         )
     return
 end
@@ -359,36 +393,32 @@ end
 # fluid fluxes of the corrected velocity, zero through the walls (omega_y, omega_z = 0)
 @parallel_indices (ix, iy, iz) function flux_x_3d!(qx, Vx, P, omega_x, delta_t, dx)
     @inbounds qx[ix, iy, iz] =
-        omega_x[ix, iy, iz] * (
-            Vx[ix+1, iy+1, iz+1] - delta_t * (P[ix+1, iy+1, iz+1] - P[ix, iy+1, iz+1]) / dx
-        )
+        omega_x[ix, iy, iz] *
+        (Vx[ix+1, iy+1, iz+1] - delta_t * (P[ix+1, iy+1, iz+1] - P[ix, iy+1, iz+1]) / dx)
     return
 end
 
 @parallel_indices (ix, iy, iz) function flux_y_3d!(qy, Vy, P, omega_y, delta_t, dy)
     @inbounds qy[ix, iy, iz] =
-        omega_y[ix, iy, iz] * (
-            Vy[ix+1, iy+1, iz+1] - delta_t * (P[ix+1, iy+1, iz+1] - P[ix+1, iy, iz+1]) / dy
-        )
+        omega_y[ix, iy, iz] *
+        (Vy[ix+1, iy+1, iz+1] - delta_t * (P[ix+1, iy+1, iz+1] - P[ix+1, iy, iz+1]) / dy)
     return
 end
 
 @parallel_indices (ix, iy, iz) function flux_z_3d!(qz, Vz, P, omega_z, delta_t, dz)
     @inbounds qz[ix, iy, iz] =
-        omega_z[ix, iy, iz] * (
-            Vz[ix+1, iy+1, iz+1] - delta_t * (P[ix+1, iy+1, iz+1] - P[ix+1, iy+1, iz]) / dz
-        )
+        omega_z[ix, iy, iz] *
+        (Vz[ix+1, iy+1, iz+1] - delta_t * (P[ix+1, iy+1, iz+1] - P[ix+1, iy+1, iz]) / dz)
     return
 end
 
 # continuity residual
 @parallel_indices (ix, iy, iz) function residual_3d!(RP, qx, qy, qz, dx, dy, dz)
-    @inbounds RP[ix, iy, iz] =
-        -(
-            (qx[ix+1, iy, iz] - qx[ix, iy, iz]) / dx +
-            (qy[ix, iy+1, iz] - qy[ix, iy, iz]) / dy +
-            (qz[ix, iy, iz+1] - qz[ix, iy, iz]) / dz
-        )
+    @inbounds RP[ix, iy, iz] = -(
+        (qx[ix+1, iy, iz] - qx[ix, iy, iz]) / dx +
+        (qy[ix, iy+1, iz] - qy[ix, iy, iz]) / dy +
+        (qz[ix, iy, iz+1] - qz[ix, iy, iz]) / dz
+    )
     return
 end
 

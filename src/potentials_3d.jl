@@ -63,7 +63,9 @@ function gear(xi, yi, zi, s; axis = :z)
         box = min(max(bx, by, bz), 0.0) + hypot(max(bx, 0.0), max(by, 0.0), max(bz, 0.0))
         # rotate the gear axis (y in the shader's frame) onto `axis`, hub towards -axis
         px, py, pz = axis === :z ? (qx, qz, -qy) : axis === :x ? (qz, qx, qy) : (qx, qy, qz)
-        return s * scale * max(box / scale, gear_distance(px / scale, py / scale, pz / scale))
+        return s *
+               scale *
+               max(box / scale, gear_distance(px / scale, py / scale, pz / scale))
     end
     return potential
 end
