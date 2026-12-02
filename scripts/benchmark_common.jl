@@ -38,7 +38,7 @@ function provenance()
     nodes = get(ENV, "SLURM_JOB_NODELIST", gethostname())
     pkgs = (CutCellNavierStokes.ParallelStencil, CutCellNavierStokes.ImplicitGlobalGrid)
     versions = join(("$(nameof(m)) $(pkgversion(m))" for m in pkgs), ", ")
-    @static if CutCellNavierStokes.BACKEND == "CUDA"
+    if CutCellNavierStokes.BACKEND == "CUDA"
         C = CutCellNavierStokes.CUDA
         versions *= ", CUDA.jl $(pkgversion(C)), CUDA runtime $(C.runtime_version())"
     end

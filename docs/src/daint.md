@@ -33,20 +33,27 @@ sbatch scripts/sbatch_daint_weak.sh [nx_lXny_l] [--n2=N] [--nt2=N]
 
 This runs the weak-scaling benchmark on 1, 4, 8 and 16 GPUs in one job, on up to 4 nodes with one MPI process per GPU. The results are printed to `cutcell.<jobid>.o` and the raw times are written to `weak_scaling.<jobid>.txt`, which `scripts/plot_benchmark.jl` can plot.
 
+To compare the optimisation stages of the solver on the same nodes, run all of them in one job:
+
+```
+sbatch scripts/sbatch_daint_stages.sh [nx_lXny_l] [--procs="1 4 8 16"]
+```
+
+Each process count runs four stages back to back: kernels with and without a wait after each launch (`--sync-kernels`), and the halo exchange exposed or hidden (`--no-hide-comm`). The raw times go to `stages.<jobid>/<stage>.txt`. On one GPU, `sbatch scripts/sbatch_daint.sh benchmark-stages` runs the size sweep with and without the waits.
+
 The job uses GPU-aware MPI, so halo values go from GPU to GPU without a detour through host memory. The script sets `MPICH_GPU_SUPPORT_ENABLED=1` and `IGG_CUDAAWARE_MPI=1` for this, and MPI.jl uses the Cray MPICH of the uenv.
 
 ## Profiling with Nsight Systems
 
 ```
-sbatch scripts/sbatch_nsys.sh hide      # halo exchange hidden
-sbatch scripts/sbatch_nsys.sh nohide    # halo exchange exposed
+sbatch scripts/sbatch_nsys.sh <stage>   # sync-exposed, sync-hidden, async-exposed, async-hidden
 ```
 
-Each job runs a short case on 4 GPUs under `nsys` and writes one report per process, `nsys_<hide|nohide>.<rank>.nsys-rep`. Open a report in the Nsight Systems GUI to see the timeline, or summarise one pressure iteration on the command line:
+Each job runs a short case of one stage on 4 GPUs under `nsys` and writes one report per process, `nsys_<stage>.<rank>.nsys-rep`. Open a report in the Nsight Systems GUI to see the timeline, or summarise one pressure iteration on the command line:
 
 ```
-nsys export --type sqlite nsys_hide.0.nsys-rep
-python3 scripts/nsys_iteration.py nsys_hide.0.sqlite
+nsys export --type sqlite nsys_async-hidden.0.nsys-rep
+python3 scripts/nsys_iteration.py nsys_async-hidden.0.sqlite
 ```
 
 [Performance](@ref) discusses the result.
