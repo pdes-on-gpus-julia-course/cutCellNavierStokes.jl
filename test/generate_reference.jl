@@ -1,4 +1,4 @@
-# Regenerates the reference fields for the "regression: full fields" testset.
+# Regenerates the reference fields for the "regression: full fields" testsets (2D and 3D).
 #
 # Run only after an intentional change to the numerics, and review the resulting diff:
 #
@@ -15,3 +15,9 @@ for (name, field) in (("Vx", Vx), ("Vy", Vy), ("P", P))
     writedlm(joinpath(refdir, "$name.txt"), field)
 end
 println("reference fields written to ", refdir)
+
+# 3D: serial runs
+for (name, case) in pairs(REF_CASES_3D)
+    r = navier_stokes_3d(; case..., do_vis = false, verbose = false)
+    println("3D reference fields written to ", write_reference_3d(name, r))
+end

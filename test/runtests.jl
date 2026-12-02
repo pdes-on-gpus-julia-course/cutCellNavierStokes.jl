@@ -80,6 +80,17 @@ quiet = (; do_vis = false, verbose = false)
         n = body_intersection(cylinder(-0.5, 0.0, 1.0), cylinder(0.5, 0.0, 1.0))
         @test n(0.0, 0.0) < 0 && n(-1.2, 0.0) > 0
         @test complement(no_body())(0.0, 0.0) < 0
+        @test ball(1.0, 0.0, 0.0, 0.5)(1.2, 0.0, 0.0) < 0 &&
+              ball(1.0, 0.0, 0.0, 0.5)(0.0, 0.0, 0.0) > 0
+        for axis in (:x, :y, :z)
+            g = gear(1.0, 2.0, 3.0, 2.0; axis)
+            e = ntuple(d -> d == findfirst(==(axis), (:x, :y, :z)) ? 1.0 : 0.0, 3)
+            @test g(1.0, 2.0, 3.0) < 0                         # hub
+            @test g((1.0, 2.0, 3.0) .- 1.5 .* e...) < 0        # hub, towards -axis
+            @test g((1.0, 2.0, 3.0) .+ 1.5 .* e...) > 0        # beyond the disc
+            @test g(10.0, 2.0, 3.0) > 0 && g(1.0, -9.0, 3.0) > 0
+        end
+        @test_throws ArgumentError gear(0.0, 0.0, 0.0, 1.0; axis = :w)
 
         # face fractions of a rectangle equal its exact overlap with each face
         lx, ly, nx, ny = 20.0, 10.0, 64, 32
@@ -310,6 +321,25 @@ quiet = (; do_vis = false, verbose = false)
             ref = readdlm(joinpath(refdir, "$name.txt"), Float64)
             @test size(field) == size(ref)
             @test maximum(abs, field .- ref) / maximum(abs, ref) < 1e-10
+        end
+    end
+
+    include("test_3d.jl")
+
+    @testset "3D regression: full fields" begin
+        # compares the serial run against the stored fields (also the reference of the 3D
+        # MPI tests), regenerate with test/generate_reference.jl
+        for (name, case) in pairs(REF_CASES_3D)
+            r = navier_stokes_3d(; case..., quiet...)
+            ref = read_reference_3d(name)
+            @test r.t ≈ ref.t rtol = 1e-10
+            for field in REF_FIELDS_3D
+                A, A_ref = getfield(r, field), getfield(ref, field)
+                @test size(A) == size(A_ref)
+                # theta cancels down to the solver tolerance: on the scale of the velocities
+                scale = field === :theta ? maximum(abs, ref.Vx) : maximum(abs, A_ref)
+                @test maximum(abs, A .- A_ref) / scale < 1e-10
+            end
         end
     end
 

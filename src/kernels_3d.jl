@@ -416,16 +416,6 @@ end
     return
 end
 
-# search vector and pressure update along it in one kernel (update_search_3d! followed by
-# update_pressure_3d! with the same arithmetic)
-@parallel_indices (ix, iy, iz) function update_search_pressure_3d!(DP, P, ZP, beta, alpha)
-    @inbounds begin
-        DP[ix, iy, iz] = DP[ix, iy, iz] * beta + ZP[ix, iy, iz]
-        P[ix+1, iy+1, iz+1] += alpha * DP[ix, iy, iz]
-    end
-    return
-end
-
 # velocity correction, then zero velocity inside the body; the wall faces of Vy and Vz are
 # included and reset to zero by the mask (omega_y, omega_z = 0 on the walls)
 @parallel_indices (ix, iy, iz) function correct_Vx_3d!(Vx, P, omega_x, delta_t, dx)
