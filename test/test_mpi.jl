@@ -94,6 +94,25 @@ end
         end
     end
 
+    # Hiding the halo exchange of the pressure behind its update must not change a single
+    # bit: every cell is updated once with the same arithmetic, only the order of the
+    # launches differs. The cases above have blocks too small to hide the exchange; here the
+    # blocks are wide enough in all layouts (160 × 40: 80 × 20, 40 × 40, 160 × 10). With
+    # Threads, @hide_communication runs the block as written, so this checks the GPU path.
+    @testset "hidden halo exchange, layout $dimx × $dimy" for (dimx, dimy) in LAYOUTS
+        case = (; potential = cylinder(0.3, 0.2, 1.5), nx = 160, ny = 40, nt = 5)
+        grid = (; nprocs = 4, nx = case.nx ÷ dimx, ny = case.ny ÷ dimy)
+        @test CutCellNavierStokes.hides_communication(grid)
+        r_hide = navier_stokes_2d(; case..., quiet..., dimx, dimy, hide_comm = true)
+        r_plain = navier_stokes_2d(; case..., quiet..., dimx, dimy, hide_comm = false)
+        if me == 0
+            for name in (:Vx, :Vy, :P, :theta)
+                @test getfield(r_hide, name) == getfield(r_plain, name)
+            end
+            @test r_hide.t == r_plain.t
+        end
+    end
+
     @testset "regression: full fields" begin
         r = navier_stokes_2d(; REF_CASE...)
         if me == 0

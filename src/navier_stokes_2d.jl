@@ -35,6 +35,9 @@ Numerics:
 Parallelisation:
 - `dimx = 0`, `dimy = 0`: number of MPI processes in x and y. With `0` the layout is chosen
   by `MPI_Dims_create`. `nx` must be divisible by `dimx` and `ny` by `dimy`.
+- `hide_comm = true`: on the GPU, overlap the halo exchange of the pressure with the
+  update of the inner cells (ParallelStencil's `@hide_communication`). Only active with
+  several processes and blocks wider than 32 × 4 cells; no effect with Threads.
 
 Output:
 - `do_vis = true`: record an animation of velocity magnitude, vorticity and pressure.
@@ -86,6 +89,7 @@ function navier_stokes_2d(;
     # parallelisation: MPI processes in x and y (0: chosen by MPI_Dims_create)
     dimx = 0,
     dimy = 0,
+    hide_comm = true,
     # output
     do_vis = true,
     verbose = true,
@@ -119,6 +123,7 @@ function navier_stokes_2d(;
                 nchck,
                 ndrel,
                 verbose,
+                hide_comm,
             )
             project!(F, ops, grid, delta_t)
             t += delta_t

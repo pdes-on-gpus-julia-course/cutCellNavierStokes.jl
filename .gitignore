@@ -41,3 +41,7 @@ JuliaLocalPreferences.toml
 cutcell.*.o
 cutcell.*.e
 weak_scaling.*.txt
+
+# Nsight Systems reports (scripts/sbatch_nsys.sh)
+*.nsys-rep
+*.sqlite

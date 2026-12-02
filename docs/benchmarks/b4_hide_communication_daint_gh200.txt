@@ -1,0 +1,11 @@
+# Hidden against exposed halo exchange of the pressure, scripts/benchmark_weak_scaling.jl,
+# CUDA backend, GH200 on daint, one MPI process per GPU, block 4096 x 4096 per GPU,
+# n2 = 1010, nt2 = 202, one job on one node (job 5513051). The 4-process runs differ only
+# in --no-hide-comm. Columns: procs dimx dimy nx_l ny_l t_it [s] t_out [s]
+#
+# 1 process (no halo to exchange)
+1 1 1 4096 4096 0.0009307654559999999 0.0024398408249999993
+# 4 processes, hide_comm = true
+4 2 2 4096 4096 0.0010720676602500002 0.00256816959
+# 4 processes, hide_comm = false (--no-hide-comm)
+4 2 2 4096 4096 0.0011138359339999998 0.0027524990650000004
