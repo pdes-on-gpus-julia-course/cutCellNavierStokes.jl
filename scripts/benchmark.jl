@@ -3,8 +3,12 @@
 # selected for the package (Threads or CUDA, see the documentation).
 #
 #     julia --project=. [--threads=N,0] scripts/benchmark.jl [nx ...] [--sync-kernels]
+#          [--n2=N] [--nt2=N]
 #
 # `--sync-kernels` waits for every kernel, as the solver did before asynchronous launches.
+# `--n2` and `--nt2` fix the iteration and step counts for all sizes (default: scaled with
+# the grid size, see n2_for). On a GPU the scaled counts are too small: use e.g.
+# --n2=10010 --nt2=5002 so that each timed difference is well above the per-call jitter.
 #
 # Without arguments a sweep with ny = nx / 2 is run; sizes given as `nx` (then ny = nx / 2)
 # or `nx`x`ny` (e.g. `512x256`) on the command line replace the sweep.
@@ -78,7 +82,15 @@ end
 min_time(nx, ny, nt, niter) = minimum(timed_run(nx, ny, nt, niter) for _ = 1:NREP)
 
 const SYNC = "--sync-kernels" in ARGS
-size_args = filter(!=("--sync-kernels"), ARGS)
+function count_arg(name)
+    i = findlast(startswith("--$name="), ARGS)
+    return i === nothing ? nothing : parse(Int, split(ARGS[i], "=")[2])
+end
+const N2_FIXED, NT2_FIXED = count_arg("n2"), count_arg("nt2")
+N2_FIXED === nothing || (N2_FIXED > N1 && (N2_FIXED - N1) % 10 == 0) ||
+    error("--n2 must be larger than $N1 and n2 - $N1 a multiple of ndrel = 10")
+NT2_FIXED === nothing || NT2_FIXED > NT1 || error("--nt2 must be larger than $NT1")
+size_args = filter(a -> !startswith(a, "--"), ARGS)
 sizes = isempty(size_args) ? [(nx, div(nx, 2)) for nx in NX_SWEEP] : parse_size.(size_args)
 
 BLAS.set_num_threads(1)
@@ -124,8 +136,8 @@ println()
 )
 for (nx, ny) in sizes
     ncell = nx * ny
-    n2 = n2_for(ncell)
-    nt2 = nt2_for(ncell)
+    n2 = something(N2_FIXED, n2_for(ncell))
+    nt2 = something(NT2_FIXED, nt2_for(ncell))
     T_a = min_time(nx, ny, NT_P, N1)
     T_b = min_time(nx, ny, NT_P, n2)
     T_c = min_time(nx, ny, NT1, 0)
