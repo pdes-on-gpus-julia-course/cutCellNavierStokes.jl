@@ -1,6 +1,42 @@
 # CutCellNavierStokes.jl
 
-CutCellNavierStokes.jl simulates 2D incompressible flow past rigid bodies in a channel. It runs on CPU threads, on one Nvidia GPU, or on many GPUs with MPI, from the same code.
+```@raw html
+<div class="ccns-hero">
+  <img class="ccns-hero-mark" src="assets/logo.svg" alt="CutCellNavierStokes.jl logo"/>
+  <div>
+    <p class="ccns-hero-title">CutCellNavierStokes.jl</p>
+    <p class="ccns-hero-tagline">Accelerated fluid simulations for everyone</p>
+    <p class="ccns-hero-text">2D incompressible flow past rigid bodies in a channel, on CPU threads, on one Nvidia GPU, or on many GPUs with MPI, from the same code.</p>
+    <div class="ccns-hero-actions">
+      <a class="ccns-btn ccns-btn-primary" href="#Quick-start">Get started</a>
+      <a class="ccns-btn" href="https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl">View on GitHub</a>
+    </div>
+  </div>
+</div>
+
+<div class="ccns-features">
+  <div class="ccns-feature is-guide">
+    <p class="ccns-feature-label">Guide</p>
+    <p class="ccns-feature-title">Any body, one function</p>
+    <p class="ccns-feature-text">Describe a body by a potential that is positive in the fluid. The grid stays regular.</p>
+  </div>
+  <div class="ccns-feature is-science">
+    <p class="ccns-feature-label">Science</p>
+    <p class="ccns-feature-title">Cut cells and projection</p>
+    <p class="ccns-feature-text">Chorin's projection method with the variational cut-cell approach of Batty et al.</p>
+  </div>
+  <div class="ccns-feature is-hpc">
+    <p class="ccns-feature-label">HPC</p>
+    <p class="ccns-feature-title">CPU, GPU and MPI</p>
+    <p class="ccns-feature-text">ParallelStencil kernels and ImplicitGlobalGrid, weak scaling on up to 16 GH200.</p>
+  </div>
+  <div class="ccns-feature is-ref">
+    <p class="ccns-feature-label">Reference</p>
+    <p class="ccns-feature-title">Tested and documented</p>
+    <p class="ccns-feature-text">Analytical solutions, stored references and MPI runs against the serial solver.</p>
+  </div>
+</div>
+```
 
 ![Flow past a cylinder: velocity magnitude, vorticity and pressure](assets/results/navier_stokes_2d.gif)
 

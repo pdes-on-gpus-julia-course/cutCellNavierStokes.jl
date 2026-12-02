@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/actions/workflows/CI.yml)
 [![Format](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/actions/workflows/Format.yml/badge.svg?branch=main)](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/actions/workflows/Format.yml)
-[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/)
+[![Docs](https://img.shields.io/badge/docs-dev-0077b6.svg)](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/)
 ![super cool project](https://img.shields.io/badge/super_cool_project-8A2BE2)
 
 `CutCellNavierStokes.jl` simulates 2D incompressible flow past rigid bodies in a channel. It runs on CPU threads, on one Nvidia GPU, or on many GPUs with MPI, from the same code.

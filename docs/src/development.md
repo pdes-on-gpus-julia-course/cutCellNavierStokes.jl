@@ -60,3 +60,19 @@ The pages are Markdown files in `docs/src`. The images come from `results/` and 
 On GitHub, every push to `main` rebuilds and publishes the documentation. A pull request from a branch of this repository gets a preview under `previews/PR<number>/`; pull requests from forks are built but not published.
 
 The built pages are pushed to the `gh-pages` branch. For the site to appear, GitHub Pages has to be switched on once in the repository settings (Settings → Pages → Deploy from a branch → `gh-pages`, `/ (root)`).
+
+## Visual identity
+
+The pages use the colours of the README banner. The styling is in `docs/src/assets/brand.css`, the logo in `docs/src/assets/logo.svg` (also used as the favicon).
+
+| Colour | Hex       | Used for                                    |
+|:------ |:--------- |:------------------------------------------- |
+| Navy   | `#03045e` | headings, the body in the logo, hero        |
+| Ocean  | `#0077b6` | links, primary colour, the Guide section    |
+| Cyan   | `#00b4d8` | accents, middle of the gradient             |
+| Teal   | `#2ec4b6` | end of the gradient, the Science section    |
+| Amber  | `#f4a261` | the HPC section, warnings                   |
+| Indigo | `#6c63ff` | the Reference section, docstrings           |
+| Coral  | `#e76f51` | danger notes                                |
+
+The brand gradient runs from ocean over cyan to teal. Each sidebar section has its own colour, which also marks the title, the top bar and the active menu entry of its pages. The colours are matched by the position of the section in `pages` in `docs/make.jl`, so a new section also needs a line in `brand.css`. Text in the section colours uses darker shades in the light theme, so that all text meets the WCAG AA contrast of 4.5 : 1.
