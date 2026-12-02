@@ -55,6 +55,23 @@ What is shown is not set in the script but in the ParaView state file `scripts/p
 
 The state looks for a file called `navier_stokes_3d.pvd` with the fields `P`, `V` and `phi`; only the directory is replaced by the one given to the script. The seed line of the streamtubes and the camera are fixed in the state as well, so a run on a domain of a different size needs its own state.
 
+## High-fidelity 3D videos
+
+```
+sbatch scripts/sbatch_daint_videos_3d.sh ball
+sbatch scripts/sbatch_daint_videos_3d.sh gear
+```
+
+Each job runs one case of [scripts/generate_videos_3d.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos_3d.jl) on 16 GPUs (4 nodes, process layout 4 × 2 × 2): 512 × 256 × 256 cells and 20000 time steps, with a frame every 80 steps. The bodies are the default ball and a gear (`gear(-5.0, 0.05, 0.05, 1.25; axis = :x)`, teeth and holes facing the flow) at the same place, so that the ParaView state above fits both. A frame of this grid takes about 670 MB, so the 250 frames of a case go to `$SCRATCH/cutcell_videos/<case>`. Time the steps first with a short job, e.g. `sbatch scripts/sbatch_daint_videos_3d.sh ball --nt=50`, to check that 20000 steps fit into the 24 h of the job.
+
+The videos are then rendered with the state above, wherever ParaView and ffmpeg are installed:
+
+```
+julia --project=. scripts/generate_videos_3d.jl render ball gear [--clean]
+```
+
+This writes `results/navier_stokes_3d_ball.mp4` and `results/navier_stokes_3d_gear.mp4`; `--clean` deletes the frames of a case once its video is written. The script lists further options (grid, number of steps, frame interval, output directory). `--small` runs both stages on a 64 × 32 × 32 grid as a local check, though the gear's disc is then thinner than a cell and does not show.
+
 ## Profiling with Nsight Systems
 
 ```
