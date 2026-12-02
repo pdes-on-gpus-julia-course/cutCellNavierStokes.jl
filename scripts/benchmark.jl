@@ -87,7 +87,8 @@ function count_arg(name)
     return i === nothing ? nothing : parse(Int, split(ARGS[i], "=")[2])
 end
 const N2_FIXED, NT2_FIXED = count_arg("n2"), count_arg("nt2")
-N2_FIXED === nothing || (N2_FIXED > N1 && (N2_FIXED - N1) % 10 == 0) ||
+N2_FIXED === nothing ||
+    (N2_FIXED > N1 && (N2_FIXED - N1) % 10 == 0) ||
     error("--n2 must be larger than $N1 and n2 - $N1 a multiple of ndrel = 10")
 NT2_FIXED === nothing || NT2_FIXED > NT1 || error("--nt2 must be larger than $NT1")
 size_args = filter(a -> !startswith(a, "--"), ARGS)

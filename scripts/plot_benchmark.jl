@@ -350,7 +350,10 @@ function read_stages(file)
         f = split(l)
         procs, dimx, dimy, nx_l, ny_l = parse.(Int, f[3:7])
         t_it, t_out = parse.(Float64, f[8:9])
-        push!(rows, (; stage = f[1], job = f[2], procs, dimx, dimy, nx_l, ny_l, t_it, t_out))
+        push!(
+            rows,
+            (; stage = f[1], job = f[2], procs, dimx, dimy, nx_l, ny_l, t_it, t_out),
+        )
     end
     return rows
 end
@@ -362,7 +365,8 @@ median_(x) = (y = sort(x); n = length(y); isodd(n) ? y[(n+1)÷2] : (y[n÷2] + y[
 function plot_stages(outfile, rows; title)
     nx_l, ny_l = only(unique((r.nx_l, r.ny_l) for r in rows))
     xs = sort(unique(r.procs for r in rows))
-    layout(n) = (r = rows[findfirst(r -> r.procs == n, rows)]; "$n\n($(r.dimx) × $(r.dimy))")
+    layout(n) =
+        (r = rows[findfirst(r -> r.procs == n, rows)]; "$n\n($(r.dimx) × $(r.dimy))")
     njobs = length(unique(r.job for r in rows))
     fig = Figure(size = (1100, 470))
     Label(
@@ -395,9 +399,20 @@ function plot_stages(outfile, rows; title)
         for p in xs
             t = [1e3 * r.t_it for r in sr if r.procs == p]
             isempty(t) && continue
-            push!(n, p); push!(med, median_(t)); push!(lo, minimum(t)); push!(hi, maximum(t))
+            push!(n, p)
+            push!(med, median_(t))
+            push!(lo, minimum(t))
+            push!(hi, maximum(t))
             push!(eff, 1e3 * ref / med[end])
-            @printf("%-15s %6d %10.4f (%.4f, %.4f) %8.3f\n", stage, p, med[end], lo[end], hi[end], eff[end])
+            @printf(
+                "%-15s %6d %10.4f (%.4f, %.4f) %8.3f\n",
+                stage,
+                p,
+                med[end],
+                lo[end],
+                hi[end],
+                eff[end]
+            )
         end
         color, marker = COLORS[k], MARKERS[k]
         rangebars!(ax[1], n, lo, hi; color, whiskerwidth = 8)
@@ -462,7 +477,11 @@ function main(args)
             ("b10_stages_8192_daint_gh200.txt", "stages_8192.png"),
         )
             f = joinpath(BENCHDIR, b)
-            isfile(f) && plot_stages(joinpath(RESULTS, png), read_stages(f); title = "GH200 on daint")
+            isfile(f) && plot_stages(
+                joinpath(RESULTS, png),
+                read_stages(f);
+                title = "GH200 on daint",
+            )
         end
         f = joinpath(BENCHDIR, "b7_cuda_sync_async_daint_gh200.txt")
         if isfile(f)

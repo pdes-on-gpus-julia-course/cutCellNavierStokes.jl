@@ -114,7 +114,7 @@ end
     end
 
     # waiting or not for each kernel must give identical bits, with and without hiding
-    @testset "asynchronous kernel launches, layout $dimx × $dimy" for (dimx, dimy) in LAYOUTS
+    @testset "async kernel launches, layout $dimx × $dimy" for (dimx, dimy) in LAYOUTS
         case = (; potential = cylinder(0.3, 0.2, 1.5), nx = 160, ny = 40, nt = 5)
         for hide_comm in (true, false)
             r_async = navier_stokes_2d(; case..., quiet..., dimx, dimy, hide_comm)

@@ -29,7 +29,8 @@ function provenance()
     dir = dirname(@__DIR__)
     commit = try
         c = readchomp(`git -C $dir rev-parse --short=12 HEAD`)
-        dirty = !isempty(readchomp(`git -C $dir status --porcelain --untracked-files=no`))
+        dirty =
+            !isempty(readchomp(`git -C $dir status --porcelain --untracked-files=no`))
         dirty ? c * "+changes" : c
     catch
         "unknown"

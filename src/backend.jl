@@ -34,10 +34,12 @@ const SYNC_KERNELS = Ref(false)
 # only needed before halo exchanges (sync_before_exchange) and host reads (copies wait).
 # memopt and swap_double_buffers are off: they make the solver loop type-unstable.
 macro launch(ranges, kernelcall)
-    return esc(quote
-        @parallel_async memopt = false swap_double_buffers = false $ranges $kernelcall
-        SYNC_KERNELS[] && @synchronize()
-    end)
+    return esc(
+        quote
+            @parallel_async memopt = false swap_double_buffers = false $ranges $kernelcall
+            SYNC_KERNELS[] && @synchronize()
+        end,
+    )
 end
 
 # Halo exchanges run on their own streams, so queued kernels must finish first.
