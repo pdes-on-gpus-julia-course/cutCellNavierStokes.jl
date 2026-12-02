@@ -1,4 +1,4 @@
-# Running on daint
+# Running on a cluster (daint)
 
 The tests and benchmarks run on the GH200 nodes of CSCS daint with the CUDA backend. The job scripts are in [scripts](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/tree/main/scripts).
 

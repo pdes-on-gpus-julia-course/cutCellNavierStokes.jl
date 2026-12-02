@@ -28,7 +28,7 @@ makedocs(;
         # the colours, fonts and layout are in assets/brand.css
         assets = [
             asset(
-                "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap";
+                "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
                 class = :css,
             ),
             "assets/favicon.ico",
@@ -39,14 +39,17 @@ makedocs(;
     # each section has its own colour in assets/brand.css, matched by its position here
     pages = [
         "Home" => "index.md",
-        "Guide" => ["Usage" => "usage.md", "Backends and MPI" => "backends.md"],
-        "Science" => [
-            "Method" => "method.md",
+        "Guide" => [
+            "Usage" => "usage.md",
             "Examples" => "examples.md",
-            "Onset of vortex shedding" => "shedding.md",
+            "Backends and MPI" => "backends.md",
         ],
-        "HPC" => ["Performance" => "performance.md", "Running on daint" => "daint.md"],
-        "Reference" => ["Development" => "development.md", "API reference" => "api.md"],
+        "Theory" => ["Method" => "method.md", "Onset of vortex shedding" => "shedding.md"],
+        "HPC" => [
+            "Performance" => "performance.md",
+            "Running on a cluster (daint)" => "daint.md",
+        ],
+        "Reference" => ["API reference" => "api.md", "Development" => "development.md"],
     ],
     checkdocs = :exports,
     # ParallelStencil generates a documented `Data` module inside the package, which does

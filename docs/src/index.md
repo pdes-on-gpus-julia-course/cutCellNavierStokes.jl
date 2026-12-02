@@ -2,18 +2,12 @@
 
 ```@raw html
 <div class="ccns-hero">
-  <img class="ccns-hero-mark" src="assets/logo.svg" alt="CutCellNavierStokes.jl logo"/>
   <div>
     <p class="ccns-hero-title">CutCellNavierStokes.jl</p>
-    <p class="ccns-hero-tagline">Accelerated fluid simulations for everyone</p>
     <p class="ccns-hero-text">2D incompressible flow past rigid bodies in a channel, on CPU threads, on one Nvidia GPU, or on many GPUs with MPI, from the same code.</p>
-    <div class="ccns-hero-actions">
-      <a class="ccns-btn ccns-btn-primary" href="#Quick-start">Get started</a>
-      <a class="ccns-btn" href="https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl">View on GitHub</a>
-    </div>
+    <p class="ccns-hero-links"><a href="#Installation">Installation</a><a href="#Quick-start">Quick start</a><a href="https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl">Source on GitHub</a></p>
   </div>
 </div>
-
 ```
 
 ![Flow past a cylinder: velocity magnitude, vorticity and pressure](assets/results/navier_stokes_2d.gif)
@@ -56,16 +50,16 @@ r.Vx, r.Vy, r.P
 ```
 
 - [Usage](usage.md): keywords, returned fields and how to build bodies
+- [Examples](examples.md): more bodies and a check against an analytical solution
 - [Backends and MPI](backends.md): switching to the GPU and running on several processes
 
 ```@raw html
 </div>
-<div class="ccns-index-col is-science">
-<p class="ccns-index-label">Science</p>
+<div class="ccns-index-col is-theory">
+<p class="ccns-index-label">Theory</p>
 ```
 
 - [Method](method.md): the equations and the numerical scheme
-- [Examples](examples.md): more bodies and a check against an analytical solution
 - [Onset of vortex shedding](shedding.md): the Reynolds number at which the wake starts to oscillate
 
 ```@raw html
@@ -75,7 +69,7 @@ r.Vx, r.Vy, r.P
 ```
 
 - [Performance](performance.md): benchmarks on CPU and GPU, weak scaling on up to 16 GPUs
-- [Running on daint](daint.md): setup and job scripts for the CSCS cluster
+- [Running on a cluster (daint)](daint.md): setup and job scripts for the CSCS cluster
 
 ```@raw html
 </div>
@@ -83,12 +77,27 @@ r.Vx, r.Vy, r.P
 <p class="ccns-index-label">Reference</p>
 ```
 
-- [Development](development.md): code layout, tests and building these pages
 - [API reference](api.md): all docstrings
+- [Development](development.md): code layout, tests and building these pages
 
 ```@raw html
 </div>
 </div>
 ```
 
-This package is a final project of the ETH Zurich course *Solving partial differential equations in parallel on GPUs* (101-0250-01L).
+## Authors and citation
+
+CutCellNavierStokes.jl is written by Clemens Herfarth ([@CHerfarth](https://github.com/CHerfarth)) and Henry Schrader ([@henry-schrader](https://github.com/henry-schrader)) as the final project of the ETH Zurich course *Solving partial differential equations in parallel on GPUs* (101-0250-01L). It builds on [ParallelStencil.jl](https://github.com/omlins/ParallelStencil.jl) and [ImplicitGlobalGrid.jl](https://github.com/eth-cscs/ImplicitGlobalGrid.jl), and is released under the MIT license.
+
+If you use it in your work, please cite it as
+
+```bibtex
+@software{CutCellNavierStokes,
+  author = {Herfarth, Clemens and Schrader, Henry},
+  title  = {{CutCellNavierStokes.jl}: 2D incompressible flow with cut cells on CPUs and GPUs},
+  year   = {2026},
+  url    = {https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl},
+}
+```
+
+and, for the cut-cell method, Batty et al. (2007), listed under [References](method.md#References) on the Method page.

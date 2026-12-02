@@ -67,12 +67,12 @@ The pages use the colours of the README banner. The styling is in `docs/src/asse
 
 | Colour | Hex       | Used for                                    |
 |:------ |:--------- |:------------------------------------------- |
-| Navy   | `#03045e` | headings, the body in the logo, hero        |
+| Navy   | `#03045e` | headings, the body in the logo              |
 | Ocean  | `#0077b6` | links, primary colour, the Guide section    |
-| Cyan   | `#00b4d8` | accents, middle of the gradient             |
-| Teal   | `#2ec4b6` | end of the gradient, the Science section    |
+| Cyan   | `#00b4d8` | middle of the gradient in the logo          |
+| Teal   | `#2ec4b6` | end of the gradient, the Theory section     |
 | Amber  | `#f4a261` | the HPC section, warnings                   |
-| Indigo | `#6c63ff` | the Reference section, docstrings           |
+| Indigo | `#6c63ff` | the Reference section                       |
 | Coral  | `#e76f51` | danger notes                                |
 
-The brand gradient runs from ocean over cyan to teal. Each sidebar section has its own colour, which also marks the title, the top bar and the active menu entry of its pages. The colours are matched by the position of the section in `pages` in `docs/make.jl`, so a new section also needs a line in `brand.css`. Text in the section colours uses darker shades in the light theme, so that all text meets the WCAG AA contrast of 4.5 : 1.
+The brand gradient runs from ocean over cyan to teal and appears only in the logo and the README banner; the pages themselves use flat colours, no shadows and small radii. Each sidebar section has its own colour, which marks the section label and the active entry in the sidebar, the bar under the title of its pages, the section name in the top bar and its column on the home page. The colours are matched by the position of the section in `pages` in `docs/make.jl`, so a new section also needs a line in `brand.css`. Text in the section colours uses darker shades in the light theme, so that all text meets the WCAG AA contrast of 4.5 : 1.
