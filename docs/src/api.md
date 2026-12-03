@@ -20,6 +20,8 @@ body_intersection
 complement
 ball
 gear
+monster
+tie_fighter
 ```
 
 ## Backend

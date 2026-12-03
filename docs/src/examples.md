@@ -1,5 +1,7 @@
 # Examples
 
+For 3D cases, the level-set functions were adapted from [the SDF explorer dataset](https://tovacinni.github.io/sdf-explorer/).
+
 ## Flow past different bodies
 
 All three cases use the default channel (20 × 10, ``\eta = 10^{-3}``, 256 × 128 cells, 5000 time steps). Each body is centred at ``y = 0.05``, slightly off the centreline. A perfectly centred body would keep the flow symmetric for a long time; the small offset lets the vortex shedding start early.
@@ -34,19 +36,43 @@ navier_stokes_3d(; potential = ball(-5.0, 0.05, 0.05, 1.0))
 
 ![Flow past a ball in 3D](assets/results/navier_stokes_3d_ball.gif)
 
-This animation is a high-fidelity run on 16 GPUs of daint (512 × 256 × 256 cells, 20000 time steps, a frame every 80), rendered in ParaView. It shows the speed on a diagonal slice through the duct and streamtubes started just upstream of the ball, which wind up in its wake. [High-fidelity 3D videos](@ref) describes the jobs.
+This animation is a high-fidelity run on 8 GPUs of daint (512 × 256 × 256 cells, 10000 time steps, a frame every 80), rendered in ParaView. It shows the speed on a diagonal slice through the duct and streamtubes started just upstream of the ball, which wind up in its wake. [High-fidelity 3D videos](@ref) describes the jobs.
 
 ## Flow past a gear in 3D
 
 A body that is not smooth: a gear with its teeth and holes facing the flow, at the same place as the ball,
 
 ```julia
-navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 1.25; axis = :x))
+navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 3.0; axis = :x))
 ```
 
 ![Flow past a gear in 3D](assets/results/navier_stokes_3d_gear.gif)
 
-This animation comes from the same kind of run as the ball (16 GPUs, 512 × 256 × 256 cells, 20000 time steps, a frame every 80) and is rendered with the same ParaView state.
+This animation comes from the same kind of run as the ball (8 GPUs, 512 × 256 × 256 cells, 10000 time steps, a frame every 80) and is rendered with the same ParaView state.
+
+## Flow past a Mike Wazowski (Pixar) in 3D
+
+A body with fine features (horns, fingers, toes and an open mouth): a monster standing upright along y and facing the inflow, at the same place as the ball,
+
+```julia
+navier_stokes_3d(; potential = monster(-5.0, 0.05, 0.05, 4.0))
+```
+
+Resolving its fingers needs a fine grid: at `s = 1.5` they are about 0.06 thick.
+
+![Flow past a monster in 3D](assets/results/navier_stokes_3d_mike.gif)
+
+## Flow past a TIE fighter in 3D
+
+A body with thin plates: a TIE fighter (port of the shader by Nimitz) flying into the inflow, with its hexagonal wings upright along y and edge-on to the flow, at the same place as the ball,
+
+```julia
+navier_stokes_3d(; potential = tie_fighter(-5.0, 0.05, 0.05, 3.5))
+```
+
+Its wing plates are about 0.1 thick at `s = 3.5`, so they need the fine grid of the video runs.
+
+![Flow past TIE fighter in 3D](assets/results/navier_stokes_3d_tie.gif)
 
 [Reproducing the example videos](@ref) lists the commands behind every animation on this page.
 
