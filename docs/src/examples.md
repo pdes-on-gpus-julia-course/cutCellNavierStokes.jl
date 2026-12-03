@@ -1,5 +1,7 @@
 # Examples
 
+For 3D cases, the level-set functions were adapted from [the SDF explorer dataset](https://tovacinni.github.io/sdf-explorer/).
+
 ## Flow past different bodies
 
 All three cases use the default channel (20 × 10, ``\eta = 10^{-3}``, 256 × 128 cells, 5000 time steps). Each body is centred at ``y = 0.05``, slightly off the centreline. A perfectly centred body would keep the flow symmetric for a long time; the small offset lets the vortex shedding start early.
