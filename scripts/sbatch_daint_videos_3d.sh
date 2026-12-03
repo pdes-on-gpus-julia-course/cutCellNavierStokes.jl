@@ -4,13 +4,13 @@
 #SBATCH --output=cutcell.%j.o
 #SBATCH --error=cutcell.%j.e
 #SBATCH --time=24:00:00
-#SBATCH --nodes=4
+#SBATCH --nodes=2
 #SBATCH --ntasks-per-node=4
 #SBATCH --gpus-per-task=1
 #SBATCH --uenv-passthrough=ignore # allow submitting from inside a uenv session; srun below loads its own uenv
 
 # Simulation stage of the high-fidelity 3D videos (scripts/generate_videos_3d.jl): one case
-# on 16 GH200 of 4 daint nodes (one MPI process per GPU, layout 4 × 2 × 2), 512 × 256 × 256
+# on 16 GH200 of 4 daint nodes (one MPI process per GPU), 512 × 256 × 256
 # cells, 20000 time steps, a frame every 80. Submitted from the repository root, one job per
 # case, followed by the one-node rendering job scripts/sbatch_daint_render_3d.sh:
 #
@@ -23,7 +23,7 @@
 # LocalPreferences.toml (CUDA, see "Running on daint" in the documentation).
 
 if [[ $# -lt 1 ]]; then
-    echo "usage: sbatch scripts/sbatch_daint_videos_3d.sh ball|gear [options]"
+    echo "usage: sbatch scripts/sbatch_daint_videos_3d.sh ball|gear|mike [options]"
     exit 1
 fi
 case_name=$1

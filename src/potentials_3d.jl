@@ -73,8 +73,8 @@ end
 """
     monster(xi, yi, zi, s)
 
-Mike (from Monsters Inc., Pixar) standing upright along `z` and facing upstream (`-x`), with the centre of its
-bounding box at `(xi, yi, zi)` and half its height `s`; it is `1.42s` wide (in `y`) and
+Mike (from Monsters Inc., Pixar) standing upright along `y` and facing upstream (`-x`), with the centre of its
+bounding box at `(xi, yi, zi)` and half its height `s`; it is `1.42s` wide (in `z`) and
 `1.13s` deep (in `x`).
 
 A port of the signed distance function of the monster by Inigo Quilez
@@ -89,7 +89,7 @@ function monster(xi, yi, zi, s)
     k = half_height / s
     function potential(x, y, z)
         # shader's frame: up along y, the face towards +z, mirror symmetric in x
-        px, py, pz = k * (y - yi), k * (z - zi) + centre, -k * (x - xi)
+        px, py, pz = k * (z - zi), k * (y - yi) + centre, -k * (x - xi)
         far = hypot(px, py - centre, pz) - 2.2
         far > 0.5 && return far / k
         return monster_distance(px, py, pz) / k

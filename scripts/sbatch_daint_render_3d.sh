@@ -26,7 +26,7 @@
 # another one with PARAVIEW_UENV=<uenv>.
 
 if [[ $# -lt 1 ]]; then
-    echo "usage: sbatch scripts/sbatch_daint_render_3d.sh ball|gear [--outroot=<dir>]"
+    echo "usage: sbatch scripts/sbatch_daint_render_3d.sh ball|gear|mike [--outroot=<dir>]"
     exit 1
 fi
 case_name=$1
@@ -48,7 +48,6 @@ set -euo pipefail
 rm -rf "$frames"
 mkdir -p "$frames"
 
-# EGL lists all four GPUs of the node; spread the tasks over them by node-local rank.
 srun --uenv="${PARAVIEW_UENV:-paraview}" --view=default \
     bash -c 'export VTK_DEFAULT_EGL_DEVICE_INDEX=$((SLURM_LOCALID % 4)); exec pvbatch --no-mpi "$@"' \
     pvbatch scripts/make_video_3d.py -d "$data" -o "$frames"

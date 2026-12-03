@@ -44,21 +44,21 @@ end
             @test g(10.0, 2.0, 3.0) > 0 && g(1.0, -9.0, 3.0) > 0
         end
         @test_throws ArgumentError gear(0.0, 0.0, 0.0, 1.0; axis = :w)
-        # the monster: upright along z, mirror symmetric in y, filling its bounding box
+        # the monster: upright along y, mirror symmetric in z, filling its bounding box
         m = monster(1.0, 2.0, 3.0, 2.0)
-        @test m(1.0, 2.0, 3.5) < 0                              # body
-        @test m(0.4, 2.3, 3.1) > 0                              # open mouth, upstream
-        @test m(1.0, 2.0, 1.4) > 0                              # between the legs
-        @test m(-5.0, 2.0, 3.0) > 0 && m(1.0, 2.0, 30.0) > 0
-        for p in ((0.7, 2.31, 3.4), (1.2, 1.1, 1.3), (0.2, 2.9, 4.8))
+        @test m(1.0, 2.5, 3.0) < 0                              # body
+        @test m(0.4, 2.1, 3.3) > 0                              # open mouth, upstream
+        @test m(1.0, 0.4, 3.0) > 0                              # between the legs
+        @test m(-5.0, 2.0, 3.0) > 0 && m(1.0, 30.0, 3.0) > 0
+        for p in ((0.7, 2.4, 3.31), (1.2, 0.3, 2.1), (0.2, 3.8, 3.9))
             x, y, z = p
-            @test m(x, y, z) ≈ m(x, 4.0 - y, z)
+            @test m(x, y, z) ≈ m(x, y, 6.0 - z)
         end
-        # height 2s (in z), width 1.42s (in y)
+        # height 2s (in y), width 1.42s (in z)
         r = range(-2.5, 2.5, 101)
         solid = [(x, y, z) for x in r, y in r, z in r if m(1.0 + x, 2.0 + y, 3.0 + z) <= 0]
-        @test all(isapprox.(extrema(last.(solid)), (-2.0, 2.0); atol = 0.05))
-        @test all(isapprox.(extrema(p -> p[2], solid), (-1.42, 1.42); atol = 0.05))
+        @test all(isapprox.(extrema(p -> p[2], solid), (-2.0, 2.0); atol = 0.05))
+        @test all(isapprox.(extrema(last.(solid)), (-1.42, 1.42); atol = 0.05))
         # the combinators of potentials_2d.jl take any number of coordinates
         u = body_union(ball(-1.0, 0.0, 0.0, 0.5), ball(1.0, 0.0, 0.0, 0.5))
         @test u(-1.0, 0.0, 0.0) < 0 && u(1.0, 0.1, -0.1) < 0 && u(0.0, 0.0, 0.0) > 0
