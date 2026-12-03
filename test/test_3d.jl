@@ -367,4 +367,16 @@ end
             end
         end
     end
+
+    # waiting or not for each kernel must give identical bits (checks the GPU path)
+    @testset "asynchronous kernel launches" begin
+        case = (; REF_CASES_3D.ball..., quiet...)
+        r_async = navier_stokes_3d(; case..., sync_kernels = false)
+        r_sync = navier_stokes_3d(; case..., sync_kernels = true)
+        for name in REF_FIELDS_3D
+            @test getfield(r_async, name) == getfield(r_sync, name)
+        end
+        @test r_async.t == r_sync.t
+        @test !CutCellNavierStokes.SYNC_KERNELS[]
+    end
 end
