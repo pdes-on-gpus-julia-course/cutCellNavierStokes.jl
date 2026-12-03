@@ -34,7 +34,19 @@ navier_stokes_3d(; potential = ball(-5.0, 0.05, 0.05, 1.0))
 
 ![Flow past a ball in 3D](assets/results/navier_stokes_3d_ball.gif)
 
-The animation comes from the 3D job on daint, with a frame every 100 of the 5000 time steps, rendered in ParaView. It shows the speed on a diagonal slice through the duct and streamtubes started just upstream of the ball, which wind up in its wake. [Running on daint](@ref) describes the job and how to turn its output into a video.
+The animation comes from the 3D job on daint, with a frame every 100 of the 5000 time steps, rendered in ParaView. It shows the speed on a diagonal slice through the duct and streamtubes started just upstream of the ball, which wind up in its wake. [3D run for ParaView](@ref) describes the job and how to turn its output into a video.
+
+## Flow past a gear in 3D
+
+A body that is not smooth: a gear with its teeth and holes facing the flow, at the same place as the ball,
+
+```julia
+navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 1.25; axis = :x))
+```
+
+![Flow past a gear in 3D](assets/results/navier_stokes_3d_gear.gif)
+
+This animation is a high-fidelity run on 16 GPUs of daint (512 × 256 × 256 cells, a frame every 80 time steps), rendered with the same ParaView state as the ball. [High-fidelity 3D videos](@ref) describes the jobs.
 
 ## Checking against an exact solution
 
