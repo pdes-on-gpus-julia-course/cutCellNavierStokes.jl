@@ -43,6 +43,7 @@ function rectangle(xi, yi, wx, wy)
         dy = abs(y - yi) - wy / 2
         return hypot(max(dx, 0), max(dy, 0)) + min(max(dx, dy), 0)
     end
+
     return potential
 end
 
@@ -57,10 +58,12 @@ function triangle(x1, y1, x2, y2, x3, y3)
     if (x2 - x1) * (y3 - y1) - (x3 - x1) * (y2 - y1) < 0
         x2, y2, x3, y3 = x3, y3, x2, y2
     end
+
     edges = ((x1, y1, x2, y2), (x2, y2, x3, y3), (x3, y3, x1, y1))
     edge_distance((ax, ay, bx, by), x, y) =
         ((by - ay) * (x - ax) + (ax - bx) * (y - ay)) / hypot(bx - ax, by - ay)
     potential(x, y) = maximum(e -> edge_distance(e, x, y), edges)
+
     return potential
 end
 

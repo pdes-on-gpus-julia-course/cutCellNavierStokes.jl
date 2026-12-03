@@ -6,7 +6,8 @@
 # Without arguments the committed results in docs/benchmarks are plotted into results/:
 # benchmark_cpu_baseline.png (b0), benchmark_threads.png (b1, with the baseline as a
 # reference), benchmark_gh200.png (b3, with the baseline and the 8-thread run of b1 as
-# references), weak_scaling_time.png and weak_scaling_efficiency.png (b2).
+# references), weak_scaling_time.png and weak_scaling_efficiency.png (b2),
+# benchmark_gh200_async.png (b7), stages_4096.png (b8) and stages_8192.png (b10).
 #
 # With arguments the FILEs are plotted into PNG. Two kinds of files are recognised:
 #
@@ -97,6 +98,8 @@ function read_benchmark(file)
                     (n == "1" ? "" : "s") *
                     (k == "0" ? "" : " + $k interactive")
             end
+        elseif startswith(l, "sync_kernels = ")
+            run.label[] *= endswith(l, "true") ? ", wait for every kernel" : ", no waits"
         elseif startswith(l, "Julia ") && isempty(run.hw[])
             parts = split(l, ", ")
             length(parts) >= 3 && (run.hw[] = parts[2])
@@ -327,6 +330,102 @@ function plot_weak_scaling(outbase, runs; title)
     save_figure(outbase * "_efficiency.png", fig)
 end
 
+# ---------------------------------------------------------------- optimisation stages
+
+const STAGES = ["sync-exposed", "sync-hidden", "async-exposed", "async-hidden"]
+const STAGE_LABELS = Dict(
+    "sync-exposed" => "wait for every kernel, exchange exposed",
+    "sync-hidden" => "wait for every kernel, exchange hidden",
+    "async-exposed" => "no waits, exchange exposed",
+    "async-hidden" => "no waits, exchange hidden",
+)
+
+# raw times of scripts/sbatch_daint_stages.sh collected in one file, one line per run:
+# stage job procs dimx dimy nx_l ny_l t_it t_out (seconds)
+function read_stages(file)
+    rows = []
+    for line in readlines(file)
+        l = strip(line)
+        (isempty(l) || startswith(l, "#")) && continue
+        f = split(l)
+        procs, dimx, dimy, nx_l, ny_l = parse.(Int, f[3:7])
+        t_it, t_out = parse.(Float64, f[8:9])
+        push!(
+            rows,
+            (; stage = f[1], job = f[2], procs, dimx, dimy, nx_l, ny_l, t_it, t_out),
+        )
+    end
+    return rows
+end
+
+median_(x) = (y = sort(x); n = length(y); isodd(n) ? y[(n+1)÷2] : (y[n÷2] + y[n÷2+1]) / 2)
+
+# t_it and its weak-scaling efficiency per stage: median over the jobs, bars from the
+# fastest to the slowest job
+function plot_stages(outfile, rows; title)
+    nx_l, ny_l = only(unique((r.nx_l, r.ny_l) for r in rows))
+    xs = sort(unique(r.procs for r in rows))
+    layout(n) =
+        (r = rows[findfirst(r -> r.procs == n, rows)]; "$n\n($(r.dimx) × $(r.dimy))")
+    njobs = length(unique(r.job for r in rows))
+    fig = Figure(size = (1100, 470))
+    Label(
+        fig[0, 1:2],
+        "$title, block $nx_l × $ny_l per GPU, $njobs job(s)";
+        fontsize = 18,
+        font = :bold,
+    )
+    ax = [
+        Axis(
+            fig[1, i];
+            xscale = log2,
+            xticks = (xs, layout.(xs)),
+            xlabel = "GPUs (layout)",
+            ylabel,
+            title = t,
+            limits = ((xs[1] / 1.4, xs[end] * 1.4), nothing),
+        ) for (i, (ylabel, t)) in enumerate([
+            ("t_it [ms]", "time per pressure iteration"),
+            ("t_it(1) / t_it(N)", "weak-scaling efficiency"),
+        ])
+    ]
+    println("stages, block $(nx_l)x$(ny_l), median (min, max) over $njobs job(s)")
+    @printf("%-15s %6s %24s %8s\n", "stage", "procs", "t_it [ms]", "eff")
+    for (k, stage) in enumerate(STAGES)
+        sr = filter(r -> r.stage == stage, rows)
+        isempty(sr) && continue
+        ref = median_([r.t_it for r in sr if r.procs == 1])
+        n, med, lo, hi, eff = Int[], Float64[], Float64[], Float64[], Float64[]
+        for p in xs
+            t = [1e3 * r.t_it for r in sr if r.procs == p]
+            isempty(t) && continue
+            push!(n, p)
+            push!(med, median_(t))
+            push!(lo, minimum(t))
+            push!(hi, maximum(t))
+            push!(eff, 1e3 * ref / med[end])
+            @printf(
+                "%-15s %6d %10.4f (%.4f, %.4f) %8.3f\n",
+                stage,
+                p,
+                med[end],
+                lo[end],
+                hi[end],
+                eff[end]
+            )
+        end
+        color, marker = COLORS[k], MARKERS[k]
+        rangebars!(ax[1], n, lo, hi; color, whiskerwidth = 8)
+        series!(ax[1], n, med; label = STAGE_LABELS[stage], color, marker)
+        series!(ax[2], n, eff; label = STAGE_LABELS[stage], color, marker)
+    end
+    ylims!(ax[1], 0, nothing)
+    hlines!(ax[2], 1.0; color = :gray, linestyle = :dash)
+    ylims!(ax[2], 0, 1.1)
+    Legend(fig[2, 1:2], ax[1]; orientation = :horizontal, nbanks = 2, framevisible = false)
+    save_figure(outfile, fig)
+end
+
 # ---------------------------------------------------------------- main
 
 function main(args)
@@ -372,6 +471,28 @@ function main(args)
         )
         b2 = read_weak_scaling(joinpath(BENCHDIR, "b2_weak_scaling_daint_gh200.txt"))
         plot_weak_scaling(joinpath(RESULTS, "weak_scaling"), b2; title = "GH200 on daint")
+        # optimisation stages (b7, b8, b10)
+        for (b, png) in (
+            ("b8_stages_4096_daint_gh200.txt", "stages_4096.png"),
+            ("b10_stages_8192_daint_gh200.txt", "stages_8192.png"),
+        )
+            f = joinpath(BENCHDIR, b)
+            isfile(f) && plot_stages(
+                joinpath(RESULTS, png),
+                read_stages(f);
+                title = "GH200 on daint",
+            )
+        end
+        f = joinpath(BENCHDIR, "b7_cuda_sync_async_daint_gh200.txt")
+        if isfile(f)
+            b7 = read_benchmark(f)
+            print_benchmark("b7", b7)
+            plot_benchmark(
+                joinpath(RESULTS, "benchmark_gh200_async.png"),
+                b7;
+                title = "CUDA backend, kernel launches, " * benchmark_title(b7, nothing),
+            )
+        end
         return
     end
 

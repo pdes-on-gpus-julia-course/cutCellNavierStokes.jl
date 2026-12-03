@@ -15,6 +15,7 @@ interval at most once, which holds as long as the grid is fine compared to the b
 function segment_fraction(p; nsub = 8)
     frac = 0.0
     s0, f0 = 0.0, p(0.0)
+
     for k = 1:nsub
         s1 = k / nsub
         f1 = p(s1)
@@ -36,6 +37,7 @@ function segment_fraction(p; nsub = 8)
         end
         s0, f0 = s1, f1
     end
+
     return frac
 end
 
@@ -57,8 +59,10 @@ function get_omega_2d(nx, ny, xv, yv, potential, bottom = true, top = true)
     omega_y = [
         face_fraction_2d(potential, xv[i], yv[j], xv[i+1], yv[j]) for i = 1:nx, j = 1:(ny+1)
     ]
+
     bottom && (@. omega_y[:, 1] = 0)
     top && (@. omega_y[:, end] = 0)
+
     return omega_x, omega_y
 end
 
@@ -68,10 +72,12 @@ end
 @views function preconditioner_2d(omega_x, omega_y, dx, dy)
     nx, ny = size(omega_y, 1), size(omega_x, 2)
     QP = zeros(nx, ny)
+
     @. QP =
         (omega_x[1:(end-1), :] + omega_x[2:end, :]) / dx^2 +
         (omega_y[:, 1:(end-1)] + omega_y[:, 2:end]) / dy^2
     @. QP = ifelse(QP > 0, inv(QP), 0.0)
+
     return QP
 end
 
@@ -79,9 +85,11 @@ end
 # their copies on the device (omega_x_d, omega_y_d) and the preconditioner on the device (QP)
 function cut_cell_operators_2d(grid, potential)
     (; nx, ny, dx, dy, xv, yv, bottom, top) = grid
+
     omega_x, omega_y = get_omega_2d(nx, ny, xv, yv, potential, bottom, top)
     QP = Data.Array(preconditioner_2d(omega_x, omega_y, dx, dy))
     omega_x_d = Data.Array(omega_x)
     omega_y_d = Data.Array(omega_y)
+
     return (; omega_x, omega_y, omega_x_d, omega_y_d, QP)
 end

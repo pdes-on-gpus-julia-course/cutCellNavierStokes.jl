@@ -24,6 +24,7 @@ end
     h.t[it] = t
     Q = inlet ? dy * sum(ops.omega_x_d[1, :] .* F.Vx[2, 2:(ny+1)]) : 0.0
     h.Q[it] = global_sum(Q, comm)
+
     for (k, cell) in enumerate(h.cells)
         Vx = Vy = 0.0
         if cell !== nothing
@@ -34,5 +35,6 @@ end
         h.Vx[it, k] = global_sum(Vx, comm)
         h.Vy[it, k] = global_sum(Vy, comm)
     end
+
     return
 end

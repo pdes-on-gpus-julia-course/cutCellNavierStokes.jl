@@ -35,6 +35,8 @@ Parallelisation:
 - `dimx = 0`, `dimy = 0`, `dimz = 0`: number of MPI processes in x, y and z. With `0` the
   layout is chosen by `MPI_Dims_create`. `nx`, `ny` and `nz` must be divisible by `dimx`,
   `dimy` and `dimz`.
+- `sync_kernels = false`: wait for every kernel before launching the next. Same results,
+  slower on the GPU; kept to reproduce earlier timings. No effect with Threads.
 
 Output:
 - `do_vis = true`: write the fields as VTK files for ParaView: pressure `P`, velocity `V`
@@ -87,6 +89,7 @@ function navier_stokes_3d(;
     dimx = 0,
     dimy = 0,
     dimz = 0,
+    sync_kernels = false,
     # output
     do_vis = true,
     nvis = 100,
@@ -95,17 +98,23 @@ function navier_stokes_3d(;
 )
     Pin = Pout + f * lx   # inlet pressure
     dec = init_decomposition_3d(nx, ny, nz; dimx, dimy, dimz)
+
+    sync_before = SYNC_KERNELS[]
+    SYNC_KERNELS[] = sync_kernels
+
     try
         grid = make_grid_3d(lx, ly, lz, nx, ny, nz, dec)
         ops = cut_cell_operators_3d(grid, potential)
         F = init_fields_3d(grid, Pin, Pout)
         out = do_vis ? init_vis_3d(grid, potential, outdir) : nothing
+
         beta = 0.8
         t = 0.0
         for it = 1:nt
             delta_t = time_step(F, grid, eta, f)
             diffuse!(F, grid, delta_t, eta)
             advect!(F, grid, delta_t)
+
             beta = solve_pressure!(
                 F,
                 ops,
@@ -120,22 +129,27 @@ function navier_stokes_3d(;
                 ndrel,
                 verbose,
             )
+
             project!(F, ops, grid, delta_t)
             t += delta_t
             flux_divergence!(F, ops, grid)
+
             verbose && print_step(it, t, delta_t, F, grid)
             if do_vis && (it % nvis == 0 || it == nt)
                 record_frame!(out, F, grid, t)
             end
         end
+
         # global inner values as plain host arrays on process 0, without the ghost values
         Vx, Vy, Vz, P = gather_fields(F, grid)
         theta = gather_inner(Array(F.theta), grid)
         omega_x = gather_inner(ops.omega_x, grid)
         omega_y = gather_inner(ops.omega_y, grid)
         omega_z = gather_inner(ops.omega_z, grid)
+
         grid.me == 0 || return nothing
         (; xc_g, yc_g, zc_g, xv_g, yv_g, zv_g) = grid
+
         return (;
             Vx,
             Vy,
@@ -154,6 +168,7 @@ function navier_stokes_3d(;
             t,
         )
     finally
+        SYNC_KERNELS[] = sync_before
         finalize_decomposition()
     end
 end

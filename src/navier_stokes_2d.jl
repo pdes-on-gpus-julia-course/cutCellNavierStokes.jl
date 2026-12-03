@@ -38,6 +38,8 @@ Parallelisation:
 - `hide_comm = true`: on the GPU, overlap the halo exchange of the pressure with the
   update of the inner cells (ParallelStencil's `@hide_communication`). Only active with
   several processes and blocks wider than 32 × 4 cells; no effect with Threads.
+- `sync_kernels = false`: wait for every kernel before launching the next. Same results,
+  slower on the GPU; kept to reproduce earlier timings. No effect with Threads.
 
 Output:
 - `do_vis = true`: record an animation of velocity magnitude, vorticity and pressure.
@@ -90,6 +92,7 @@ function navier_stokes_2d(;
     dimx = 0,
     dimy = 0,
     hide_comm = true,
+    sync_kernels = false,
     # output
     do_vis = true,
     verbose = true,
@@ -98,18 +101,24 @@ function navier_stokes_2d(;
 )
     Pin = Pout + f * lx   # inlet pressure
     dec = init_decomposition_2d(nx, ny; dimx, dimy)
+
+    sync_before = SYNC_KERNELS[]
+    SYNC_KERNELS[] = sync_kernels
+
     try
         grid = make_grid_2d(lx, ly, nx, ny, dec)
         ops = cut_cell_operators_2d(grid, potential)
         F = init_fields_2d(grid, Pin, Pout)
         vis = do_vis ? init_vis_2d(grid, F, potential) : nothing
         hist = isempty(probes) ? nothing : init_history_2d(probes, grid, nt)
+
         beta = 0.8
         t = 0.0
         for it = 1:nt
             delta_t = time_step(F, grid, eta, f)
             diffuse!(F, grid, delta_t, eta)
             advect!(F, grid, delta_t)
+
             beta = solve_pressure!(
                 F,
                 ops,
@@ -125,26 +134,33 @@ function navier_stokes_2d(;
                 verbose,
                 hide_comm,
             )
+
             project!(F, ops, grid, delta_t)
             t += delta_t
             flux_divergence!(F, ops, grid)
+
             hist === nothing || record_history_2d!(hist, it, t, F, ops, grid)
             verbose && print_step(it, t, delta_t, F, grid)
             if do_vis && (it % nvis == 0 || it == nt)
                 record_frame!(vis, F, grid)
             end
         end
+
         do_vis && grid.me == 0 && save_animation(vis, outfile)
+
         # global inner values as plain host arrays on process 0, without the ghost values
         Vx, Vy, P = gather_fields(F, grid)
         theta = gather_inner(Array(F.theta), grid)
         omega_x = gather_inner(ops.omega_x, grid)
         omega_y = gather_inner(ops.omega_y, grid)
+
         grid.me == 0 || return nothing
         xc, yc, xv, yv = grid.xc_g, grid.yc_g, grid.xv_g, grid.yv_g
         history = hist === nothing ? nothing : (; hist.t, hist.Q, hist.Vx, hist.Vy)
+
         return (; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t, history)
     finally
+        SYNC_KERNELS[] = sync_before
         finalize_decomposition()
     end
 end

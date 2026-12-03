@@ -12,6 +12,7 @@
                 Vx[size(Vx, 1), iy, iz] = Vx[size(Vx, 1)-1, iy, iz]
             end
         end
+
         if iy <= size(Vy, 2) && iz <= size(Vy, 3)
             if inlet
                 Vy[1, iy, iz] = Vy[2, iy, iz]
@@ -20,6 +21,7 @@
                 Vy[size(Vy, 1), iy, iz] = Vy[size(Vy, 1)-1, iy, iz]
             end
         end
+
         if iy <= size(Vz, 2) && iz <= size(Vz, 3)
             if inlet
                 Vz[1, iy, iz] = Vz[2, iy, iz]
@@ -29,6 +31,7 @@
             end
         end
     end
+
     return
 end
 
@@ -42,6 +45,7 @@ end
                 Vx[ix, size(Vx, 2), iz] = -Vx[ix, size(Vx, 2)-1, iz]
             end
         end
+
         if ix <= size(Vz, 1) && iz <= size(Vz, 3)
             if bottom
                 Vz[ix, 1, iz] = -Vz[ix, 2, iz]
@@ -51,6 +55,7 @@ end
             end
         end
     end
+
     return
 end
 
@@ -64,6 +69,7 @@ end
                 Vx[ix, iy, size(Vx, 3)] = -Vx[ix, iy, size(Vx, 3)-1]
             end
         end
+
         if ix <= size(Vy, 1) && iy <= size(Vy, 2)
             if front
                 Vy[ix, iy, 1] = -Vy[ix, iy, 2]
@@ -73,11 +79,13 @@ end
             end
         end
     end
+
     return
 end
 
 function set_ghost_cells_3d!(Vx, Vy, Vz, grid)
     (; inlet, outlet, bottom, top, front, back) = grid
+
     (inlet || outlet) && @launch (1:size(Vy, 2), 1:size(Vz, 3)) set_ghosts_inlet_outlet_3d!(
         Vx,
         Vy,
@@ -85,6 +93,7 @@ function set_ghost_cells_3d!(Vx, Vy, Vz, grid)
         inlet,
         outlet,
     )
+
     (bottom || top) &&
         @launch (1:size(Vx, 1), 1:size(Vz, 3)) set_ghosts_walls_bottom_top_3d!(
             Vx,
@@ -92,6 +101,7 @@ function set_ghost_cells_3d!(Vx, Vy, Vz, grid)
             bottom,
             top,
         )
+
     (front || back) &&
         @launch (1:size(Vx, 1), 1:size(Vy, 2)) set_ghosts_walls_front_back_3d!(
             Vx,
@@ -99,6 +109,7 @@ function set_ghost_cells_3d!(Vx, Vy, Vz, grid)
             front,
             back,
         )
+
     return
 end
 
@@ -113,10 +124,12 @@ end
         if inlet
             P[1, iy, iz] = 2 * Pin - P[2, iy, iz]
         end
+
         if outlet
             P[size(P, 1), iy, iz] = 2 * Pout - P[size(P, 1)-1, iy, iz]
         end
     end
+
     return
 end
 
@@ -125,10 +138,12 @@ end
         if bottom
             P[ix, 1, iz] = P[ix, 2, iz]
         end
+
         if top
             P[ix, size(P, 2), iz] = P[ix, size(P, 2)-1, iz]
         end
     end
+
     return
 end
 
@@ -137,15 +152,18 @@ end
         if front
             P[ix, iy, 1] = P[ix, iy, 2]
         end
+
         if back
             P[ix, iy, size(P, 3)] = P[ix, iy, size(P, 3)-1]
         end
     end
+
     return
 end
 
 function set_pressure_ghosts_3d!(P, Pin, Pout, grid)
     (; inlet, outlet, bottom, top, front, back) = grid
+
     (inlet || outlet) &&
         @launch (2:(size(P, 2)-1), 2:(size(P, 3)-1)) set_pressure_ghosts_inlet_outlet_3d!(
             P,
@@ -154,18 +172,21 @@ function set_pressure_ghosts_3d!(P, Pin, Pout, grid)
             inlet,
             outlet,
         )
+
     (bottom || top) &&
         @launch (1:size(P, 1), 1:size(P, 3)) set_pressure_ghosts_walls_bottom_top_3d!(
             P,
             bottom,
             top,
         )
+
     (front || back) &&
         @launch (1:size(P, 1), 1:size(P, 2)) set_pressure_ghosts_walls_front_back_3d!(
             P,
             front,
             back,
         )
+
     return
 end
 

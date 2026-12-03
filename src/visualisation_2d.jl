@@ -30,13 +30,17 @@ end
 @views function init_vis_2d(grid, F::Fields2D, potential)
     _, _, P = gather_fields(F, grid)
     grid.me == 0 || return nothing
+
     nx, ny = grid.nx_g, grid.ny_g
     xc, yc, xv, yv = grid.xc_g, grid.yc_g, grid.xv_g, grid.yv_g
+
     # vorticity in the interior vertices and velocity magnitude in cell centres
     vort_z = @zeros(nx-1, ny-1)
     Vc = @zeros(nx, ny)
+
     Vx_h, Vy_h = zeros(nx+3, ny+2), zeros(nx+2, ny+3)
     Vx_d, Vy_d = Data.Array(Vx_h), Data.Array(Vy_h)
+
     fig = Figure(size = (600, 900))
     ax = (
         Axis(fig[1, 1][1, 1]; aspect = DataAspect(), title = "|V|"),
@@ -55,6 +59,7 @@ end
         ),
         heatmap!(ax[3], xc, yc, P; colormap = :roma),
     )
+
     # body outline: zero level of the potential
     phi_c = potential.(xc, yc')
     for i = 1:3
@@ -63,8 +68,10 @@ end
         end
         Colorbar(fig[i, 1][1, 2], plt[i])
     end
+
     display(fig)
     anim = VideoStream(fig)
+
     return (; fig, plt, anim, Vc, vort_z, Vx_h, Vy_h, Vx_d, Vy_d)
 end
 
@@ -73,16 +80,20 @@ end
 @views function record_frame!(vis, F::Fields2D, grid)
     Vx, Vy, P = gather_fields(F, grid)
     grid.me == 0 || return
+
     (; plt, anim, Vc, vort_z, Vx_h, Vy_h, Vx_d, Vy_d) = vis
+
     Vx_h[2:(end-1), 2:(end-1)] .= Vx
     Vy_h[2:(end-1), 2:(end-1)] .= Vy
     copyto!(Vx_d, Vx_h)
     copyto!(Vy_d, Vy_h)
     vis_fields_2d!(Vc, vort_z, Vx_d, Vy_d, grid.dx, grid.dy)
+
     plt[1][3] = Array(Vc)
     plt[2][3] = Array(vort_z)
     plt[3][3] = P
     recordframe!(anim)
+
     return
 end
 

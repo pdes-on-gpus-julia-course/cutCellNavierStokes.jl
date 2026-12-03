@@ -1,0 +1,233 @@
+# Timeline of one pressure iteration in each optimisation stage: Nsight Systems,
+# `sbatch scripts/sbatch_nsys.sh <stage>` (scripts/profile_nsys.jl), 4 GH200 on daint
+# (2 x 2 layout), block 4096 x 4096 per GPU, 2 time steps x 30 pressure iterations recorded.
+# Code at commit 646902d. Jobs: sync-exposed 5513980, sync-hidden 5513981,
+# async-exposed 5513982, async-hidden 5513983 (one node each).
+# sync = wait for every kernel (sync_kernels = true), async = no waits (default);
+# exposed / hidden = halo exchange of the pressure not hidden / hidden (hide_comm).
+# Output of `python3 scripts/nsys_iteration.py nsys_<stage>.<rank>.sqlite` for all four
+# processes; medians in microseconds over the iterations without an MPI collective.
+nsys_sync-exposed.0.sqlite: 52 iterations
+  iteration    1151   kernels 859, idle 292
+    residual!                             198.2
+    flux_y!                               152.0
+    flux_x!                               146.9
+    precondition!                         124.0
+    update_pressure!                      120.4
+    update_search!                        110.0
+    write_d2x!                              2.0
+    read_x2d!                               1.7
+    set_pressure_ghosts_inlet_outlet!       1.6
+    set_pressure_ghosts_walls!              1.5
+  pressure update phase 372: before 11, update_pressure! kernels 120, after 240
+  halo exchange, first to last MPI call 158
+nsys_sync-exposed.1.sqlite: 52 iterations
+  iteration    1150   kernels 856, idle 294
+    residual!                             196.6
+    flux_y!                               151.0
+    flux_x!                               147.1
+    precondition!                         123.8
+    update_pressure!                      120.4
+    update_search!                        110.0
+    write_d2x!                              2.0
+    read_x2d!                               1.7
+    set_pressure_ghosts_inlet_outlet!       1.7
+    set_pressure_ghosts_walls!              1.3
+  pressure update phase 375: before 11, update_pressure! kernels 120, after 244
+  halo exchange, first to last MPI call 165
+nsys_sync-exposed.2.sqlite: 52 iterations
+  iteration    1150   kernels 857, idle 293
+    residual!                             197.3
+    flux_y!                               151.7
+    flux_x!                               146.7
+    precondition!                         123.6
+    update_pressure!                      120.5
+    update_search!                        110.0
+    write_d2x!                              2.0
+    read_x2d!                               1.7
+    set_pressure_ghosts_inlet_outlet!       1.6
+    set_pressure_ghosts_walls!              1.5
+  pressure update phase 375: before 11, update_pressure! kernels 120, after 244
+  halo exchange, first to last MPI call 165
+nsys_sync-exposed.3.sqlite: 52 iterations
+  iteration    1152   kernels 858, idle 295
+    residual!                             197.8
+    flux_y!                               151.1
+    flux_x!                               147.1
+    precondition!                         124.1
+    update_pressure!                      120.4
+    update_search!                        110.0
+    write_d2x!                              2.0
+    read_x2d!                               1.7
+    set_pressure_ghosts_inlet_outlet!       1.7
+    set_pressure_ghosts_walls!              1.3
+  pressure update phase 371: before 11, update_pressure! kernels 120, after 239
+  halo exchange, first to last MPI call 159
+nsys_sync-hidden.0.sqlite: 52 iterations
+  iteration    1124   kernels 870, idle 255
+    residual!                             197.2
+    flux_y!                               151.2
+    flux_x!                               146.6
+    update_pressure!                      128.8
+    precondition!                         123.6
+    update_search!                        110.0
+    write_d2x!                              6.0
+    set_pressure_ghosts_inlet_outlet!       1.9
+    read_x2d!                               1.8
+    set_pressure_ghosts_walls!              1.4
+  pressure update phase 348: before 47, update_pressure! kernels 161, after 140
+  halo exchange, first to last MPI call 179
+nsys_sync-hidden.1.sqlite: 52 iterations
+  iteration    1124   kernels 869, idle 255
+    residual!                             197.2
+    flux_y!                               151.0
+    flux_x!                               147.0
+    update_pressure!                      128.6
+    precondition!                         123.9
+    update_search!                        109.9
+    write_d2x!                              6.0
+    set_pressure_ghosts_inlet_outlet!       2.0
+    read_x2d!                               1.8
+    set_pressure_ghosts_walls!              1.5
+  pressure update phase 349: before 48, update_pressure! kernels 160, after 141
+  halo exchange, first to last MPI call 180
+nsys_sync-hidden.2.sqlite: 52 iterations
+  iteration    1127   kernels 873, idle 254
+    residual!                             197.9
+    flux_y!                               151.3
+    flux_x!                               146.9
+    update_pressure!                      129.5
+    precondition!                         123.9
+    update_search!                        110.0
+    write_d2x!                              6.1
+    read_x2d!                               3.2
+    set_pressure_ghosts_inlet_outlet!       1.9
+    set_pressure_ghosts_walls!              1.5
+  pressure update phase 347: before 51, update_pressure! kernels 161, after 136
+  halo exchange, first to last MPI call 174
+nsys_sync-hidden.3.sqlite: 52 iterations
+  iteration    1125   kernels 871, idle 254
+    residual!                             197.6
+    flux_y!                               150.8
+    flux_x!                               147.0
+    update_pressure!                      129.3
+    precondition!                         123.7
+    update_search!                        109.9
+    write_d2x!                              6.0
+    read_x2d!                               1.9
+    set_pressure_ghosts_inlet_outlet!       1.9
+    set_pressure_ghosts_walls!              1.4
+  pressure update phase 348: before 50, update_pressure! kernels 164, after 133
+  halo exchange, first to last MPI call 167
+nsys_async-exposed.0.sqlite: 52 iterations
+  iteration    1079   kernels 858, idle 221
+    residual!                             198.0
+    flux_y!                               152.1
+    flux_x!                               146.9
+    precondition!                         123.4
+    update_pressure!                      120.6
+    update_search!                        110.1
+    write_d2x!                              2.0
+    read_x2d!                               1.7
+    set_pressure_ghosts_inlet_outlet!       1.7
+    set_pressure_ghosts_walls!              1.5
+  pressure update phase 343: before 1, update_pressure! kernels 121, after 221
+  halo exchange, first to last MPI call 156
+nsys_async-exposed.1.sqlite: 52 iterations
+  iteration    1079   kernels 859, idle 220
+    residual!                             197.6
+    flux_y!                               152.5
+    flux_x!                               147.0
+    precondition!                         123.6
+    update_pressure!                      120.7
+    update_search!                        110.1
+    write_d2x!                              2.0
+    read_x2d!                               1.7
+    set_pressure_ghosts_inlet_outlet!       1.7
+    set_pressure_ghosts_walls!              1.3
+  pressure update phase 342: before 1, update_pressure! kernels 121, after 220
+  halo exchange, first to last MPI call 162
+nsys_async-exposed.2.sqlite: 52 iterations
+  iteration    1079   kernels 863, idle 216
+    residual!                             199.9
+    flux_y!                               153.4
+    flux_x!                               147.5
+    precondition!                         124.3
+    update_pressure!                      120.5
+    update_search!                        110.4
+    write_d2x!                              2.0
+    read_x2d!                               1.7
+    set_pressure_ghosts_inlet_outlet!       1.6
+    set_pressure_ghosts_walls!              1.5
+  pressure update phase 337: before 2, update_pressure! kernels 121, after 215
+  halo exchange, first to last MPI call 150
+nsys_async-exposed.3.sqlite: 52 iterations
+  iteration    1079   kernels 859, idle 219
+    residual!                             198.2
+    flux_y!                               152.4
+    flux_x!                               147.1
+    precondition!                         124.0
+    update_pressure!                      120.8
+    update_search!                        109.8
+    write_d2x!                              2.0
+    read_x2d!                               1.7
+    set_pressure_ghosts_inlet_outlet!       1.6
+    set_pressure_ghosts_walls!              1.2
+  pressure update phase 340: before 2, update_pressure! kernels 121, after 218
+  halo exchange, first to last MPI call 155
+nsys_async-hidden.0.sqlite: 52 iterations
+  iteration    1075   kernels 874, idle 200
+    residual!                             198.8
+    flux_y!                               153.2
+    flux_x!                               146.9
+    update_pressure!                      129.2
+    precondition!                         123.7
+    update_search!                        110.0
+    write_d2x!                              6.2
+    set_pressure_ghosts_inlet_outlet!       2.0
+    read_x2d!                               1.9
+    set_pressure_ghosts_walls!              1.5
+  pressure update phase 335: before 50, update_pressure! kernels 161, after 124
+  halo exchange, first to last MPI call 169
+nsys_async-hidden.1.sqlite: 52 iterations
+  iteration    1072   kernels 871, idle 200
+    residual!                             197.4
+    flux_y!                               151.9
+    flux_x!                               147.1
+    update_pressure!                      128.9
+    precondition!                         123.2
+    update_search!                        109.9
+    write_d2x!                              6.1
+    set_pressure_ghosts_inlet_outlet!       2.0
+    read_x2d!                               1.9
+    set_pressure_ghosts_walls!              1.5
+  pressure update phase 334: before 47, update_pressure! kernels 159, after 128
+  halo exchange, first to last MPI call 180
+nsys_async-hidden.2.sqlite: 52 iterations
+  iteration    1075   kernels 870, idle 205
+    residual!                             197.3
+    flux_y!                               151.7
+    flux_x!                               147.1
+    update_pressure!                      128.7
+    precondition!                         123.5
+    update_search!                        110.2
+    write_d2x!                              6.0
+    set_pressure_ghosts_inlet_outlet!       2.0
+    read_x2d!                               1.8
+    set_pressure_ghosts_walls!              1.5
+  pressure update phase 338: before 50, update_pressure! kernels 159, after 129
+  halo exchange, first to last MPI call 176
+nsys_async-hidden.3.sqlite: 52 iterations
+  iteration    1073   kernels 873, idle 200
+    residual!                             197.9
+    flux_y!                               152.0
+    flux_x!                               147.1
+    update_pressure!                      129.3
+    precondition!                         123.5
+    update_search!                        109.9
+    write_d2x!                              6.2
+    read_x2d!                               3.2
+    set_pressure_ghosts_inlet_outlet!       1.9
+    set_pressure_ghosts_walls!              1.5
+  pressure update phase 334: before 49, update_pressure! kernels 158, after 127
+  halo exchange, first to last MPI call 181

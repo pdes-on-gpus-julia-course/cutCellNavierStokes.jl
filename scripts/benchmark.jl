@@ -2,7 +2,13 @@
 # pressure loop and effective memory throughput of the pressure iteration, on the backend
 # selected for the package (Threads or CUDA, see the documentation).
 #
-#     julia --project=. [--threads=N,0] scripts/benchmark.jl [nx ...]
+#     julia --project=. [--threads=N,0] scripts/benchmark.jl [nx ...] [--sync-kernels]
+#          [--n2=N] [--nt2=N]
+#
+# `--sync-kernels` waits for every kernel, as the solver did before asynchronous launches.
+# `--n2` and `--nt2` fix the iteration and step counts for all sizes (default: scaled with
+# the grid size, see n2_for). On a GPU the scaled counts are too small: use e.g.
+# --n2=10010 --nt2=5002 so that each timed difference is well above the per-call jitter.
 #
 # Without arguments a sweep with ny = nx / 2 is run; sizes given as `nx` (then ny = nx / 2)
 # or `nx`x`ny` (e.g. `512x256`) on the command line replace the sweep.
@@ -30,10 +36,8 @@
 # code outside the loop, whose cost does not depend on the field values. Each wall time is
 # the minimum over `NREP` repetitions, after warm-up calls that compile everything.
 #
-# On a GPU the kernels run asynchronously to the host, but every `@parallel` launch of
-# ParallelStencil synchronises at its end, the reductions return their value to the host and
-# the solver copies the returned fields to the host, so the wall time of a call includes all
-# GPU work of that call.
+# On a GPU the kernels run asynchronously, but each call ends by copying the fields to the
+# host, so its wall time includes all of its GPU work.
 #
 # BLAS runs on one thread: `dot` is the only BLAS call of the solver on the CPU (two calls
 # every ndrel = 10 pressure iterations), and with the Threads backend the package sets one
@@ -65,6 +69,7 @@ function timed_run(nx, ny, nt, niter)
         niter,
         eps_tol = 0.0,
         nchck = niter + 1,
+        sync_kernels = SYNC,
         do_vis = false,
         verbose = false,
     )
@@ -76,7 +81,18 @@ end
 
 min_time(nx, ny, nt, niter) = minimum(timed_run(nx, ny, nt, niter) for _ = 1:NREP)
 
-sizes = isempty(ARGS) ? [(nx, div(nx, 2)) for nx in NX_SWEEP] : parse_size.(ARGS)
+const SYNC = "--sync-kernels" in ARGS
+function count_arg(name)
+    i = findlast(startswith("--$name="), ARGS)
+    return i === nothing ? nothing : parse(Int, split(ARGS[i], "=")[2])
+end
+const N2_FIXED, NT2_FIXED = count_arg("n2"), count_arg("nt2")
+N2_FIXED === nothing ||
+    (N2_FIXED > N1 && (N2_FIXED - N1) % 10 == 0) ||
+    error("--n2 must be larger than $N1 and n2 - $N1 a multiple of ndrel = 10")
+NT2_FIXED === nothing || NT2_FIXED > NT1 || error("--nt2 must be larger than $NT1")
+size_args = filter(a -> !startswith(a, "--"), ARGS)
+sizes = isempty(size_args) ? [(nx, div(nx, 2)) for nx in NX_SWEEP] : parse_size.(size_args)
 
 BLAS.set_num_threads(1)
 
@@ -87,6 +103,7 @@ timed_run(32, 16, 2, 0)
 println("CutCellNavierStokes benchmark, scripts/benchmark.jl")
 println("backend: ", CutCellNavierStokes.backend_info())
 @printf("Julia %s, %s, %s\n", VERSION, Sys.cpu_info()[1].model, Sys.MACHINE)
+println(provenance())
 @printf(
     "Julia threads: %d (+ %d interactive), BLAS threads: %d\n",
     Threads.nthreads(),
@@ -94,6 +111,7 @@ println("backend: ", CutCellNavierStokes.backend_info())
     BLAS.get_num_threads()
 )
 println("eps_tol = 0, nchck > niter, ndrel = 10, min of $NREP runs per wall time")
+println("sync_kernels = $SYNC")
 println("t_it:  difference of nt = $NT_P runs with niter = $N1 and niter = n2")
 println("t_out: difference of niter = 0 runs with nt = $NT1 and nt = nt2")
 println("T_eff = A_eff / t_it, A_eff = (2*2 + 3) * nx * ny * 8 B")
@@ -119,8 +137,8 @@ println()
 )
 for (nx, ny) in sizes
     ncell = nx * ny
-    n2 = n2_for(ncell)
-    nt2 = nt2_for(ncell)
+    n2 = something(N2_FIXED, n2_for(ncell))
+    nt2 = something(NT2_FIXED, nt2_for(ncell))
     T_a = min_time(nx, ny, NT_P, N1)
     T_b = min_time(nx, ny, NT_P, n2)
     T_c = min_time(nx, ny, NT1, 0)
