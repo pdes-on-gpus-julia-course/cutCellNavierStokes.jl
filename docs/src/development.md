@@ -4,15 +4,18 @@
 
 | File | Content |
 | :--- | :--- |
-| `src/navier_stokes_2d.jl` | the entry point and the time loop |
-| `src/steps_2d.jl` | the stages of a time step: diffusion, advection, pressure solve, projection |
-| `src/kernels_2d.jl` | the stencil kernels launched by the stages |
-| `src/fields_2d.jl` | the grid and the arrays |
-| `src/cut_cells.jl` | face fractions and the preconditioner |
-| `src/potentials.jl` | the predefined bodies |
+| `src/navier_stokes_2d.jl`, `src/navier_stokes_3d.jl` | the entry point and the time loop |
+| `src/steps_2d.jl`, `src/steps_3d.jl` | the stages of a time step: diffusion, advection, pressure solve, projection |
+| `src/kernels_2d.jl`, `src/kernels_3d.jl` | the stencil kernels launched by the stages |
+| `src/fields_2d.jl`, `src/fields_3d.jl` | the grid and the arrays |
+| `src/cut_cells_2d.jl`, `src/cut_cells_3d.jl` | face fractions and the preconditioner |
+| `src/potentials_2d.jl`, `src/potentials_3d.jl` | the predefined bodies; the combinators in `potentials_2d.jl` serve both |
+| `src/history_2d.jl` | flow rate and probe velocities recorded during a run |
+| `src/visualisation_2d.jl`, `src/visualisation_3d.jl` | figure and animation (2D), VTK files for ParaView (3D) |
 | `src/parallel.jl` | domain decomposition, global reductions, gathering the fields |
 | `src/backend.jl` | backend selection and kernel launch |
-| `src/visualisation.jl` | figure and animation |
+
+Functions specific to one dimension carry the suffix `_2d` or `_3d`; the stages of the time step have the same name in both and dispatch on `Fields2D` or `Fields3D`.
 
 ## Tests
 
@@ -20,7 +23,13 @@
 using Pkg; Pkg.test()
 ```
 
-The suite runs small cases on the selected backend and takes about a minute on a CPU. GitHub Actions runs it with the Threads backend on every push and pull request.
+The suite runs small cases on the selected backend. Every solve ends with full garbage collections (ImplicitGlobalGrid frees its halo buffers), which cost more than the small cases themselves; with parallel garbage collection the suite takes about five minutes on a CPU, half of it in the MPI test on four processes, and more than twice as long without:
+
+```
+JULIA_NUM_GC_THREADS=4 julia --project=. -e 'using Pkg; Pkg.test()'
+```
+
+GitHub Actions runs it this way with the Threads backend on every push and pull request.
 
 `Pkg.test` starts Julia with `--check-bounds=yes`, which overrides the `@inbounds` in the kernels. An out-of-bounds index in a kernel therefore fails the tests instead of silently corrupting memory.
 
@@ -34,7 +43,8 @@ What is tested:
 - **Flow past a cylinder.** Mass conservation in every cell, zero velocity on walls and covered faces, the same flow rate through every cross-section, and mirror symmetry for a centred cylinder.
 - **Stored reference.** The fields of a fixed case must match a previous run.
 - **Kernels against broadcasting.** The kernel solver must reproduce the original broadcasting solver, also for bodies touching the boundaries and for odd and tiny grids (down to 2 × 1). On the CPU the fields must agree exactly, on a GPU to a relative 10⁻¹⁰.
-- **MPI.** On four processes, with the layouts 2 × 2, 4 × 1 and 1 × 4 and bodies crossing the process boundaries, the gathered fields must match the serial run to a relative 10⁻¹⁰.
+- **3D solver.** The same checks for [`navier_stokes_3d`](@ref): sizes of the returned arrays, the sign of `ball` and `gear` for every axis, face fractions of the area, the fluid at rest, the start-up and steady state of duct flow, mass conservation and closed faces around a ball, mirror symmetry for a centred ball, symmetry under the exchange of y and z for a cube, a gear with each axis, the cell-centred output velocity and the VTK files written, and the fields of three stored reference cases (`test/reference/3d`).
+- **MPI.** On four processes, with the layouts 2 × 2, 4 × 1 and 1 × 4 and bodies crossing the process boundaries, the gathered fields must match the serial run to a relative 10⁻¹⁰. In 3D the three reference cases must match their stored fields to the same accuracy on layouts that together split every direction in two and in four (see `LAYOUTS_3D` in `test/test_mpi.jl`).
 
 On a GPU and under MPI, sums are added up in a different order, and a GPU may fuse a multiplication and an addition into one operation. The results then agree to rounding and not bit for bit.
 

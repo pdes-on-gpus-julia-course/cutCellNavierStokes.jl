@@ -50,6 +50,8 @@ srun -n 4 julia --project=. script.jl           # on a cluster
 - Set `dimx` and `dimy` to choose it yourself, for example `dimx = 4, dimy = 1` for four blocks side by side.
 - `nx` must be divisible by `dimx` and `ny` by `dimy`. Otherwise the solver stops with an error.
 
+[`navier_stokes_3d`](@ref) works the same way, with a third dimension: the grid is split into `dimx × dimy × dimz` blocks, and `nz` must be divisible by `dimz`. In 3D every process writes its own block of each VTK frame, so nothing is gathered for the output.
+
 Process 0 prints the log, writes the animation and returns the fields of the whole grid. The other processes return `nothing`, so guard any post-processing:
 
 ```julia

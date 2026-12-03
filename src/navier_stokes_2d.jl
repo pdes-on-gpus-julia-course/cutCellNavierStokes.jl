@@ -100,15 +100,15 @@ function navier_stokes_2d(;
     probes = (),
 )
     Pin = Pout + f * lx   # inlet pressure
-    dec = init_decomposition(nx, ny; dimx, dimy)
+    dec = init_decomposition_2d(nx, ny; dimx, dimy)
     sync_before = SYNC_KERNELS[]
     SYNC_KERNELS[] = sync_kernels
     try
-        grid = make_grid(lx, ly, nx, ny, dec)
-        ops = cut_cell_operators(grid, potential)
-        F = init_fields(grid, Pin, Pout)
-        vis = do_vis ? init_vis(grid, F, potential) : nothing
-        hist = isempty(probes) ? nothing : init_history(probes, grid, nt)
+        grid = make_grid_2d(lx, ly, nx, ny, dec)
+        ops = cut_cell_operators_2d(grid, potential)
+        F = init_fields_2d(grid, Pin, Pout)
+        vis = do_vis ? init_vis_2d(grid, F, potential) : nothing
+        hist = isempty(probes) ? nothing : init_history_2d(probes, grid, nt)
         beta = 0.8
         t = 0.0
         for it = 1:nt
@@ -133,7 +133,7 @@ function navier_stokes_2d(;
             project!(F, ops, grid, delta_t)
             t += delta_t
             flux_divergence!(F, ops, grid)
-            hist === nothing || record_history!(hist, it, t, F, ops, grid)
+            hist === nothing || record_history_2d!(hist, it, t, F, ops, grid)
             verbose && print_step(it, t, delta_t, F, grid)
             if do_vis && (it % nvis == 0 || it == nt)
                 record_frame!(vis, F, grid)

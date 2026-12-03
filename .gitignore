@@ -37,9 +37,11 @@ JuliaLocalPreferences.toml
 *.tmp
 *.swp
 
-# output of the cluster jobs (scripts/sbatch_daint.sh), written to the submission directory
+# output of the cluster jobs (scripts/sbatch_daint_*.sh), written to the submission directory
 cutcell.*.o
 cutcell.*.e
+cutcell-render.*.o
+cutcell-render.*.e
 weak_scaling.*.txt
 
 # Nsight Systems reports (scripts/sbatch_nsys.sh)

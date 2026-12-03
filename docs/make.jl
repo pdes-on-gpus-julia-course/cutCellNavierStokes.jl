@@ -11,7 +11,7 @@ const RESULTS = joinpath(@__DIR__, "..", "results")
 const ASSETS = joinpath(@__DIR__, "src", "assets", "results")
 mkpath(ASSETS)
 for file in readdir(RESULTS)
-    endswith(file, r"\.(gif|png)") &&
+    endswith(file, r"\.(gif|png|mp4)") &&
         cp(joinpath(RESULTS, file), joinpath(ASSETS, file); force = true)
 end
 

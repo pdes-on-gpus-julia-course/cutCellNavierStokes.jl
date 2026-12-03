@@ -52,7 +52,7 @@ Since step 6, every benchmark output starts with the commit, the Slurm job, its 
 
 Code: [`f22ed63`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/f22ed63), raw data: [b0](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b0_cpu_baseline_apple_m1_pro.txt).
 
-The starting point is the first version of the solver, written with array broadcasting, on one core of an Apple M1 Pro (Julia 1.12.7, BLAS on one thread). It is kept as the reference solution in [test/broadcast_reference.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/test/broadcast_reference.jl).
+The starting point is the first version of the solver, written with array broadcasting, on one core of an Apple M1 Pro (Julia 1.12.7, BLAS on one thread). It is kept as the reference solution in [test/broadcast_reference_2d.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/test/broadcast_reference_2d.jl).
 
 ![CPU baseline on the Apple M1 Pro](assets/results/benchmark_cpu_baseline.png)
 

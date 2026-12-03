@@ -20,6 +20,7 @@ import MPI
 
 # Kernels use their own @inbounds: ParallelStencil's `inbounds = true` has no effect with
 # Threads (v0.17). Tests run with --check-bounds=yes and so still catch bad indices.
+# ndims = 2 is only a default; the 3D kernels take their dimension from (ix, iy, iz).
 @static if BACKEND == "CUDA"
     @init_parallel_stencil(CUDA, Float64, 2, inbounds = false)
 else

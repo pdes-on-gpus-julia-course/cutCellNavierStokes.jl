@@ -4,7 +4,7 @@
 <div class="ccns-hero">
   <div>
     <p class="ccns-hero-title">CutCellNavierStokes.jl</p>
-    <p class="ccns-hero-text">2D incompressible flow past rigid bodies in a channel, on CPU threads, on one Nvidia GPU, or on many GPUs with MPI, from the same code.</p>
+    <p class="ccns-hero-text">2D and 3D incompressible flow past rigid bodies in a channel or duct, on CPU threads, on one Nvidia GPU, or on many GPUs with MPI, from the same code.</p>
     <p class="ccns-hero-links"><a href="#Installation">Installation</a><a href="#Quick-start">Quick start</a><a href="https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl">Source on GitHub</a></p>
   </div>
 </div>
@@ -39,6 +39,9 @@ navier_stokes_2d(; outfile = "cylinder.mp4")
 # a different body, no animation, and the final fields returned
 r = navier_stokes_2d(; potential = rectangle(-5.0, 0.05, 1.0, 2.0), nt = 1000, do_vis = false)
 r.Vx, r.Vy, r.P
+
+# 3D flow past a ball in a duct, with VTK frames for ParaView in results/navier_stokes_3d
+navier_stokes_3d(; nt = 1000)
 ```
 
 ## Where to go next

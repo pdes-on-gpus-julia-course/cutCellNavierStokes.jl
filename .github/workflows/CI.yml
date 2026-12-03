@@ -36,6 +36,10 @@ jobs:
       - uses: julia-actions/cache@v2
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
+        env:
+          # every solve ends with full garbage collections (ImplicitGlobalGrid); in parallel
+          # they take a third of the time. Inherited by the processes of the MPI test.
+          JULIA_NUM_GC_THREADS: 4
 
   docs:
     name: Documentation
