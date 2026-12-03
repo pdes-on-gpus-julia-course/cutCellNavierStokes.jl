@@ -58,15 +58,19 @@ function gear(xi, yi, zi, s; axis = :z)
 
     function potential(x, y, z)
         qx, qy, qz = (x - xi) / s, (y - yi) / s, (z - zi) / s
+
         # signed distance to the bounding cube [-1, 1]^3
         bx, by, bz = abs(qx) - 1, abs(qy) - 1, abs(qz) - 1
         box = min(max(bx, by, bz), 0.0) + hypot(max(bx, 0.0), max(by, 0.0), max(bz, 0.0))
+
         # rotate the gear axis (y in the shader's frame) onto `axis`, hub towards -axis
         px, py, pz = axis === :z ? (qx, qz, -qy) : axis === :x ? (qz, qx, qy) : (qx, qy, qz)
+
         return s *
                scale *
                max(box / scale, gear_distance(px / scale, py / scale, pz / scale))
     end
+
     return potential
 end
 

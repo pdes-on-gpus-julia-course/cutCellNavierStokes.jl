@@ -328,4 +328,17 @@ using .BroadcastReference2D
             @test maximum(abs, field .- ref) / maximum(abs, ref) < 1e-10
         end
     end
+
+    # waiting or not for each kernel must give identical bits (checks the GPU path)
+    @testset "asynchronous kernel launches" begin
+        case = (; REF_CASE_2D..., quiet..., probes = [(-2.0, 0.05)])
+        r_async = navier_stokes_2d(; case..., sync_kernels = false)
+        r_sync = navier_stokes_2d(; case..., sync_kernels = true)
+        for name in (:Vx, :Vy, :P, :theta)
+            @test getfield(r_async, name) == getfield(r_sync, name)
+        end
+        @test r_async.t == r_sync.t
+        @test r_async.history == r_sync.history
+        @test !CutCellNavierStokes.SYNC_KERNELS[]
+    end
 end

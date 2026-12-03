@@ -9,14 +9,17 @@
     (; nx_l, ny_l, ox, oy) = dec
     dx = lx / nx_g
     dy = ly / ny_g
+
     xc_g = LinRange(-lx/2+dx/2, lx/2-dx/2, nx_g)
     yc_g = LinRange(-ly/2+dy/2, ly/2-dy/2, ny_g)
     xv_g = LinRange(-lx/2, lx/2, nx_g+1)
     yv_g = LinRange(-ly/2, ly/2, ny_g+1)
+
     xc = collect(xc_g)[ox .+ (1:nx_l)]
     yc = collect(yc_g)[oy .+ (1:ny_l)]
     xv = collect(xv_g)[ox .+ (1:(nx_l+1))]
     yv = collect(yv_g)[oy .+ (1:(ny_l+1))]
+
     return (;
         lx,
         ly,
@@ -66,8 +69,11 @@ end
     P_h = zeros(nx+2, ny+2)
     @. P_h[2:(end-1), 2:(end-1)] = Pin + (Pout - Pin) * (xc + lx / 2) / lx + 0 * yc'
     P = Data.Array(P_h)
+
     set_pressure_ghosts_2d!(P, Pin, Pout, grid)
+    sync_before_exchange(grid)
     update_halo!(P)
+
     return Fields2D(;
         Vx = @zeros(nx+3, ny+2),
         Vy = @zeros(nx+2, ny+3),
@@ -100,5 +106,6 @@ function gather_fields(F::Fields2D, grid)
     Vx = gather_inner(inner(F.Vx), grid)
     Vy = gather_inner(inner(F.Vy), grid)
     P = gather_inner(inner(F.P), grid)
+
     return Vx, Vy, P
 end

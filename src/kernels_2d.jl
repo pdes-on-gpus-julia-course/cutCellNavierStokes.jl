@@ -11,6 +11,7 @@
             end
             Vy[1, iy] = Vy[2, iy]
         end
+
         if outlet
             if 2 <= iy <= size(Vx, 2) - 1
                 Vx[size(Vx, 1), iy] = Vx[size(Vx, 1)-1, iy]
@@ -18,6 +19,7 @@
             Vy[size(Vy, 1), iy] = Vy[size(Vy, 1)-1, iy]
         end
     end
+
     return
 end
 
@@ -26,19 +28,24 @@ end
         if bottom
             Vx[ix, 1] = -Vx[ix, 2]
         end
+
         if top
             Vx[ix, size(Vx, 2)] = -Vx[ix, size(Vx, 2)-1]
         end
     end
+
     return
 end
 
 function set_ghost_cells_2d!(Vx, Vy, grid)
     (; inlet, outlet, bottom, top) = grid
+
     (inlet || outlet) &&
         @launch (1:size(Vy, 2)) set_ghosts_inlet_outlet_2d!(Vx, Vy, inlet, outlet)
+
     (bottom || top) &&
         @launch (1:size(Vx, 1)) set_ghosts_walls_bottom_top_2d!(Vx, bottom, top)
+
     return
 end
 
@@ -56,10 +63,12 @@ end
         if inlet
             P[1, iy] = 2 * Pin - P[2, iy]
         end
+
         if outlet
             P[size(P, 1), iy] = 2 * Pout - P[size(P, 1)-1, iy]
         end
     end
+
     return
 end
 
@@ -68,15 +77,18 @@ end
         if bottom
             P[ix, 1] = P[ix, 2]
         end
+
         if top
             P[ix, size(P, 2)] = P[ix, size(P, 2)-1]
         end
     end
+
     return
 end
 
 function set_pressure_ghosts_2d!(P, Pin, Pout, grid)
     (; inlet, outlet, bottom, top) = grid
+
     (inlet || outlet) && @launch (2:(size(P, 2)-1)) set_pressure_ghosts_inlet_outlet_2d!(
         P,
         Pin,
@@ -84,8 +96,10 @@ function set_pressure_ghosts_2d!(P, Pin, Pout, grid)
         inlet,
         outlet,
     )
+
     (bottom || top) &&
         @launch (1:size(P, 1)) set_pressure_ghosts_walls_bottom_top_2d!(P, bottom, top)
+
     return
 end
 

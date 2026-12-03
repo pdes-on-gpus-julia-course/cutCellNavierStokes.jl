@@ -23,3 +23,25 @@ function parse_size(arg)
     nx >= 2 && ny >= 1 || error("grid size \"$arg\": need nx >= 2 and ny >= 1")
     return nx, ny
 end
+
+# commit, Slurm job and package versions, printed with every benchmark result
+function provenance()
+    dir = dirname(@__DIR__)
+    commit = try
+        c = readchomp(`git -C $dir rev-parse --short=12 HEAD`)
+        dirty =
+            !isempty(readchomp(`git -C $dir status --porcelain --untracked-files=no`))
+        dirty ? c * "+changes" : c
+    catch
+        "unknown"
+    end
+    job = get(ENV, "SLURM_JOB_ID", "none")
+    nodes = get(ENV, "SLURM_JOB_NODELIST", gethostname())
+    pkgs = (CutCellNavierStokes.ParallelStencil, CutCellNavierStokes.ImplicitGlobalGrid)
+    versions = join(("$(nameof(m)) $(pkgversion(m))" for m in pkgs), ", ")
+    if CutCellNavierStokes.BACKEND == "CUDA"
+        C = CutCellNavierStokes.CUDA
+        versions *= ", CUDA.jl $(pkgversion(C)), CUDA runtime $(C.runtime_version())"
+    end
+    return "commit $commit, Slurm job $job on $nodes\n$versions"
+end

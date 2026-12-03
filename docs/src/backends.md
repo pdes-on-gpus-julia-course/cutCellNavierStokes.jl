@@ -65,4 +65,6 @@ With the CUDA backend each process uses one GPU. If the job scheduler shows each
 
 In every pressure iteration the processes exchange the pressure values next to their block boundaries (the halo). On the GPU this exchange is hidden behind the pressure update: the cells near the block boundaries are updated first, and the exchange runs while the GPU updates the inner cells (ParallelStencil's `@hide_communication`). This is only done when the blocks have more than 32 × 4 cells; on smaller blocks, on one process and with the Threads backend the exchange waits for the whole update. `hide_comm = false` switches the hiding off, to compare. The results are the same bit for bit with and without hiding.
 
+On the GPU the kernels are launched without waiting for each other: they run in launch order on one stream, and the solver waits only before a halo exchange. `sync_kernels = true` waits after every kernel instead, as earlier versions did; it is slower and only kept to reproduce earlier timings. The results are the same bit for bit.
+
 The number of processes changes the results only by rounding. On the short cases of the test suite, runs on four processes agree with a serial run to a relative 10⁻¹⁰. In a long run with vortex shedding such differences grow, as they do for any chaotic flow.
