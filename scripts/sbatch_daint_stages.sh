@@ -13,14 +13,17 @@
 # Submit from the repository root (backend CUDA):
 #
 #     sbatch scripts/sbatch_daint_stages.sh [nx_lXny_l] [--n2=N] [--nt2=N] [--procs="1 4 8 16"]
-#         [--stages="sync-exposed sync-hidden async-exposed async-hidden event-hidden"]
+#         [--stages="async-hidden event-hidden direct-hidden"]
 #
 # Stages (flags of scripts/benchmark_weak_scaling.jl), in the order of the optimisation steps:
-#     sync-exposed    --sync-kernels --no-hide-comm --no-event-wait   wait for every kernel
-#     sync-hidden     --sync-kernels --no-event-wait                  + exchange hidden
-#     async-exposed   --no-hide-comm --no-event-wait                  no waits, exposed
-#     async-hidden    --no-event-wait                                 no waits, hidden
-#     event-hidden                                                    + events (default)
+#     sync-exposed    wait for every kernel, exchange exposed
+#     sync-hidden     + exchange hidden behind the inner pressure update
+#     async-exposed   no waits for kernels, exchange exposed
+#     async-hidden    no waits for kernels, exchange hidden
+#     event-hidden    + no full GPU wait before the hidden update (CUDA events)
+#     direct-exposed  direct halo exchange instead of update_halo!, exposed
+#     direct-hidden   direct halo exchange, hidden (default of the solver)
+# The flags of each stage are in `flags` below; default: all stages.
 #
 # The stages alternate within each process count, so drifts of the machine hit all equally.
 # Raw times go to stages.<jobid>/<stage>.txt.
@@ -29,7 +32,7 @@ export MPICH_GPU_SUPPORT_ENABLED=1 # CUDA-aware MPI
 export IGG_CUDAAWARE_MPI=1         # halo exchange from device memory
 
 procs="1 4 8 16"
-stages="sync-exposed sync-hidden async-exposed async-hidden event-hidden"
+stages="sync-exposed sync-hidden async-exposed async-hidden event-hidden direct-exposed direct-hidden"
 args=()
 for a in "$@"; do
     case "$a" in
@@ -40,11 +43,13 @@ for a in "$@"; do
 done
 
 declare -A flags=(
-    [sync-exposed]="--sync-kernels --no-hide-comm --no-event-wait"
-    [sync-hidden]="--sync-kernels --no-event-wait"
-    [async-exposed]="--no-hide-comm --no-event-wait"
-    [async-hidden]="--no-event-wait"
-    [event-hidden]=""
+    [sync-exposed]="--sync-kernels --no-hide-comm --no-event-wait --igg-halo"
+    [sync-hidden]="--sync-kernels --no-event-wait --igg-halo"
+    [async-exposed]="--no-hide-comm --no-event-wait --igg-halo"
+    [async-hidden]="--no-event-wait --igg-halo"
+    [event-hidden]="--igg-halo"
+    [direct-exposed]="--no-hide-comm"
+    [direct-hidden]=""
 )
 dir="stages.${SLURM_JOB_ID}"
 mkdir -p "$dir"

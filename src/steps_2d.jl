@@ -100,7 +100,7 @@ end
 
     # Hidden pressure update without blocking the host before it: the side streams wait for
     # the task stream on the GPU (event), not via @synchronize.
-    function update_pressure_hidden_2d!(P, DP, alpha, grid)
+    function update_pressure_hidden_2d!(P, DP, alpha, grid, halo)
         strips, inner = pressure_ranges_2d(grid)
         task = CUDA.stream()
         s_inner = ParallelStencil.ParallelKernel.get_custream(1)
@@ -138,7 +138,7 @@ end
         for i in eachindex(strips)
             @synchronize(ParallelStencil.ParallelKernel.get_priority_custream(i))
         end
-        update_halo!(P)
+        exchange_pressure_halo_2d!(P, halo, grid)
 
         # later kernels on the task stream wait for the inner cells (GPU side again)
         inner_done = stream_event(2)
@@ -153,14 +153,14 @@ end
 end
 
 # Pressure update and halo exchange of P. With `hide`, the exchange overlaps the update of
-# the inner cells.
-function update_pressure_and_halo_2d!(P, DP, alpha, grid, hide, event_wait)
+# the inner cells; `halo` selects the exchange (see exchange_pressure_halo_2d!).
+function update_pressure_and_halo_2d!(P, DP, alpha, grid, hide, event_wait, halo)
     (; nx, ny) = grid
 
     # hidden, ordered by events (CUDA only)
     @static if BACKEND == "CUDA"
         if hide && event_wait
-            update_pressure_hidden_2d!(P, DP, alpha, grid)
+            update_pressure_hidden_2d!(P, DP, alpha, grid, halo)
             return
         end
     end
@@ -175,13 +175,13 @@ function update_pressure_and_halo_2d!(P, DP, alpha, grid, hide, event_wait)
                 DP,
                 alpha,
             )
-            update_halo!(P)
+            exchange_pressure_halo_2d!(P, halo, grid)
         end
     else
         # exposed: update, wait, exchange
         @launch (1:nx, 1:ny) update_pressure_2d!(P, DP, alpha)
-        sync_before_exchange(grid)
-        update_halo!(P)
+        halo === nothing && sync_before_exchange(grid)  # the direct exchange waits itself
+        exchange_pressure_halo_2d!(P, halo, grid)
     end
 
     return
@@ -204,6 +204,7 @@ function solve_pressure!(
     verbose,
     hide_comm,
     event_wait,
+    halo,
 )
     (; nx, ny, nx_g, dx, dy, me, comm) = grid
     (; Vx, Vy, P, DP, RP, ZP, ZP0, qx, qy) = F
@@ -213,7 +214,7 @@ function solve_pressure!(
     for iter = 1:niter
         # update P, then halo and inlet/outlet ghost values
         alpha = 0.99 * (1 + beta)
-        update_pressure_and_halo_2d!(P, DP, alpha, grid, hide, event_wait)
+        update_pressure_and_halo_2d!(P, DP, alpha, grid, hide, event_wait, halo)
         set_pressure_ghosts_2d!(P, Pin, Pout, grid)
 
         # fluid fluxes of the corrected velocity, zero through the walls (omega_y = 0)

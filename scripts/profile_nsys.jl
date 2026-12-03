@@ -21,19 +21,23 @@ include("benchmark_common.jl")
 const NT, NITER = 2, 30
 
 # keyword values of each stage, in the order of the optimisation steps
+stage(sync_kernels, hide_comm, event_wait, direct_halo) =
+    (; sync_kernels, hide_comm, event_wait, direct_halo)
 const STAGES = Dict(
-    "sync-exposed" => (sync_kernels = true, hide_comm = false, event_wait = false),
-    "sync-hidden" => (sync_kernels = true, hide_comm = true, event_wait = false),
-    "async-exposed" => (sync_kernels = false, hide_comm = false, event_wait = false),
-    "async-hidden" => (sync_kernels = false, hide_comm = true, event_wait = false),
-    "event-hidden" => (sync_kernels = false, hide_comm = true, event_wait = true),
-    "nohide" => (sync_kernels = true, hide_comm = false, event_wait = false),
-    "hide" => (sync_kernels = true, hide_comm = true, event_wait = false),
+    "sync-exposed" => stage(true, false, false, false),
+    "sync-hidden" => stage(true, true, false, false),
+    "async-exposed" => stage(false, false, false, false),
+    "async-hidden" => stage(false, true, false, false),
+    "event-hidden" => stage(false, true, true, false),
+    "direct-exposed" => stage(false, false, true, true),
+    "direct-hidden" => stage(false, true, true, true),
+    "nohide" => stage(true, false, false, false),
+    "hide" => stage(true, true, false, false),
 )
 length(ARGS) in (1, 2) && haskey(STAGES, ARGS[1]) || error(
     "usage: julia --project=. scripts/profile_nsys.jl <stage> [nx_lXny_l], stages $(keys(STAGES))",
 )
-const sync_kernels, hide_comm, event_wait = STAGES[ARGS[1]]
+const sync_kernels, hide_comm, event_wait, direct_halo = STAGES[ARGS[1]]
 const NX_L, NY_L = length(ARGS) == 2 ? parse_size(ARGS[2]) : (4096, 4096)
 
 MPI.Init()
@@ -52,6 +56,7 @@ run(nx, ny, nt) = navier_stokes_2d(;
     hide_comm,
     sync_kernels,
     event_wait,
+    direct_halo,
     do_vis = false,
     verbose = false,
 )

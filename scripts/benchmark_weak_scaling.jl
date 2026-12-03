@@ -2,7 +2,7 @@
 # the global grid is the block times the process layout.
 #
 #     srun -n N julia --project=. scripts/benchmark_weak_scaling.jl [nx_lXny_l] [--n2=N]
-#          [--nt2=N] [--out=FILE] [--no-hide-comm] [--sync-kernels] [--no-event-wait]
+#          [--nt2=N] [--out=FILE] [--no-hide-comm] [--sync-kernels] [--no-event-wait] [--igg-halo]
 #     mpiexecjl -n N julia --project=. scripts/benchmark_weak_scaling.jl 256x256 --n2=110
 #
 # The local block defaults to 4096x4096; the layout is chosen by MPI_Dims_create (e.g.
@@ -27,8 +27,10 @@
 # `--no-hide-comm` runs the solver with `hide_comm = false`: the halo exchange of the
 # pressure then waits for the whole pressure update instead of overlapping with it.
 # `--sync-kernels` waits for every kernel, as the solver did before. `--no-event-wait` waits
-# for the whole GPU before the hidden pressure update (`event_wait = false`). Together the
-# flags reproduce earlier stages of the solver (scripts/sbatch_daint_stages.sh).
+# for the whole GPU before the hidden pressure update (`event_wait = false`). `--igg-halo`
+# exchanges the pressure halo with update_halo! of ImplicitGlobalGrid (`direct_halo =
+# false`). Together the flags reproduce earlier stages of the solver
+# (scripts/sbatch_daint_stages.sh).
 using CutCellNavierStokes
 using LinearAlgebra
 using Printf
@@ -37,8 +39,8 @@ import MPI
 include("benchmark_common.jl")
 
 function parse_args(args)
-    nx_l, ny_l, n2, nt2, out, hide_comm, sync_kernels, event_wait =
-        4096, 4096, 1010, 202, nothing, true, false, true
+    nx_l, ny_l, n2, nt2, out = 4096, 4096, 1010, 202, nothing
+    hide_comm, sync_kernels, event_wait, direct_halo = true, false, true, true
     for arg in args
         if arg == "--no-hide-comm"
             hide_comm = false
@@ -46,6 +48,8 @@ function parse_args(args)
             sync_kernels = true
         elseif arg == "--no-event-wait"
             event_wait = false
+        elseif arg == "--igg-halo"
+            direct_halo = false
         elseif startswith(arg, "--n2=")
             n2 = parse(Int, arg[6:end])
         elseif startswith(arg, "--nt2=")
@@ -59,14 +63,15 @@ function parse_args(args)
     n2 > N1 && (n2 - N1) % 10 == 0 ||
         error("--n2 must be larger than $N1 and n2 - $N1 a multiple of ndrel = 10")
     nt2 > NT1 || error("--nt2 must be larger than $NT1")
-    return nx_l, ny_l, n2, nt2, out, hide_comm, sync_kernels, event_wait
+    return nx_l, ny_l, n2, nt2, out, hide_comm, sync_kernels, event_wait, direct_halo
 end
 
 MPI.Init()
 const comm = MPI.COMM_WORLD
 const me = MPI.Comm_rank(comm)
 const nprocs = MPI.Comm_size(comm)
-const nx_l, ny_l, n2, nt2, out, hide_comm, sync_kernels, event_wait = parse_args(ARGS)
+const nx_l, ny_l, n2, nt2, out, hide_comm, sync_kernels, event_wait, direct_halo =
+    parse_args(ARGS)
 const dimx, dimy = MPI.Dims_create(nprocs, (0, 0))
 const nx, ny = dimx * nx_l, dimy * ny_l
 
@@ -87,6 +92,7 @@ function timed_run(nx, ny, nt, niter)
         hide_comm,
         sync_kernels,
         event_wait,
+        direct_halo,
         do_vis = false,
         verbose = false,
     )
@@ -121,7 +127,7 @@ if me == 0
     println(provenance())
     println("eps_tol = 0, nchck > niter, ndrel = 10, min of $NREP runs per wall time")
     println(
-        "hide_comm = $hide_comm, sync_kernels = $sync_kernels, event_wait = $event_wait",
+        "hide_comm = $hide_comm, sync_kernels = $sync_kernels, event_wait = $event_wait, direct_halo = $direct_halo",
     )
     println("t_it:  difference of nt = $NT_P runs with niter = $N1 and niter = $n2")
     println("t_out: difference of niter = 0 runs with nt = $NT1 and nt = $nt2")

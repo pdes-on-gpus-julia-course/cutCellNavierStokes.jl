@@ -41,6 +41,9 @@ Parallelisation:
 - `event_wait = true`: with `hide_comm`, order the overlapping streams with CUDA events
   instead of a full wait for the GPU before each pressure update. Same results; `false`
   uses `@hide_communication` and reproduces earlier timings.
+- `direct_halo = true`: exchange the pressure halo with one message per side, all sides at
+  once, instead of `update_halo!` of ImplicitGlobalGrid. Same results. On the GPU only
+  with CUDA-aware MPI (`IGG_CUDAAWARE_MPI=1`), otherwise `update_halo!` is used.
 - `sync_kernels = false`: wait for every kernel before launching the next. Same results,
   slower on the GPU; kept to reproduce earlier timings. No effect with Threads.
 
@@ -97,6 +100,7 @@ function navier_stokes_2d(;
     hide_comm = true,
     sync_kernels = false,
     event_wait = true,
+    direct_halo = true,
     # output
     do_vis = true,
     verbose = true,
@@ -117,6 +121,9 @@ function navier_stokes_2d(;
         grid = make_grid_2d(lx, ly, nx, ny, dec)
         ops = cut_cell_operators_2d(grid, potential)
         F = init_fields_2d(grid, Pin, Pout)
+
+        # buffers of the direct pressure halo exchange (nothing: update_halo!)
+        halo = halo_buffers_2d(grid, direct_halo)
 
         # optional output: animation frames and probe history
         vis = do_vis ? init_vis_2d(grid, F, potential) : nothing
@@ -148,6 +155,7 @@ function navier_stokes_2d(;
                 verbose,
                 hide_comm,
                 event_wait,
+                halo,
             )
 
             # corrector: subtract the pressure gradient
