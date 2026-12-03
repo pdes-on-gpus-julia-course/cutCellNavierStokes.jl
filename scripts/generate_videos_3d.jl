@@ -30,7 +30,8 @@ using CutCellNavierStokes
 const CASES = Dict(
     "ball" => ball(-5.0, 0.05, 0.05, 1.0),
     # disc radius 0.84 × 1.25 ≈ 1.05, teeth and holes facing the flow
-    "gear" => gear(-5.0, 0.05, 0.05, 1.25; axis = :x),
+    "gear" => gear(-5.0, 0.05, 0.05, 3; axis = :x),
+    "mike" => monster(-5.0, 0.05, 0.05, 4.0),
 )
 
 const ROOT = normpath(joinpath(@__DIR__, ".."))
