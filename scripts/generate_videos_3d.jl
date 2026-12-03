@@ -1,14 +1,12 @@
-# Generates the high-fidelity 3D videos of the flow past a ball and past a gear, one run and
-# one video per body. Two stages, run separately:
+# Simulations of the high-fidelity 3D videos of the flow past a ball and past a gear, one run
+# per body:
 #
-#     srun ... julia --project=. scripts/generate_videos_3d.jl simulate [ball] [gear] [options]
-#     julia --project=. scripts/generate_videos_3d.jl render [ball] [gear] [options]
+#     srun ... julia --project=. scripts/generate_videos_3d.jl [ball] [gear] [options]
 #
-# `simulate` runs on all MPI processes (on daint: scripts/sbatch_daint_videos_3d.sh, 16
-# GPUs) and writes the ParaView frames of each case into its own directory. `render` runs on
-# one process wherever ParaView (pvbatch) and ffmpeg are installed and turns the frames into
-# results/navier_stokes_3d_<case>.mp4 with scripts/make_video_3d.sh, that is with the
-# ParaView state scripts/paraview/vis_state.pvsm. Without case names both cases are done.
+# Runs on all MPI processes (on daint: scripts/sbatch_daint_videos_3d.sh, 16 GPUs) and writes
+# the ParaView frames of each case into its own directory. Without case names both cases are
+# run. The frames are rendered with the ParaView state scripts/paraview/vis_state.pvsm, on
+# daint by scripts/sbatch_daint_render_3d.sh, elsewhere by scripts/make_video_3d.sh.
 #
 # The state fixes the duct (20 × 10 × 10), the file name navier_stokes_3d.pvd, the
 # streamtube seeds and the camera for a body at x = -5 of about unit size: both bodies sit
@@ -24,9 +22,9 @@
 #                   process layout. Below about 128 × 64 × 64 the gear's disc (0.3 thick)
 #                   is thinner than a cell and does not show in the video.
 #   --small         64 × 32 × 32 grid, 40 steps, a frame every 10, frames under
-#                   results/videos_3d_small: a quick local check of both stages, e.g.
-#                   mpiexecjl -n 4 julia --project=. scripts/generate_videos_3d.jl simulate --small
-#   --clean         render: delete the frames of a case once its video is written
+#                   results/videos_3d_small: a quick local check, e.g.
+#                   mpiexecjl -n 4 julia --project=. scripts/generate_videos_3d.jl ball --small
+#                   scripts/make_video_3d.sh results/videos_3d_small/ball ball_small.mp4
 using CutCellNavierStokes
 
 const CASES = Dict(
@@ -38,12 +36,9 @@ const CASES = Dict(
 const ROOT = normpath(joinpath(@__DIR__, ".."))
 
 function parse_args(args)
-    length(args) >= 1 && args[1] in ("simulate", "render") ||
-        error("usage: generate_videos_3d.jl simulate|render [ball] [gear] [options]")
-    stage = args[1]
     cases = String[]
     opts = Dict{String,String}()
-    for a in args[2:end]
+    for a in args
         if startswith(a, "--")
             key, val = occursin('=', a) ? split(a[3:end], '='; limit = 2) : (a[3:end], "")
             opts[key] = val
@@ -60,10 +55,8 @@ function parse_args(args)
         haskey(ENV, "SCRATCH") ? joinpath(ENV["SCRATCH"], "cutcell_videos") :
         joinpath(ROOT, "results", "videos_3d")
     return (;
-        stage,
         cases,
         small,
-        clean = haskey(opts, "clean"),
         outroot = get(opts, "outroot", default_root),
         grid = haskey(opts, "grid") ? Tuple(parse.(Int, split(opts["grid"], 'x'))) :
                small ? (64, 32, 32) : (512, 256, 256),
@@ -94,25 +87,7 @@ function simulate(name, cfg)
     return
 end
 
-function render(name, cfg)
-    outdir = joinpath(cfg.outroot, name)
-    isfile(joinpath(outdir, "navier_stokes_3d.pvd")) ||
-        error("no frames of $name in $outdir, run the simulate stage first")
-    video = joinpath(
-        ROOT,
-        "results",
-        cfg.small ? "navier_stokes_3d_$(name)_small.mp4" : "navier_stokes_3d_$name.mp4",
-    )
-    println("rendering $name: $outdir -> $video")
-    run(`$(joinpath(ROOT, "scripts", "make_video_3d.sh")) $outdir $video`)
-    if cfg.clean
-        rm(outdir; recursive = true)
-        println("deleted the frames in $outdir")
-    end
-    return
-end
-
 cfg = parse_args(ARGS)
 for name in cfg.cases
-    cfg.stage == "simulate" ? simulate(name, cfg) : render(name, cfg)
+    simulate(name, cfg)
 end

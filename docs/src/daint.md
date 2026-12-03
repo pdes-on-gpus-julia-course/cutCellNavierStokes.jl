@@ -49,7 +49,7 @@ This runs [`navier_stokes_3d`](@ref) with its default body (a ball slightly off 
 scripts/make_video_3d.sh results/navier_stokes_3d results/navier_stokes_3d.mp4
 ```
 
-This renders every frame of a 3D run with ParaView's `pvbatch` and joins the frames into an MP4 with `ffmpeg`, so both have to be installed. The script can be started from any directory and needs no display, so it also runs on a compute node if ParaView there is a headless (EGL or OSMesa) build. The frames go to a temporary directory that is deleted afterwards.
+ and joins the frames into an MP4 with `ffmpeg`, so both have to be installed. The script can be started from any directory and needs no display, so it also runs on a compute node if ParaView there is a headless (EGL or OSMesa) build. The frames go to a temporary directory that is deleted afterwards.
 
 What is shown is not set in the script but in the ParaView state file `scripts/paraview/vis_state.pvsm`: the ball as the contour `phi = 0`, a slice and streamtubes coloured by the speed, the colour range and the camera. To change the look, open a run in ParaView, load the state with **File → Load State**, adjust it and save it again with **File → Save State**. The next video uses the new state.
 
@@ -64,15 +64,14 @@ sbatch --dependency=afterok:$jid scripts/sbatch_daint_render_3d.sh gear
 
 Each job runs one case of [scripts/generate_videos_3d.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos_3d.jl) on 16 GPUs (4 nodes, process layout 4 × 2 × 2): 512 × 256 × 256 cells and 20000 time steps, with a frame every 80 steps. The bodies are the default ball and a gear (`gear(-5.0, 0.05, 0.05, 1.25; axis = :x)`, teeth and holes facing the flow) at the same place, so that the ParaView state above fits both. A frame of this grid takes about 670 MB, so the 250 frames of a case go to `$SCRATCH/cutcell_videos/<case>`. Time the steps first with a short job, e.g. `sbatch scripts/sbatch_daint_videos_3d.sh ball --nt=50`, to check that 20000 steps fit into the 24 h of the job.
 
-The second job starts once the simulation has finished and renders the frames with the state above on a single node, so the four GPU nodes are released as soon as the simulation is done. Rendering is almost all CPU work (reading, contour, slice, streamtubes), so the job runs 32 independent `pvbatch` processes that each render every 32nd frame into `$SCRATCH/cutcell_videos/<case>_frames` and share the node's four GPUs for drawing. Join the frames with the `ffmpeg` command the job prints at the end.
+The second job starts once the simulation has finished. This renders every frame of a 3D run with ParaView's `pvbatch`. The paraview state is loaded from `scripts/paraview/vis_state.pvsm`, and sets the object contour, the starting point of the streamtubes, the color range and the camera settings. Since the seed line of the streamlines is set, different domains or different objects might require using a different saved paraview state for a good visualization. 
 
-Alternatively, wherever ParaView and ffmpeg are installed,
+The script lists further options (grid, number of steps, frame interval, output directory). With `--small` it runs a 64 × 32 × 32 grid for 40 steps, a quick local check of the whole pipeline wherever ParaView and ffmpeg are installed (the gear's disc is then thinner than a cell and does not show):
 
 ```
-julia --project=. scripts/generate_videos_3d.jl render ball gear [--clean]
+mpiexecjl -n 4 julia --project=. scripts/generate_videos_3d.jl ball --small
+scripts/make_video_3d.sh results/videos_3d_small/ball results/navier_stokes_3d_ball_small.mp4
 ```
-
-renders both cases in one process and writes `results/navier_stokes_3d_ball.mp4` and `results/navier_stokes_3d_gear.mp4`; `--clean` deletes the frames of a case once its video is written. The script lists further options (grid, number of steps, frame interval, output directory). `--small` runs both stages on a 64 × 32 × 32 grid as a local check, though the gear's disc is then thinner than a cell and does not show.
 
 The rendering job needs a ParaView uenv with a headless (EGL) `pvbatch`. It uses the uenv `paraview` by default; set `PARAVIEW_UENV` to use another one, e.g. `PARAVIEW_UENV=paraview/6.0:v1 sbatch scripts/sbatch_daint_render_3d.sh gear`.
 
@@ -83,7 +82,7 @@ The animations on the [Examples](@ref) page are GIFs made from the MP4 videos of
 | Animation | Simulation | Video |
 | :--- | :--- | :--- |
 | 2D cylinder, rectangle, triangle | `julia --project=. scripts/generate_videos_2d.jl` | written directly by the script |
-| 3D ball | `sbatch scripts/sbatch_daint_3d.sh` | `scripts/make_video_3d.sh results/navier_stokes_3d results/navier_stokes_3d_ball.mp4` |
+| 3D ball | `sbatch scripts/sbatch_daint_videos_3d.sh ball` | `sbatch scripts/sbatch_daint_render_3d.sh ball`, then the `ffmpeg` command it prints |
 | 3D gear | `sbatch scripts/sbatch_daint_videos_3d.sh gear` | `sbatch scripts/sbatch_daint_render_3d.sh gear`, then the `ffmpeg` command it prints |
 
 A video becomes a GIF 720 pixels wide with a palette computed from the video itself:

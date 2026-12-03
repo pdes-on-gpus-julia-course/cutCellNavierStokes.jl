@@ -42,4 +42,4 @@ set -euo pipefail
 export MPICH_GPU_SUPPORT_ENABLED=1 # CUDA-aware MPI
 export IGG_CUDAAWARE_MPI=1         # halo exchange of ImplicitGlobalGrid from device memory
 srun --uenv julia/26.3:v1 --view=juliaup julia --project=. scripts/generate_videos_3d.jl \
-    simulate "$case_name" --outroot="$outroot" "${sim_args[@]}"
+    "$case_name" --outroot="$outroot" "${sim_args[@]}"
