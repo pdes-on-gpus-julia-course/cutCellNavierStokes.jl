@@ -48,6 +48,16 @@ navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 1.25; axis = :x))
 
 This animation comes from the same kind of run as the ball (16 GPUs, 512 × 256 × 256 cells, 20000 time steps, a frame every 80) and is rendered with the same ParaView state.
 
+## Flow past a monster in 3D
+
+A body with fine features (horns, fingers, toes and an open mouth): a monster standing upright along z and facing the inflow, at the same place as the ball,
+
+```julia
+navier_stokes_3d(; potential = monster(-5.0, 0.05, 0.05, 1.5))
+```
+
+Resolving its fingers needs a fine grid: at `s = 1.5` they are about 0.06 thick.
+
 [Reproducing the example videos](@ref) lists the commands behind every animation on this page.
 
 
