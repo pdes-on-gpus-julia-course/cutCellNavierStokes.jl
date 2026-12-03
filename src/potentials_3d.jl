@@ -183,3 +183,144 @@ function monster_distance(x, y, z)
     end
     return 0.8d
 end
+
+"""
+    tie_fighter(xi, yi, zi, s)
+
+TIE fighter flying upstream (cockpit towards `-x`), its two hexagonal wings upright along `y`
+and parallel to the flow, with the centre of its cockpit ball at `(xi, yi, zi)` and half its
+height `s`.
+
+A port of the signed distance function of the TIE fighter by Nimitz
+(<https://www.shadertoy.com/view/ltfGDs>, CC BY-NC-SA 3.0, with changes by NVIDIA under the same
+license): a cockpit ball with windows and an engine, two pylons and two wings with spokes. The
+potential is (up to the cut-off far from the craft) about the signed distance to the body.
+"""
+function tie_fighter(xi, yi, zi, s)
+    k = TIE_HALF_HEIGHT / s
+    function potential(x, y, z)
+        # shader's frame: wings normal to x, upright along y, cockpit towards +z
+        px, py, pz = k * (z - zi), k * (y - yi), -k * (x - xi)
+        far = hypot(px, py, pz) - 3.5
+        far > 0.5 && return far / k
+        return tie_distance(px, py, pz) / k
+    end
+    return potential
+end
+
+const TIE_HALF_HEIGHT = 2.7     # half the height of the craft (its wings) in the shader's frame
+
+# primitives and foldings of the shader
+tri(x) = abs(x - floor(x) - 0.5)
+
+function sdbox(px, py, pz, bx, by, bz)
+    dx, dy, dz = abs(px) - bx, abs(py) - by, abs(pz) - bz
+    return min(max(dx, dy, dz), 0.0) + hypot(max(dx, 0.0), max(dy, 0.0), max(dz, 0.0))
+end
+
+# cylinder along y with radius `r` and half-length `h`
+function sdcyl(px, py, pz, r, h)
+    dx, dy = hypot(px, pz) - r, abs(py) - h
+    return min(max(dx, dy), 0.0) + hypot(max(dx, 0.0), max(dy, 0.0))
+end
+
+# torus about y
+sdtorus(px, py, pz, R, r) = hypot(hypot(px, pz) - R, py) - r
+
+# hexagonal prism along z
+function sdhexprism(px, py, pz, hx, hz)
+    qx, qy, qz = abs(px), abs(py), abs(pz)
+    return max(qz - hz, max(qy * 0.866025 + qx * 0.5, qx) - hx)
+end
+
+function smoothfloor(x, k)
+    xk = x + 0.5k
+    return floor(xk - 1) + smoothstep(0.0, k, xk - floor(xk))
+end
+
+# mirror `(a, b)` into a sector of the plane, folding with the planes of normals `n1`, `n2`
+function fold2(a, b, n1, n2)
+    a, b = abs(a), abs(b)
+    t = 2 * min(0.0, a * n1[1] + b * n1[2])
+    a, b = a - n1[1] * t, b - n1[2] * t
+    t = 2 * min(0.0, a * n2[1] + b * n2[2])
+    return a - n2[1] * t, b - n2[2] * t
+end
+fold_hex(a, b) = fold2(a, b, (-0.5, 0.8657), (-0.8657, 0.5))
+fold_oct(a, b) = fold2(a, b, (-0.7071, 0.7071), (-0.9237, 0.3827))
+
+# signed distance to the TIE fighter in the shader's frame (cockpit ball of radius 0.7 at the
+# origin, cockpit window towards +z, wings at x = ±1.71)
+function tie_distance(bx, by, bz)
+    mn = hypot(bx, by, bz) - 0.7                                # cockpit ball
+
+    # cockpit window: spokes and centre carved out of the ball
+    px, py, pz = bx, by, bz - 0.8
+    qx, qy = fold_oct(0.9239px + 0.3827py, -0.3827px + 0.9239py)    # rotated by pi/8
+    qz = pz
+    pz += hypot(px, py) * 0.46
+    px, py = fold_oct(px, py)
+    mn = max(mn, -sdbox(px - 0.32, py - 0.2, pz, 0.3, 0.3, 0.04))
+    mn = max(mn, -sdbox(qx, qy, qz, 0.45, 0.15, 0.17))
+    mn = min(mn, sdtorus(by, bz - 0.545, bx, 0.4, 0.035))     # window lip
+    mn = max(mn, -sdtorus(bx, by - 0.585, bz, 0.41, 0.03))    # hatch
+
+    # engine, in polar coordinates about z
+    mn = max(mn, -(bz + 0.6))
+    lx, ly, lz = hypot(bx, by) - 0.33, bz + 0.55, atan(by, bx)
+    mn = min(mn, sdbox(lx, ly, lz, 0.29 + 0.35bz, 0.25, 4.0))
+    lz = lz * 1.7 - floor(lz * 1.7) - 0.5
+    mn = min(mn, sdbox(lx + 0.03, ly + 0.09, lz, 0.05, 0.1, 0.2))
+
+    # both sides of the craft
+    px, py, pz = abs(bx) - 1.1, by, bz
+    mn = min(mn, sdcyl(px + 0.87, pz - 0.43, py + 0.48, 0.038, 0.1))  # gun ports
+
+    wd = 0.61                   # distance of the wings from the pylons
+    wg = 1.25                   # size of the wings
+    radius = 0.22 + smoothfloor((abs(px + 0.12) - 0.15) * 4, 0.1) * 0.04
+    mn = min(mn, sdcyl(py, px, pz, radius, 0.6))              # pylon
+
+    ppx, ppy, ppz = px, 0.95py, pz
+    rx, ry, rz = px, abs(py) - 0.5, pz
+    py *= 0.65
+    pz = abs(pz) - 0.16
+    qx, qy, qz = px, py, pz
+    mn = min(
+        mn,
+        sdbox(
+            rx + 0.3,
+            ry + 0.37,
+            rz,
+            0.35,
+            0.12 - smoothfloor(2rx - 0.4, 0.1) * 0.1 * (-1.7rx),
+            0.015 - 0.15rx,
+        ),
+    )                                                           # side structure
+    mn = min(mn, sdbox(rx, ry + 0.5, rz, 0.6, 0.038, 0.18 + 0.5rx))
+
+    # wings: hexagons in the (z, y) plane
+    pz, py = fold_hex(pz, py) .- 0.5
+    ppz, ppy = fold_hex(ppz, ppy) .- 0.5
+    mn = min(mn, sdbox(px - wd, py - wg, pz, 0.05, 0.01, 0.6))          # outer edge
+    qy, qz = fold_hex(qy, qz) .- 0.5
+    mn = min(
+        mn,
+        sdbox(
+            qx - wd,
+            qy + 0.495 + abs(qx - wd) * 0.07,
+            qz,
+            0.16 - 0.07qz,
+            0.015 - 0.005qz,
+            wg + 0.27,
+        ),
+    )                                                                   # spokes
+    mn = min(mn, sdbox(qx - wd, qy + 0.5, qz, 0.12 - 0.05qz, 0.04, wg + 0.26))
+    mn = min(mn, sdbox(ppx - wd, ppy + 0.35, ppz, 0.12, 0.35, 0.5))    # wing centres
+    width = 0.15 + tri(ppy * ppz * 30 * tri(2.5ppy)) * 0.06
+    mn = min(mn, sdbox(ppx - wd, ppy + 0.35, ppz, width, 0.25, 0.485))
+    mn = min(mn, sdbox(px - wd, py, pz, 0.04, wg, 1.0))                # wing plates
+
+    # engine port
+    return min(mn, sdhexprism(bx, by, bz + 0.6, 0.15, 0.02))
+end

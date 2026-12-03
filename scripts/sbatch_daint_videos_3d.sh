@@ -23,7 +23,7 @@
 # LocalPreferences.toml (CUDA, see "Running on daint" in the documentation).
 
 if [[ $# -lt 1 ]]; then
-    echo "usage: sbatch scripts/sbatch_daint_videos_3d.sh ball|gear|mike [options]"
+    echo "usage: sbatch scripts/sbatch_daint_videos_3d.sh ball|gear|mike|tie [options]"
     exit 1
 fi
 case_name=$1

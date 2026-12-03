@@ -60,6 +60,18 @@ Resolving its fingers needs a fine grid: at `s = 1.5` they are about 0.06 thick.
 
 ![Flow past a monster in 3D](assets/results/navier_stokes_3d_mike.gif)
 
+## Flow past a TIE fighter in 3D
+
+A body with thin plates: a TIE fighter (port of the shader by Nimitz) flying into the inflow, with its hexagonal wings upright along y and edge-on to the flow, at the same place as the ball,
+
+```julia
+navier_stokes_3d(; potential = tie_fighter(-5.0, 0.05, 0.05, 3.5))
+```
+
+Its wing plates are about 0.1 thick at `s = 3.5`, so they need the fine grid of the video runs.
+
+![Flow past TIE fighter in 3D](assets/results/navier_stokes_3d_tie.gif)
+
 [Reproducing the example videos](@ref) lists the commands behind every animation on this page.
 
 

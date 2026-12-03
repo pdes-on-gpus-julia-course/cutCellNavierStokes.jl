@@ -26,7 +26,7 @@
 # another one with PARAVIEW_UENV=<uenv>.
 
 if [[ $# -lt 1 ]]; then
-    echo "usage: sbatch scripts/sbatch_daint_render_3d.sh ball|gear|mike [--outroot=<dir>]"
+    echo "usage: sbatch scripts/sbatch_daint_render_3d.sh ball|gear|mike|tie [--outroot=<dir>]"
     exit 1
 fi
 case_name=$1
