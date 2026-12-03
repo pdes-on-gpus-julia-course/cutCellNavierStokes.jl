@@ -13,8 +13,10 @@ Almost all of the run time goes into the pressure solve, so the benchmarks conce
 | 5 | Halo exchange hidden behind the pressure update | [`344961d`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/344961d) | 16 GPUs: 1.141 → 1.084 ms per iteration | [b4](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b4_hide_communication_daint_gh200.txt), [b5](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b5_nsys_pressure_iteration_daint_gh200.txt), [b8](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b8_stages_4096_daint_gh200.txt) |
 | 6 | Kernels launched without waiting for each other | [`646902d`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/646902d) | 1 GPU, small grids: 0.084 → 0.034 ms; 16 GPUs: 1.084 → 1.038 ms | [b7](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b7_cuda_sync_async_daint_gh200.txt), [b8](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b8_stages_4096_daint_gh200.txt), [b9](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b9_nsys_stages_daint_gh200.txt) |
 | 7 | Hiding with larger blocks (8192 × 8192 per GPU) | [`646902d`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/646902d) | efficiency on 16 GPUs 0.92 to 0.95; hiding saves 2 to 3 % | [b10](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b10_stages_8192_daint_gh200.txt), [b11](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b11_nsys_stages_8192_daint_gh200.txt) |
+| 8 | No full GPU wait before the hidden update (CUDA events) | [`c2ea31f`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/c2ea31f) | 16 GPUs: 1.053 → 0.987 ms | [b15](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b15_stages_4096_steps8_9_daint_gh200.txt), [b16](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b16_stages_8192_steps8_9_daint_gh200.txt), [b14](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b14_nsys_stages_steps8_9_daint_gh200.txt) |
+| 9 | Direct halo exchange of the pressure | [`8090ed4`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/8090ed4), [`0b5bfc4`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/0b5bfc4) | exchange 171 → 56 µs; 16 GPUs: 0.987 → 0.942 ms, efficiency 0.83 → 0.94 | [b12](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b12_stages_4096_steps8_9_first_daint_gh200.txt), [b13](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b13_stages_8192_steps8_9_first_daint_gh200.txt), [b14](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b14_nsys_stages_steps8_9_daint_gh200.txt), [b15](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b15_stages_4096_steps8_9_daint_gh200.txt), [b16](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b16_stages_8192_steps8_9_daint_gh200.txt) |
 
-Steps 5 to 7 are compared in the same jobs on the same nodes (see [Comparing steps fairly](@ref)). Together, steps 5 and 6 make a pressure iteration on 16 GPUs 9 % faster (1.141 ms to 1.038 ms), and step 6 makes small grids on one GPU 2.5 times faster.
+Steps 5 to 9 are compared in the same jobs on the same nodes (see [Comparing steps fairly](@ref)). Together, steps 5 and 6 make a pressure iteration on 16 GPUs 9 % faster (1.141 ms to 1.038 ms), and step 6 makes small grids on one GPU 2.5 times faster. Steps 8 and 9 take another 10 % off on 16 GPUs with 4096 × 4096 cells each (1.053 ms to 0.942 ms, measured in the same jobs), and raise the weak-scaling efficiency there from 0.83 to 0.94.
 
 ## What is measured
 
@@ -42,8 +44,8 @@ julia --project=. scripts/plot_benchmark.jl
 
 Timings on daint vary between jobs and nodes by a few percent, which is as large as some of the gains below. So from step 5 on, every step is compared in one job:
 
-- The current code can still run the way earlier steps did. `sync_kernels = true` (`--sync-kernels` in the benchmark scripts) waits for every kernel as before step 6, and `hide_comm = false` (`--no-hide-comm`) exposes the halo exchange as before step 5. The results are identical bit for bit in every mode; the tests check this.
-- `scripts/sbatch_daint_stages.sh` runs all four combinations back to back for each GPU count, in one job. We submitted it three times, so the spread between jobs is visible too.
+- The current code can still run the way earlier steps did. `sync_kernels = true` (`--sync-kernels` in the benchmark scripts) waits for every kernel as before step 6, `hide_comm = false` (`--no-hide-comm`) exposes the halo exchange as before step 5, `event_wait = false` (`--no-event-wait`) waits for the whole GPU before the hidden update as before step 8, and `direct_halo = false` (`--igg-halo`) exchanges the pressure halo with ImplicitGlobalGrid as before step 9. The results are identical bit for bit in every mode; the tests check this.
+- `scripts/sbatch_daint_stages.sh` runs the stages (combinations of these flags, listed in the script) back to back for each GPU count, in one job; `--stages` selects some of them. We submitted it three times, so the spread between jobs is visible too.
 - We checked that the flags really reproduce the old code: in one job, commit [`1c4f9af`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/1c4f9af) (step 4) took 1.109 ms per iteration on 4 GPUs, and the current code with both flags 1.117 ms, a difference of 0.7 % ([b6](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b6_reproduction_check_daint_gh200.txt)).
 
 Since step 6, every benchmark output starts with the commit, the Slurm job, its nodes and the package versions. All GPU results on this page use Julia 1.13.1 (uenv `julia/26.3:v1`), ParallelStencil 0.17.2, ImplicitGlobalGrid 0.18.0, CUDA.jl 6.5.1 and the CUDA 12.9 runtime.
@@ -240,16 +242,107 @@ Nsight Systems, first of 4 GPUs, medians over 52 iterations ([b11](https://githu
 
 The timeline gives the no-wait, hidden version a 50 µs lead over the waiting, hidden one, but the wall-clock times above do not confirm it (3.652 against 3.662 ms on 4 GPUs). The timeline records only one short run per stage, so we rely on the wall-clock medians.
 
+## Step 8: No full GPU wait before the hidden update
+
+Code: [`c2ea31f`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/c2ea31f). Raw data: weak scaling [b15](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b15_stages_4096_steps8_9_daint_gh200.txt), [b16](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b16_stages_8192_steps8_9_daint_gh200.txt), Nsight [b14](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b14_nsys_stages_steps8_9_daint_gh200.txt).
+
+Step 6 left 50 µs of idle GPU before every hidden pressure update. `@hide_communication` starts by waiting on the CPU for all queued kernels, and only then launches the boundary strips and the inner cells on its own streams. Waiting is necessary, as the update reads the search vector written by the kernel before it, but it does not need the CPU: a CUDA event recorded on the main stream can make the other streams wait on the GPU.
+
+We wrote the overlap by hand (`update_pressure_hidden_2d!` in `src/steps_2d.jl`). It is the same split as `@hide_communication`, with the waits moved to the GPU:
+
+1. Record an event on the main stream. The four boundary-strip streams and the inner stream wait for it.
+2. Launch the strips and the inner cells. The CPU waits only for the strips, then exchanges the halo.
+3. The main stream waits for the inner cells, with a second event.
+
+The first version was slower, not faster: 1.086 and 1.055 ms on 4 GPUs against 1.031 and 1.038 ms with the old path, in the same job ([b17](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b17_step8_first_attempts_daint_gh200.txt): uncommitted earlier versions of `c2ea31f`, on main `e9a0e7a`). The timeline showed why. The gap before the update was gone (49 → 7 µs), but the halo exchange took 70 µs longer, because ImplicitGlobalGrid's packing kernel started only after the whole inner update had finished. CUDA.jl (since 6.3) orders every use of an array on a new stream after its last use on another one. `P` had last been used by the inner update, so the exchange waited for it. `@hide_communication` switches this off for the arrays of its block, after waiting for them on the CPU, which is part of the 50 µs. Our version switches it off for `P` and the search vector without that wait (the order is set by the events), and waits for streams with a blocking `cuStreamSynchronize`, as ParallelStencil does. (CUDA.jl's default wait polls and was slower.)
+
+Nsight Systems, 4 GPUs, medians over the 4 processes ([b14](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b14_nsys_stages_steps8_9_daint_gh200.txt)):
+
+| Time in µs, block 4096 × 4096 | No waits, hidden (step 6) | Events (step 8) |
+| :--- | :--- | :--- |
+| Whole iteration | 1075 | 1001 |
+| GPU idle | 201 | 112 |
+| Idle before the first pressure-update kernel | 56 | 2 |
+| Idle after the last pressure-update kernel | 117 | 132 |
+| Halo exchange on the host, first to last MPI call | 171 | 167 |
+
+The idle time before the update is gone, and the inner update also gets faster (162 → 125 µs from the first to the last update kernel), since the CPU no longer launches it late. Wall-clock times, medians of three jobs ([b15](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b15_stages_4096_steps8_9_daint_gh200.txt), [b16](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b16_stages_8192_steps8_9_daint_gh200.txt)):
+
+| GPUs | 4096², step 6 | 4096², step 8 | 8192², step 6 | 8192², step 8 |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | 0.874 ms | 0.887 ms | 3.464 ms | 3.470 ms |
+| 4 | 1.042 ms | 1.000 ms | 3.678 ms | 3.665 ms |
+| 8 | 1.046 ms | 1.045 ms | | |
+| 16 | 1.053 ms | 0.987 ms | 3.738 ms | 3.675 ms |
+
+With 4096 × 4096 cells the iteration is 4 % faster on 4 GPUs and 6 % on 16; on 8 GPUs there is no change. With the larger block the gain is below the noise (about 2 %), as the 50 µs are a small part of a 3.7 ms iteration.
+
+## Step 9: Direct halo exchange
+
+Code: [`8090ed4`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/8090ed4), then [`0b5bfc4`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/0b5bfc4). Raw data: weak scaling [b12](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b12_stages_4096_steps8_9_first_daint_gh200.txt), [b13](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b13_stages_8192_steps8_9_first_daint_gh200.txt) (first version), [b15](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b15_stages_4096_steps8_9_daint_gh200.txt), [b16](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b16_stages_8192_steps8_9_daint_gh200.txt), Nsight [b14](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b14_nsys_stages_steps8_9_daint_gh200.txt).
+
+The exchange itself was now the largest cost on several GPUs: about 170 µs for 32 kB per side. ImplicitGlobalGrid exchanges x and then y, each with its own pack kernel, stream wait, MPI calls, MPI wait and unpack. It does this in order so that the corner ghost cells are filled too. No pressure stencil reads the corners, so the four sides can be exchanged at once (`src/halo_2d.jl`):
+
+1. One kernel packs the four boundary rows and columns into send buffers.
+2. One wait for that kernel, then all eight `MPI_Irecv`/`MPI_Isend` calls and a single `MPI_Waitall`.
+3. One kernel unpacks into the ghost cells, only on sides with a neighbour.
+
+The buffers live on the GPU, so this needs CUDA-aware MPI (`IGG_CUDAAWARE_MPI=1`, as for ImplicitGlobalGrid). Without it, and on one process, the solver uses `update_halo!`.
+
+The exchange became three times faster: 170 → 56 µs on the CPU, with 4096 × 4096 cells per GPU. But at first, hiding it got slower than exposing it (978 against 958 µs per iteration; with 8192 × 8192, 3534 against 3484 µs). The pack and unpack kernels ran on the main stream, which has the default priority, so they queued behind the blocks of the inner update. ImplicitGlobalGrid avoids this with high-priority streams. Running the direct exchange on one of the high-priority streams of the boundary strips, which are idle by then, fixed it ([`0b5bfc4`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/0b5bfc4)).
+
+Nsight Systems, 4 GPUs, medians over the 4 processes ([b14](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b14_nsys_stages_steps8_9_daint_gh200.txt)):
+
+| Time in µs | Events (step 8) | Direct, exposed | Direct, hidden, main stream | Direct, hidden (step 9) |
+| :--- | :--- | :--- | :--- | :--- |
+| **4096 × 4096** | | | | |
+| Whole iteration | 1001 | 958 | 978 | 903 |
+| GPU idle | 112 | 98 | 88 | 8 |
+| Idle after the last pressure-update kernel | 132 | 98 | 107 | 35 |
+| Halo exchange on the host, first to last MPI call | 167 | 56 | 63 | 71 |
+| **8192 × 8192** | | | | |
+| Whole iteration | 3400 | 3484 | 3534 | 3421 |
+| Idle after the last pressure-update kernel | 13 | 102 | 139 | 12 |
+| Halo exchange on the host, first to last MPI call | 244 | 64 | 93 | 92 |
+
+With 4096 × 4096 cells the GPU is now idle for only 8 µs per iteration. With 8192 × 8192 cells the exchange was already hidden after step 8, so a faster exchange no longer shows. (With overlapping kernels, the time in which some kernel runs is counted per kernel, so the idle time can come out slightly negative; these rows are left out.)
+
+Wall-clock times, medians of three jobs, the earlier stages measured in the same jobs ([b15](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b15_stages_4096_steps8_9_daint_gh200.txt), [b16](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b16_stages_8192_steps8_9_daint_gh200.txt)):
+
+![Weak scaling of steps 6 to 9, block 4096 × 4096 per GPU](assets/results/stages_4096_steps8_9.png)
+
+| GPUs | No waits, exposed (step 6) | No waits, hidden (step 6) | Events (step 8) | Direct, exposed | Direct, hidden (step 9) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | 0.885 ms | 0.874 ms | 0.887 ms | 0.879 ms | 0.882 ms |
+| 4 | 1.076 ms | 1.042 ms | 1.000 ms | 0.996 ms | 1.000 ms |
+| 8 | 1.122 ms | 1.046 ms | 1.045 ms | 1.043 ms | 0.992 ms |
+| 16 | 1.105 ms | 1.053 ms | 0.987 ms | 0.965 ms | 0.942 ms |
+| Efficiency on 16 GPUs | 0.80 | 0.83 | 0.90 | 0.91 | 0.94 |
+
+![Weak scaling of steps 6 to 9, block 8192 × 8192 per GPU](assets/results/stages_8192_steps8_9.png)
+
+| GPUs | No waits, exposed (step 6) | No waits, hidden (step 6) | Events (step 8) | Direct, exposed | Direct, hidden (step 9) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | 3.473 ms | 3.464 ms | 3.470 ms | 3.447 ms | 3.457 ms |
+| 4 | 3.716 ms | 3.678 ms | 3.665 ms | 3.627 ms | 3.642 ms |
+| 16 | 3.779 ms | 3.738 ms | 3.675 ms | 3.669 ms | 3.710 ms |
+| Efficiency on 16 GPUs | 0.92 | 0.93 | 0.94 | 0.94 | 0.93 |
+
+- **4096 × 4096 per GPU:** the direct exchange takes another 4.6 % off on 16 GPUs (0.987 → 0.942 ms). Steps 8 and 9 together take 10.5 % off (1.053 → 0.942 ms), and the efficiency on 16 GPUs rises from 0.83 to 0.94, as high as with the four times larger block before.
+- **8192 × 8192 per GPU:** all stages from step 8 on are within the noise of each other. The exchange is hidden behind the long inner update either way.
+- **Hiding a fast exchange gains little.** Exposed, the direct exchange is at most 5 % slower than hidden (on 8 GPUs) and with 8192 × 8192 cells not slower at all, so hiding now matters mainly when the exchange is slow.
+
+The first version of step 9 ([b12](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b12_stages_4096_steps8_9_first_daint_gh200.txt), [b13](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b13_stages_8192_steps8_9_first_daint_gh200.txt)) measured in other jobs gives the same picture for the other stages. Its hidden direct exchange was 0.995 ms on 16 GPUs with 4096 × 4096 cells, against 0.969 ms exposed.
+
 ## What is left
 
-- **The halo exchange is slow for its size.** It moves 32 to 64 kB per side and takes 150 to 300 µs, far above the latency of NVLink or the network. ImplicitGlobalGrid exchanges x and y one after the other, each with its own packing kernels and waits. Hidden or not, this is the largest remaining cost on several GPUs.
-- **The wait before a hidden update costs about 50 µs per iteration.** The CPU waits for the GPU to finish all kernels before `@hide_communication` can start the boundary updates on its own streams. Making those streams wait on an event of the main stream instead would let the CPU prepare them in advance.
+- **The velocity halos.** Steps 8 and 9 cover only the pressure in 2D, which is exchanged in every pressure iteration. The velocities (once per time step) and the 3D solver still use `update_halo!`.
 - **Kernel fusion.** `flux_x!`, `flux_y!` and `residual!` read and write the same arrays one after the other. Fusing them would cut memory traffic in every pressure iteration, on one GPU and on many.
 - **Block size.** With 8192 × 8192 cells a GPU holds about 9 GB of fields in its 96 GB, so even larger blocks are possible. They would scale still better, but each iteration would take longer, so they only pay off for problems that large.
 
 ## Reproducing the results
 
-Every raw file in [docs/benchmarks](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/tree/main/docs/benchmarks) names in its header the command, the code and the job that produced it. To run a step again, check out its commit, set the backend (see [Running on a cluster (daint)](@ref)) and submit the command from the repository root. Steps 4 to 7 can also be run with the current code, using the flags of [Comparing steps fairly](@ref).
+Every raw file in [docs/benchmarks](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/tree/main/docs/benchmarks) names in its header the command, the code and the job that produced it. To run a step again, check out its commit, set the backend (see [Running on a cluster (daint)](@ref)) and submit the command from the repository root. Steps 4 to 9 can also be run with the current code, using the flags of [Comparing steps fairly](@ref).
 
 | Step | Raw data | Command |
 | :--- | :--- | :--- |
@@ -263,5 +356,9 @@ Every raw file in [docs/benchmarks](https://github.com/pdes-on-gpus-julia-course
 | 4 to 6, timeline | b9 | `sbatch scripts/sbatch_nsys.sh <stage>` for the four stages, then `nsys export` and `scripts/nsys_iteration.py` |
 | 7 | b10 | `sbatch scripts/sbatch_daint_stages.sh 8192x8192 --procs="1 4 16"`, three times |
 | 7, timeline | b11 | `sbatch scripts/sbatch_nsys.sh <stage> 8192x8192` |
+| 9, first version | b12, b13 | `sbatch scripts/sbatch_daint_stages.sh [8192x8192 --procs="1 4 16"] --stages="async-exposed async-hidden event-hidden direct-exposed direct-hidden"` at commit `893dcc1`, three times each |
+| 8 and 9, timeline | b14 | `sbatch scripts/sbatch_nsys.sh <stage> [8192x8192]` at commits `893dcc1` and `0b5bfc4` (see the header) |
+| 8 and 9 | b15, b16 | as b12, b13 at commit `0b5bfc4` |
+| 8, first attempts | b17 | uncommitted code, 4 GPUs, see the header |
 
 Steps 6 and 7 were measured with commit `646902d`, except b7 (`d594498`, which adds `--n2` and `--nt2` to `scripts/benchmark.jl`) and b11 (`737cd6d`, which adds the block size to the profiling scripts). The solver code is the same in all three. The first measurement of step 5 (b4, b5) used commit `344961d`.

@@ -8,7 +8,7 @@
 # reference), benchmark_gh200.png (b3, with the baseline and the 8-thread run of b1 as
 # references), weak_scaling_time.png and weak_scaling_efficiency.png (b2),
 # benchmark_gh200_async.png (b7), stages_4096.png (b8), stages_8192.png (b10),
-# stages_4096_steps8_9.png (b12) and stages_8192_steps8_9.png (b13).
+# stages_4096_steps8_9.png (b15) and stages_8192_steps8_9.png (b16).
 #
 # With arguments the FILEs are plotted into PNG. Two kinds of files are recognised:
 #
@@ -484,12 +484,12 @@ function main(args)
         )
         b2 = read_weak_scaling(joinpath(BENCHDIR, "b2_weak_scaling_daint_gh200.txt"))
         plot_weak_scaling(joinpath(RESULTS, "weak_scaling"), b2; title = "GH200 on daint")
-        # optimisation stages (b7, b8, b10, b12, b13)
+        # optimisation stages (b7, b8, b10, b15, b16)
         for (b, png) in (
             ("b8_stages_4096_daint_gh200.txt", "stages_4096.png"),
             ("b10_stages_8192_daint_gh200.txt", "stages_8192.png"),
-            ("b12_stages_4096_steps8_9_daint_gh200.txt", "stages_4096_steps8_9.png"),
-            ("b13_stages_8192_steps8_9_daint_gh200.txt", "stages_8192_steps8_9.png"),
+            ("b15_stages_4096_steps8_9_daint_gh200.txt", "stages_4096_steps8_9.png"),
+            ("b16_stages_8192_steps8_9_daint_gh200.txt", "stages_8192_steps8_9.png"),
         )
             f = joinpath(BENCHDIR, b)
             isfile(f) && plot_stages(
