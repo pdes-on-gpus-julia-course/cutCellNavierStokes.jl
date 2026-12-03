@@ -133,12 +133,28 @@ end
             alpha,
         )
 
-        # exchange once the strips are done (blocking wait as in @synchronize: CUDA.jl's
-        # default polling wait was slower)
+        # wait for the strips (blocking wait as in @synchronize: CUDA.jl's default polling
+        # wait was slower)
         for i in eachindex(strips)
             @synchronize(ParallelStencil.ParallelKernel.get_priority_custream(i))
         end
-        exchange_pressure_halo_2d!(P, halo, grid)
+
+        if halo === nothing
+            # update_halo! runs on its own high priority streams
+            exchange_pressure_halo_2d!(P, halo, grid)
+        else
+            # direct exchange on a high priority stream (idle now): on the task stream, its
+            # pack and unpack kernels would wait behind the blocks of the inner kernel
+            s_halo = ParallelStencil.ParallelKernel.get_priority_custream(1)
+            CUDA.stream!(s_halo) do
+                exchange_pressure_halo_2d!(P, halo, grid)
+            end
+
+            # later kernels on the task stream wait for the unpack
+            halo_done = stream_event(3)
+            CUDA.record(halo_done, s_halo)
+            CUDA.wait(halo_done, task)
+        end
 
         # later kernels on the task stream wait for the inner cells (GPU side again)
         inner_done = stream_event(2)

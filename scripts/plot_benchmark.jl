@@ -7,7 +7,8 @@
 # benchmark_cpu_baseline.png (b0), benchmark_threads.png (b1, with the baseline as a
 # reference), benchmark_gh200.png (b3, with the baseline and the 8-thread run of b1 as
 # references), weak_scaling_time.png and weak_scaling_efficiency.png (b2),
-# benchmark_gh200_async.png (b7), stages_4096.png (b8) and stages_8192.png (b10).
+# benchmark_gh200_async.png (b7), stages_4096.png (b8), stages_8192.png (b10),
+# stages_4096_steps8_9.png (b12) and stages_8192_steps8_9.png (b13).
 #
 # With arguments the FILEs are plotted into PNG. Two kinds of files are recognised:
 #
@@ -332,12 +333,24 @@ end
 
 # ---------------------------------------------------------------- optimisation stages
 
-const STAGES = ["sync-exposed", "sync-hidden", "async-exposed", "async-hidden"]
+# in the order of the optimisation steps (scripts/sbatch_daint_stages.sh)
+const STAGES = [
+    "sync-exposed",
+    "sync-hidden",
+    "async-exposed",
+    "async-hidden",
+    "event-hidden",
+    "direct-exposed",
+    "direct-hidden",
+]
 const STAGE_LABELS = Dict(
     "sync-exposed" => "wait for every kernel, exchange exposed",
     "sync-hidden" => "wait for every kernel, exchange hidden",
     "async-exposed" => "no waits, exchange exposed",
     "async-hidden" => "no waits, exchange hidden",
+    "event-hidden" => "no waits, hidden, events (step 8)",
+    "direct-exposed" => "direct exchange, exposed (step 9)",
+    "direct-hidden" => "direct exchange, hidden (step 9)",
 )
 
 # raw times of scripts/sbatch_daint_stages.sh collected in one file, one line per run:
@@ -471,10 +484,12 @@ function main(args)
         )
         b2 = read_weak_scaling(joinpath(BENCHDIR, "b2_weak_scaling_daint_gh200.txt"))
         plot_weak_scaling(joinpath(RESULTS, "weak_scaling"), b2; title = "GH200 on daint")
-        # optimisation stages (b7, b8, b10)
+        # optimisation stages (b7, b8, b10, b12, b13)
         for (b, png) in (
             ("b8_stages_4096_daint_gh200.txt", "stages_4096.png"),
             ("b10_stages_8192_daint_gh200.txt", "stages_8192.png"),
+            ("b12_stages_4096_steps8_9_daint_gh200.txt", "stages_4096_steps8_9.png"),
+            ("b13_stages_8192_steps8_9_daint_gh200.txt", "stages_8192_steps8_9.png"),
         )
             f = joinpath(BENCHDIR, b)
             isfile(f) && plot_stages(
