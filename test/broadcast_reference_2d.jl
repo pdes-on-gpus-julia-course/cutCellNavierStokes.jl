@@ -2,17 +2,17 @@
 # reference for the ParallelStencil kernels of the package; it is also the code of the CPU
 # baseline benchmark in docs/benchmarks/b0_cpu_baseline_apple_m1_pro.txt. The numerics are
 # those of the package before the kernel port, statement by statement; only the
-# visualisation is left out. The face fractions come from the package (`get_omega`, the same
+# visualisation is left out. The face fractions come from the package (`get_omega_2d`, the same
 # CPU code for both versions).
-module BroadcastReference
+module BroadcastReference2D
 
 using LinearAlgebra
 using Printf
-using CutCellNavierStokes: cylinder, get_omega
+using CutCellNavierStokes: cylinder, get_omega_2d
 
 export navier_stokes_2d_broadcast
 
-@views function set_ghost_cells!(Vx, Vy)
+@views function set_ghost_cells_2d!(Vx, Vy)
     @. Vx[1, 2:(end-1)] = Vx[2, 2:(end-1)]
     @. Vx[end, 2:(end-1)] = Vx[end-1, 2:(end-1)]
     @. Vx[:, 1] = -Vx[:, 2]
@@ -22,7 +22,7 @@ export navier_stokes_2d_broadcast
     return
 end
 
-@views function set_pressure_ghosts!(P, Pin, Pout)
+@views function set_pressure_ghosts_2d!(P, Pin, Pout)
     @. P[1, 2:(end-1)] = 2 * Pin - P[2, 2:(end-1)]
     @. P[end, 2:(end-1)] = 2 * Pout - P[end-1, 2:(end-1)]
     @. P[:, 1] = P[:, 2]
@@ -84,13 +84,13 @@ accepted and must be `false`).
     Vxy = zeros(nx, ny-1)
     qx = zeros(nx+1, ny)
     qy = zeros(nx, ny+1)
-    omega_x, omega_y = get_omega(nx, ny, xv, yv, potential)
+    omega_x, omega_y = get_omega_2d(nx, ny, xv, yv, potential)
     @. QP =
         (omega_x[1:(end-1), :] + omega_x[2:end, :]) / dx^2 +
         (omega_y[:, 1:(end-1)] + omega_y[:, 2:end]) / dy^2
     @. QP = ifelse(QP > 0, inv(QP), 0.0)
     @. P[2:(end-1), 2:(end-1)] = Pin + (Pout - Pin) * (xc + lx / 2) / lx + 0 * yc'
-    set_pressure_ghosts!(P, Pin, Pout)
+    set_pressure_ghosts_2d!(P, Pin, Pout)
     # time loop
     t = 0.0
     for it = 1:nt
@@ -103,7 +103,7 @@ accepted and must be `false`).
         delta_t_force = sqrt(min(dx, dy) / f) / 2.1
         delta_t = min(delta_t_adv, delta_t_visc, delta_t_force)
         # velocity diffusion step
-        set_ghost_cells!(Vx, Vy)
+        set_ghost_cells_2d!(Vx, Vy)
         @. Vx2[2:(end-1), 2:(end-1)] =
             Vx[2:(end-1), 2:(end-1)] +
             delta_t *
@@ -135,7 +135,7 @@ accepted and must be `false`).
         Vx, Vx2 = Vx2, Vx
         Vy, Vy2 = Vy2, Vy
         # velocity advection, first order upwind
-        set_ghost_cells!(Vx, Vy)
+        set_ghost_cells_2d!(Vx, Vy)
         @. Vyx =
             0.25 * (
                 Vy[1:(end-1), 2:(end-2)] +
@@ -176,7 +176,7 @@ accepted and must be `false`).
         for iter = 1:niter
             alpha = 0.99 * (1 + beta)
             @. P[2:(end-1), 2:(end-1)] += alpha * DP
-            set_pressure_ghosts!(P, Pin, Pout)
+            set_pressure_ghosts_2d!(P, Pin, Pout)
             @. qx =
                 omega_x * (
                     Vx[2:(end-1), 2:(end-1)] -

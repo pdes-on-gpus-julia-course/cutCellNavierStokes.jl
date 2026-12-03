@@ -12,8 +12,8 @@
 # Tests or benchmark of CutCellNavierStokes on one GH200 of daint, submitted from the
 # repository root:
 #
-#     sbatch scripts/sbatch_daint.sh test
-#     sbatch scripts/sbatch_daint.sh benchmark [nx ...]
+#     sbatch scripts/sbatch_daint_2d.sh test
+#     sbatch scripts/sbatch_daint_2d.sh benchmark [nx ...]
 #
 # The backend is the one set in LocalPreferences.toml (CUDA, see "Running on daint" in the
 # documentation); the first lines of the output name the backend and the device. The output is
@@ -28,7 +28,7 @@ benchmark)
     srun --uenv julia/26.3:v1 --view=juliaup julia --project=. scripts/benchmark.jl "$@"
     ;;
 *)
-    echo "usage: sbatch scripts/sbatch_daint.sh test | benchmark [nx ...]"
+    echo "usage: sbatch scripts/sbatch_daint_2d.sh test | benchmark [nx ...]"
     exit 1
     ;;
 esac

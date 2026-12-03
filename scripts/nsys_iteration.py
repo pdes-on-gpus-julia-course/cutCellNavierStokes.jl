@@ -4,15 +4,15 @@
     nsys export --type sqlite nsys_hide.0.nsys-rep      # writes nsys_hide.0.sqlite
     python3 scripts/nsys_iteration.py nsys_nohide.0.sqlite nsys_hide.0.sqlite
 
-An iteration runs from the start of one flux_x! kernel to the start of the next. Iterations
+An iteration runs from the start of one flux_x_2d! kernel to the start of the next. Iterations
 with an MPI collective (the dot products of every 10th iteration, the convergence check)
 are left out. For each report the script prints medians over the remaining iterations, in
 microseconds:
 
 - the length of the iteration, the time in which some kernel runs, and the rest (idle);
 - the time of each kernel;
-- the pressure update phase, from the end of update_search! to the start of flux_x!: the
-  time before the first update_pressure! kernel, from the first to the end of the last one
+- the pressure update phase, from the end of update_search_2d! to the start of flux_x_2d!: the
+  time before the first update_pressure_2d! kernel, from the first to the end of the last one
   (with hidden communication the boundary strips and the inner cells are separate kernels),
   and after it, when the GPU waits for the halo exchange and the pressure ghost kernels;
 - the halo exchange on the host, from the first to the last MPI call of the iteration.
@@ -37,7 +37,7 @@ def summarise(path):
         "select start, end from MPI_P2P_EVENTS union all "
         "select start, end from MPI_START_WAIT_EVENTS"
     ).fetchall()
-    flux = [k for k in kernels if k[2] == "flux_x!"]
+    flux = [k for k in kernels if k[2] == "flux_x_2d!"]
 
     length, busy, exchange = [], [], []
     before, update, after = [], [], []
@@ -56,8 +56,8 @@ def summarise(path):
         calls = [m for m in mpi if t0 <= m[0] < t1]
         if calls:
             exchange.append((max(m[1] for m in calls) - min(m[0] for m in calls)) / 1e3)
-        search_end = max(k[1] for k in inside if k[2] == "update_search!")
-        updates = [k for k in inside if k[2] == "update_pressure!"]
+        search_end = max(k[1] for k in inside if k[2] == "update_search_2d!")
+        updates = [k for k in inside if k[2] == "update_pressure_2d!"]
         before.append((updates[0][0] - search_end) / 1e3)
         update.append((max(k[1] for k in updates) - updates[0][0]) / 1e3)
         after.append((t1 - max(k[1] for k in updates)) / 1e3)
@@ -68,7 +68,7 @@ def summarise(path):
     for name, times in sorted(per_kernel.items(), key=lambda item: -median(item[1])):
         print(f"    {name:36s} {median(times):6.1f}")
     print(f"  pressure update phase {median(before) + median(update) + median(after):.0f}: "
-          f"before {median(before):.0f}, update_pressure! kernels {median(update):.0f}, "
+          f"before {median(before):.0f}, update_pressure_2d! kernels {median(update):.0f}, "
           f"after {median(after):.0f}")
     print(f"  halo exchange, first to last MPI call {median(exchange):.0f}")
 

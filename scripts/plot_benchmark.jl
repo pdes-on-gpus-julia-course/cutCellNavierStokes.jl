@@ -11,7 +11,7 @@
 # With arguments the FILEs are plotted into PNG. Two kinds of files are recognised:
 #
 # - the output of scripts/benchmark.jl (one device), e.g. cutcell.<jobid>.o of
-#   `sbatch scripts/sbatch_daint.sh benchmark`; several runs may follow each other in one
+#   `sbatch scripts/sbatch_daint_2d.sh benchmark`; several runs may follow each other in one
 #   file. Every run becomes one series, labelled from its header (backend, thread count),
 #   in one figure with t_it, T_eff and t_out against the grid size.
 # - the raw times of scripts/benchmark_weak_scaling.jl written with `--out=FILE`, e.g.

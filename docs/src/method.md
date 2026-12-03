@@ -127,6 +127,10 @@ The cells of two neighbouring blocks do not overlap. A face on the boundary betw
 
 The global quantities, namely the largest velocity for the time step, the largest residual for the convergence check and the dot products for ``\beta``, are reduced over all processes. All processes therefore take the same time step and stop the pressure solve at the same iteration.
 
+## 3D
+
+The 3D solver uses the same scheme in a duct. The grid is staggered in the same way, with ``V_z`` on the faces normal to z, and the stencils have seven points instead of five. The walls in y and z are no-slip walls; the inlet and the outlet are handled as in 2D. The face fractions ``\omega`` are now fractions of face *areas*. A face is cut into eight strips, the fluid fraction of the line through each strip is found as in 2D, and the strips are averaged. The pressure solver, the time step and the parallel layout carry over unchanged, with a third process dimension.
+
 ## References
 
 - A. J. Chorin (1968). Numerical solution of the Navier-Stokes equations. *Mathematics of Computation* 22, 745–762.

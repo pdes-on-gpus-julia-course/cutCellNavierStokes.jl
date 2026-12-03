@@ -1,6 +1,6 @@
 # Generates the result videos shown in the README and the documentation (5000 time steps each, default resolution).
 #
-#     julia --project=. scripts/generate_videos.jl [cylinder] [rectangle] [triangle]
+#     julia --project=. scripts/generate_videos_2d.jl [cylinder] [rectangle] [triangle]
 #
 # Without arguments all cases are run, one after the other.
 using CutCellNavierStokes

@@ -22,7 +22,34 @@ navier_stokes_2d(; potential = triangle(-6.0, 0.05, -4.0, 1.05, -4.0, -0.95))
 
 ![Flow past a triangle](assets/results/navier_stokes_2d_triangle.gif)
 
-The script that produced them is [scripts/generate_videos.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos.jl).
+The script that produced them is [scripts/generate_videos_2d.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos_2d.jl).
+
+## Flow past a ball in 3D
+
+[`navier_stokes_3d`](@ref) solves the same problem in a duct of 20 × 10 × 10. Its default body is a ball of radius 1, again placed slightly off the centreline:
+
+```julia
+navier_stokes_3d(; potential = ball(-5.0, 0.05, 0.05, 1.0))
+```
+
+![Flow past a ball in 3D](assets/results/navier_stokes_3d_ball.gif)
+
+This animation is a high-fidelity run on 16 GPUs of daint (512 × 256 × 256 cells, 20000 time steps, a frame every 80), rendered in ParaView. It shows the speed on a diagonal slice through the duct and streamtubes started just upstream of the ball, which wind up in its wake. [High-fidelity 3D videos](@ref) describes the jobs.
+
+## Flow past a gear in 3D
+
+A body that is not smooth: a gear with its teeth and holes facing the flow, at the same place as the ball,
+
+```julia
+navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 1.25; axis = :x))
+```
+
+![Flow past a gear in 3D](assets/results/navier_stokes_3d_gear.gif)
+
+This animation comes from the same kind of run as the ball (16 GPUs, 512 × 256 × 256 cells, 20000 time steps, a frame every 80) and is rendered with the same ParaView state.
+
+[Reproducing the example videos](@ref) lists the commands behind every animation on this page.
+
 
 ## Checking against an exact solution
 
