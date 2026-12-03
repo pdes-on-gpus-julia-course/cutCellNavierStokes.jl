@@ -71,13 +71,103 @@ const HALO_WIDTH_2D = (16, 2)
 hides_communication_2d(grid) =
     grid.nprocs > 1 && grid.nx > 2 * HALO_WIDTH_2D[1] && grid.ny > 2 * HALO_WIDTH_2D[2]
 
+# boundary strips of the local block (as in @hide_communication) and the inner range
+function pressure_ranges_2d(grid)
+    (; nx, ny) = grid
+    wx, wy = HALO_WIDTH_2D
+
+    strips = (
+        ((nx-wx+1):nx, (wy+1):(ny-wy)),  # right
+        (1:nx, 1:wy),                    # bottom
+        (1:nx, (ny-wy+1):ny),            # top
+        (1:wx, (wy+1):(ny-wy)),          # left
+    )
+    inner = ((wx+1):(nx-wx), (wy+1):(ny-wy))
+
+    return strips, inner
+end
+
+@static if BACKEND == "CUDA"
+    # reusable events, created on first use (needs a CUDA context)
+    const EVENTS = CuEvent[]
+
+    function stream_event(i)
+        while length(EVENTS) < i
+            push!(EVENTS, CuEvent(CUDA.EVENT_DISABLE_TIMING))
+        end
+        return EVENTS[i]
+    end
+
+    # Hidden pressure update without blocking the host before it: the side streams wait for
+    # the task stream on the GPU (event), not via @synchronize.
+    function update_pressure_hidden_2d!(P, DP, alpha, grid)
+        strips, inner = pressure_ranges_2d(grid)
+        task = CUDA.stream()
+        s_inner = ParallelStencil.ParallelKernel.get_custream(1)
+
+        # CUDA.jl would order every use of P on another stream (also the exchange) after its
+        # last use, i.e. after the inner cells: off here, the order is explicit below
+        CUDA.enable_synchronization!(P, false)
+        CUDA.enable_synchronization!(DP, false)
+
+        # side streams start after the queued kernels (update_search! writes DP)
+        queued = stream_event(1)
+        CUDA.record(queued, task)
+
+        # boundary strips first, on high priority streams
+        for (i, r) in enumerate(strips)
+            s = ParallelStencil.ParallelKernel.get_priority_custream(i)
+            CUDA.wait(queued, s)
+            @parallel_async memopt = false swap_double_buffers = false r stream = s update_pressure_2d!(
+                P,
+                DP,
+                alpha,
+            )
+        end
+
+        # inner cells overlap the exchange
+        CUDA.wait(queued, s_inner)
+        @parallel_async memopt = false swap_double_buffers = false inner stream = s_inner update_pressure_2d!(
+            P,
+            DP,
+            alpha,
+        )
+
+        # exchange once the strips are done (blocking wait as in @synchronize: CUDA.jl's
+        # default polling wait was slower)
+        for i in eachindex(strips)
+            @synchronize(ParallelStencil.ParallelKernel.get_priority_custream(i))
+        end
+        update_halo!(P)
+
+        # later kernels on the task stream wait for the inner cells (GPU side again)
+        inner_done = stream_event(2)
+        CUDA.record(inner_done, s_inner)
+        CUDA.wait(inner_done, task)
+
+        CUDA.enable_synchronization!(P, true)
+        CUDA.enable_synchronization!(DP, true)
+
+        return
+    end
+end
+
 # Pressure update and halo exchange of P. With `hide`, the exchange overlaps the update of
-# the inner cells. @hide_communication only accepts a plain @parallel with 3D ranges.
-function update_pressure_and_halo_2d!(P, DP, alpha, grid, hide)
+# the inner cells.
+function update_pressure_and_halo_2d!(P, DP, alpha, grid, hide, event_wait)
     (; nx, ny) = grid
 
+    # hidden, ordered by events (CUDA only)
+    @static if BACKEND == "CUDA"
+        if hide && event_wait
+            update_pressure_hidden_2d!(P, DP, alpha, grid)
+            return
+        end
+    end
+
     if hide
-        # @hide_communication uses its own streams: wait for update_search! (DP)
+        # @hide_communication waits for all queued kernels itself; it only accepts a plain
+        # @parallel with 3D ranges
         sync_before_exchange(grid)
         @hide_communication HALO_WIDTH_2D begin
             @parallel memopt = false swap_double_buffers = false (1:nx, 1:ny, 1:1) update_pressure_2d!(
@@ -88,6 +178,7 @@ function update_pressure_and_halo_2d!(P, DP, alpha, grid, hide)
             update_halo!(P)
         end
     else
+        # exposed: update, wait, exchange
         @launch (1:nx, 1:ny) update_pressure_2d!(P, DP, alpha)
         sync_before_exchange(grid)
         update_halo!(P)
@@ -112,6 +203,7 @@ function solve_pressure!(
     ndrel,
     verbose,
     hide_comm,
+    event_wait,
 )
     (; nx, ny, nx_g, dx, dy, me, comm) = grid
     (; Vx, Vy, P, DP, RP, ZP, ZP0, qx, qy) = F
@@ -121,7 +213,7 @@ function solve_pressure!(
     for iter = 1:niter
         # update P, then halo and inlet/outlet ghost values
         alpha = 0.99 * (1 + beta)
-        update_pressure_and_halo_2d!(P, DP, alpha, grid, hide)
+        update_pressure_and_halo_2d!(P, DP, alpha, grid, hide, event_wait)
         set_pressure_ghosts_2d!(P, Pin, Pout, grid)
 
         # fluid fluxes of the corrected velocity, zero through the walls (omega_y = 0)

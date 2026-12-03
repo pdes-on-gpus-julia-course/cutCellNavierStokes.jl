@@ -144,11 +144,24 @@ end
         @test CutCellNavierStokes.hides_communication_2d(grid)
         r_hide = navier_stokes_2d(; case..., quiet..., dimx, dimy, hide_comm = true)
         r_plain = navier_stokes_2d(; case..., quiet..., dimx, dimy, hide_comm = false)
+
+        # hidden with a full GPU wait instead of events (@hide_communication)
+        r_wait = navier_stokes_2d(;
+            case...,
+            quiet...,
+            dimx,
+            dimy,
+            hide_comm = true,
+            event_wait = false,
+        )
+
         if me == 0
             for name in (:Vx, :Vy, :P, :theta)
                 @test getfield(r_hide, name) == getfield(r_plain, name)
+                @test getfield(r_wait, name) == getfield(r_plain, name)
             end
             @test r_hide.t == r_plain.t
+            @test r_wait.t == r_plain.t
         end
     end
 
