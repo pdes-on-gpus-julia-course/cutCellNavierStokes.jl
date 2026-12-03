@@ -67,7 +67,7 @@ function parse_args(args)
         outroot = get(opts, "outroot", default_root),
         grid = haskey(opts, "grid") ? Tuple(parse.(Int, split(opts["grid"], 'x'))) :
                small ? (64, 32, 32) : (512, 256, 256),
-        nt = parse(Int, get(opts, "nt", small ? "40" : "5000")),
+        nt = parse(Int, get(opts, "nt", small ? "40" : "20000")),
         nvis = parse(Int, get(opts, "nvis", small ? "10" : "80")),
     )
 end

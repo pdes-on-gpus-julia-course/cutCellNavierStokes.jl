@@ -1,6 +1,6 @@
 # Usage
 
-The package has one entry point, [`navier_stokes_2d`](@ref). Everything is set through keyword arguments, and every keyword has a default, so `navier_stokes_2d()` runs the cylinder case from the home page.
+The package has two entry points, [`navier_stokes_2d`](@ref) for a channel and [`navier_stokes_3d`](@ref) for a duct. Everything is set through keyword arguments, and every keyword has a default, so `navier_stokes_2d()` runs the cylinder case from the home page. Most of this page is about the 2D solver; [3D](@ref usage-3d) at the end lists what is different in 3D.
 
 ## The setup
 
@@ -100,3 +100,20 @@ navier_stokes_2d(; potential = ramp)
 One limit to keep in mind: the solver finds the surface by sampling the potential at nine points along each cell face. A feature thinner than about an eighth of a cell, such as a thin plate, can slip between the samples and be missed. Anything thinner than a cell is seen, but only coarsely. Refine the grid until the body is a few cells thick.
 
 The cut cells stop fluid from passing through a body, but they only approximate the no-slip condition on its surface. [Method](@ref) explains what that means for the accuracy.
+
+## [3D](@id usage-3d)
+
+[`navier_stokes_3d`](@ref) solves the same problem in the duct `[-lx/2, lx/2] × [-ly/2, ly/2] × [-lz/2, lz/2]` (default 20 × 10 × 10), with solid walls on the four sides in y and z. Its keywords follow the 2D ones, with a third dimension added (`lz`, `nz`, `dimz`). The defaults are a 128 × 64 × 64 grid and a ball of radius 1 slightly off the centreline:
+
+```julia
+navier_stokes_3d(; potential = ball(-5.0, 0.05, 0.05, 1.0))                    # the default
+navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 1.25; axis = :x), nt = 1000)
+```
+
+The differences to 2D:
+
+- **Bodies** are functions `potential(x, y, z)` with the same sign convention. [`ball`](@ref) and [`gear`](@ref) are predefined. [`body_union`](@ref), [`body_intersection`](@ref), [`complement`](@ref) and [`no_body`](@ref) work in 3D as well.
+- **Output** is not an animation. Every `nvis` steps (default 100) a frame of VTK files is written to `outdir` (default `results/navier_stokes_3d`), with the pressure `P`, the cell-centred velocity `V` and the potential `phi`. Open `navier_stokes_3d.pvd` in ParaView; the body is the contour `phi = 0`. [Running on a cluster (daint)](@ref) shows how to make a video from it.
+- **Returned fields** are `Vx`, `Vy`, `Vz`, `P`, `theta`, the face fractions `omega_x`, `omega_y`, `omega_z`, the coordinates and `t`. There is no time series and no `hide_comm` option.
+
+A 3D run is much more expensive than a 2D one: the default grid has 64 times as many cells as the default 2D grid. For anything beyond a test, run it on a GPU.

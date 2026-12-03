@@ -17,7 +17,10 @@ end
 @testset "3D" begin
     @testset "interface" begin
         nx, ny, nz = 16, 8, 6
-        r = navier_stokes_3d(; nx, ny, nz, nt = 2, quiet...)
+        # nothing is written without output, even with an output directory given
+        dir = mktempdir()
+        r = navier_stokes_3d(; nx, ny, nz, nt = 2, outdir = joinpath(dir, "out"), quiet...)
+        @test isempty(readdir(dir))
         @test size(r.Vx) == size(r.omega_x) == (nx + 1, ny, nz)
         @test size(r.Vy) == size(r.omega_y) == (nx, ny + 1, nz)
         @test size(r.Vz) == size(r.omega_z) == (nx, ny, nz + 1)
@@ -27,11 +30,6 @@ end
         @test r.xv[1] ≈ -10 && r.yv[end] ≈ 5 && r.zv[1] ≈ -5
         @test all(x -> x isa Array{Float64,3}, (r.Vx, r.Vy, r.Vz, r.P, r.theta))
         @test r.t > 0
-        # nothing is written without output
-        mktempdir() do dir
-            navier_stokes_3d(; nx, ny, nz, nt = 2, outdir = joinpath(dir, "out"), quiet...)
-            @test isempty(readdir(dir))
-        end
     end
 
     @testset "potentials" begin
@@ -263,21 +261,21 @@ end
         end
 
         @testset "gear" begin
-            for axis in (:x, :y, :z)
-                r = navier_stokes_3d(;
-                    lx,
-                    ly,
-                    lz,
-                    potential = gear(-1.0, 0.0, 0.0, 1.5; axis),
-                    nx,
-                    ny,
-                    nz,
-                    nt = 5,
-                    quiet...,
-                )
-                @test all(isfinite, r.Vx) && all(isfinite, r.P)
-                @test any(iszero, r.omega_x) && maximum(abs, r.theta) < 1e-5
-            end
+            # one axis is enough: the potentials of the other axes are rotations of this one
+            # (testset "potentials"), and the solver does not see the axis
+            r = navier_stokes_3d(;
+                lx,
+                ly,
+                lz,
+                potential = gear(-1.0, 0.0, 0.0, 1.5; axis = :x),
+                nx,
+                ny,
+                nz,
+                nt = 5,
+                quiet...,
+            )
+            @test all(isfinite, r.Vx) && all(isfinite, r.P)
+            @test any(iszero, r.omega_x) && maximum(abs, r.theta) < 1e-5
         end
     end
 

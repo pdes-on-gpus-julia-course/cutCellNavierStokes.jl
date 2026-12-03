@@ -19,10 +19,10 @@ const REF_CASE_2D = (;
 )
 
 # 3D regression cases, shared by test_3d.jl, test_mpi.jl and generate_reference.jl: the
-# stored fields are those of the serial run, and test_mpi.jl compares every decomposition of
-# the grid on 4 processes with them
+# stored fields are those of the serial run, and test_mpi.jl compares decompositions of the
+# grid on 4 processes with them (the layouts of each case are in LAYOUTS_3D of test_mpi.jl)
 const REF_CASES_3D = (;
-    # ball at the corner of the blocks of every layout of 4 processes, eps_tol reached
+    # ball at the corner of the blocks of the layouts of 4 processes, eps_tol reached
     ball = (;
         lx = 8.0,
         ly = 4.0,

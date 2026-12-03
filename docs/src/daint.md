@@ -74,6 +74,28 @@ julia --project=. scripts/generate_videos_3d.jl render ball gear [--clean]
 
 renders both cases in one process and writes `results/navier_stokes_3d_ball.mp4` and `results/navier_stokes_3d_gear.mp4`; `--clean` deletes the frames of a case once its video is written. The script lists further options (grid, number of steps, frame interval, output directory). `--small` runs both stages on a 64 × 32 × 32 grid as a local check, though the gear's disc is then thinner than a cell and does not show.
 
+The rendering job needs a ParaView uenv with a headless (EGL) `pvbatch`. It uses the uenv `paraview` by default; set `PARAVIEW_UENV` to use another one, e.g. `PARAVIEW_UENV=paraview/6.0:v1 sbatch scripts/sbatch_daint_render_3d.sh gear`.
+
+## Reproducing the example videos
+
+The animations on the [Examples](@ref) page are GIFs made from the MP4 videos of the scripts:
+
+| Animation | Simulation | Video |
+| :--- | :--- | :--- |
+| 2D cylinder, rectangle, triangle | `julia --project=. scripts/generate_videos_2d.jl` | written directly by the script |
+| 3D ball | `sbatch scripts/sbatch_daint_3d.sh` | `scripts/make_video_3d.sh results/navier_stokes_3d results/navier_stokes_3d_ball.mp4` |
+| 3D gear | `sbatch scripts/sbatch_daint_videos_3d.sh gear` | `sbatch scripts/sbatch_daint_render_3d.sh gear`, then the `ffmpeg` command it prints |
+
+A video becomes a GIF 720 pixels wide with a palette computed from the video itself:
+
+```
+ffmpeg -i results/navier_stokes_3d_gear.mp4 \
+    -vf "fps=10,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" \
+    results/navier_stokes_3d_gear.gif
+```
+
+The GIFs in `results/` are committed and copied into the documentation by `docs/make.jl`; the MP4 videos are not committed.
+
 ## Profiling with Nsight Systems
 
 ```

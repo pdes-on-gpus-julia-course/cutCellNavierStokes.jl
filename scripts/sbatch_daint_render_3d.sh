@@ -21,7 +21,9 @@
 # Reads $SCRATCH/cutcell_videos/<case> (or --outroot=<dir>/<case>) and writes the PNG frames to
 # <outroot>/<case>_frames. Rendering is frame-parallel: each of the 32 tasks is an independent
 # pvbatch that renders every 32nd frame. The work is almost all on the CPU (reading, contour,
-# slice, streamtubes
+# slice, streamtubes); the GPUs of the node only draw the images, shared by the tasks
+# through EGL. Needs a ParaView uenv with a headless (EGL) pvbatch, by default `paraview`,
+# another one with PARAVIEW_UENV=<uenv>.
 
 if [[ $# -lt 1 ]]; then
     echo "usage: sbatch scripts/sbatch_daint_render_3d.sh ball|gear [--outroot=<dir>]"
@@ -52,4 +54,4 @@ srun --uenv="${PARAVIEW_UENV:-paraview}" --view=default \
     pvbatch scripts/make_video_3d.py -d "$data" -o "$frames"
 
 echo "frames in $frames; join them with"
-echo "    ffmpeg -framerate 15 -i $frames/frame.%04d.png -pix_fmt yuv420p results/navier_stokes_3d_$case_name.mp4"
+echo "    ffmpeg -y -framerate 10 -i $frames/frame.%04d.png -pix_fmt yuv420p -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' results/navier_stokes_3d_$case_name.mp4"

@@ -23,7 +23,7 @@ Functions specific to one dimension carry the suffix `_2d` or `_3d`; the stages 
 using Pkg; Pkg.test()
 ```
 
-The suite runs small cases on the selected backend and takes about a minute on a CPU. GitHub Actions runs it with the Threads backend on every push and pull request.
+The suite runs small cases on the selected backend. On a CPU it takes about ten minutes with one Julia thread, half of it in the MPI test on four processes. GitHub Actions runs it with the Threads backend on every push and pull request.
 
 `Pkg.test` starts Julia with `--check-bounds=yes`, which overrides the `@inbounds` in the kernels. An out-of-bounds index in a kernel therefore fails the tests instead of silently corrupting memory.
 
@@ -37,7 +37,8 @@ What is tested:
 - **Flow past a cylinder.** Mass conservation in every cell, zero velocity on walls and covered faces, the same flow rate through every cross-section, and mirror symmetry for a centred cylinder.
 - **Stored reference.** The fields of a fixed case must match a previous run.
 - **Kernels against broadcasting.** The kernel solver must reproduce the original broadcasting solver, also for bodies touching the boundaries and for odd and tiny grids (down to 2 × 1). On the CPU the fields must agree exactly, on a GPU to a relative 10⁻¹⁰.
-- **MPI.** On four processes, with the layouts 2 × 2, 4 × 1 and 1 × 4 and bodies crossing the process boundaries, the gathered fields must match the serial run to a relative 10⁻¹⁰.
+- **3D solver.** The same checks for [`navier_stokes_3d`](@ref): sizes of the returned arrays, the sign of `ball` and `gear` for every axis, face fractions of the area, the fluid at rest, the start-up and steady state of duct flow, mass conservation and closed faces around a ball, mirror symmetry for a centred ball, symmetry under the exchange of y and z for a cube, a gear with each axis, the cell-centred output velocity and the VTK files written, and the fields of three stored reference cases (`test/reference/3d`).
+- **MPI.** On four processes, with the layouts 2 × 2, 4 × 1 and 1 × 4 and bodies crossing the process boundaries, the gathered fields must match the serial run to a relative 10⁻¹⁰. In 3D every split of the four processes over x, y and z must match the stored reference fields to the same accuracy.
 
 On a GPU and under MPI, sums are added up in a different order, and a GPU may fuse a multiplication and an addition into one operation. The results then agree to rounding and not bit for bit.
 

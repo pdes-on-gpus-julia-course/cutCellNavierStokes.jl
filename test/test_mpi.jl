@@ -4,10 +4,9 @@
 #
 # (run by runtests.jl when MPI.jl uses its own MPI library). Every case is solved by all
 # processes with the layouts 2 × 2, 4 × 1 and 1 × 4; process 0 compares the gathered fields
-# with the serial broadcasting reference. In 3D every split of the four processes over x, y
-# and z is compared with the stored fields of the serial run (test/reference/3d). The
-# global reductions of the dot products sum the
-# local sums of the processes, in another order than the serial dot product: the fields
+# with the serial broadcasting reference. In 3D the cases are compared with the stored fields
+# of the serial run (test/reference/3d), each on the layouts listed in LAYOUTS_3D. The global
+# reductions of the dot products sum the local sums of the processes, in another order than the serial dot product: the fields
 # differ at rounding level, allowed up to 1e-10 relative (the face fractions are exact).
 using CutCellNavierStokes
 using Test
@@ -52,7 +51,19 @@ end
 
 # the same for the 3D solver, layout dimx × dimy × dimz, against the stored fields `ref` of
 # the serial run (read_reference_3d)
-const LAYOUTS_3D = ((2, 2, 1), (2, 1, 2), (1, 2, 2), (4, 1, 1), (1, 4, 1), (1, 1, 4))
+# Every 3D solve costs a few seconds of fixed overhead, so not every case runs on every
+# layout. Together the layouts split each direction in two and in four (so that blocks
+# have neighbours on both sides), each pair of directions, and each case touches at least
+# one boundary in every direction it is split in:
+# - ball: the three splits over two directions, the ball sits at the corner of the blocks;
+# - walls: 4 × 1 × 1 for the bodies at the inlet and the outlet across the blocks in x,
+#   1 × 2 × 2 for those at the walls across the blocks in y and z;
+# - thin: 1 × 4 × 1 and 1 × 1 × 4, one cell per process in y or z.
+const LAYOUTS_3D = (;
+    ball = ((2, 2, 1), (2, 1, 2), (1, 2, 2)),
+    walls = ((4, 1, 1), (1, 2, 2)),
+    thin = ((1, 4, 1), (1, 1, 4)),
+)
 
 function compare_with_reference_3d(case, ref; dimx, dimy, dimz)
     r = navier_stokes_3d(; case..., quiet..., dimx, dimy, dimz)
@@ -206,7 +217,7 @@ end
     @testset "3D" begin
         for (name, case) in pairs(REF_CASES_3D)
             ref = me == 0 ? read_reference_3d(name) : nothing
-            for (dimx, dimy, dimz) in LAYOUTS_3D
+            for (dimx, dimy, dimz) in LAYOUTS_3D[name]
                 @testset "$name $(case.nx) × $(case.ny) × $(case.nz), layout $dimx × $dimy × $dimz" begin
                     compare_with_reference_3d(case, ref; dimx, dimy, dimz)
                 end

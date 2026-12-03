@@ -48,6 +48,8 @@ navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 1.25; axis = :x))
 
 This animation is a high-fidelity run on 16 GPUs of daint (512 × 256 × 256 cells, a frame every 80 time steps), rendered with the same ParaView state as the ball. [High-fidelity 3D videos](@ref) describes the jobs.
 
+[Reproducing the example videos](@ref) lists the commands behind every animation on this page.
+
 
 ## Checking against an exact solution
 
