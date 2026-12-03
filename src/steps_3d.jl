@@ -8,10 +8,12 @@ end
 function time_step(F::Fields3D, grid, eta, f)
     (; dx, dy, dz) = grid
     Vx_max, Vy_max, Vz_max = max_abs_velocity(F, grid)
+
     h_min = min(dx, dy, dz)
     delta_t_adv = min(dx / Vx_max, dy / Vy_max, dz / Vz_max) / 2.1
     delta_t_visc = h_min^2 / eta / 6.1
     delta_t_force = sqrt(h_min / f) / 2.1
+
     return min(delta_t_adv, delta_t_visc, delta_t_force)
 end
 
@@ -35,13 +37,16 @@ function diffuse!(F::Fields3D, grid, delta_t, eta)
     (; Vx, Vy, Vz, Vx2, Vy2, Vz2) = F
     jy = vy_face_range(grid)
     kz = vz_face_range(grid)
+
     update_velocity_ghosts!(Vx, Vy, Vz, grid)
+
     @launch (1:(nx+1), 1:ny, 1:nz) viscous_step_x_3d!(Vx2, Vx, delta_t, eta, dx, dy, dz)
     isempty(jy) ||
         @launch (1:nx, jy, 1:nz) viscous_step_y_3d!(Vy2, Vy, delta_t, eta, dx, dy, dz)
     isempty(kz) ||
         @launch (1:nx, 1:ny, kz) viscous_step_z_3d!(Vz2, Vz, delta_t, eta, dx, dy, dz)
     swap_velocity_buffers!(F)
+
     return
 end
 
@@ -50,7 +55,9 @@ function advect!(F::Fields3D, grid, delta_t)
     (; Vx, Vy, Vz, Vx2, Vy2, Vz2, Vyx, Vzx, Vxy, Vzy, Vxz, Vyz) = F
     jy = vy_face_range(grid)
     kz = vz_face_range(grid)
+
     update_velocity_ghosts!(Vx, Vy, Vz, grid)
+
     @launch (1:(nx+1), 1:ny, 1:nz) interpolate_Vyx_3d!(Vyx, Vy)
     @launch (1:(nx+1), 1:ny, 1:nz) interpolate_Vzx_3d!(Vzx, Vz)
     if !isempty(jy)
@@ -61,6 +68,7 @@ function advect!(F::Fields3D, grid, delta_t)
         @launch (1:nx, 1:ny, kz) interpolate_Vxz_3d!(Vxz, Vx)
         @launch (1:nx, 1:ny, kz) interpolate_Vyz_3d!(Vyz, Vy)
     end
+
     @launch (1:(nx+1), 1:ny, 1:nz) advection_step_x_3d!(
         Vx2,
         Vx,
@@ -92,6 +100,7 @@ function advect!(F::Fields3D, grid, delta_t)
         dz,
     )
     swap_velocity_buffers!(F)
+
     return
 end
 
@@ -116,6 +125,7 @@ function solve_pressure!(
     (; Vx, Vy, Vz, P, DP, RP, ZP, ZP0, qx, qy, qz) = F
     (; omega_x_d, omega_y_d, omega_z_d, QP) = ops
     cells = (1:nx, 1:ny, 1:nz)
+
     for iter = 1:niter
         # update solution, refresh the ghost values (Dirichlet pressure at the inlet and
         # outlet, halo from the neighbouring processes)
@@ -143,12 +153,15 @@ function solve_pressure!(
                 break
             end
         end
+
         # save old residual
         if iter % ndrel == 0
             @launch cells save_residual_3d!(ZP0, ZP)
         end
+
         # preconditioned residual
         @launch cells precondition_3d!(ZP, QP, RP, delta_t)
+
         # update beta
         if iter % ndrel == 0
             @launch cells residual_change_3d!(ZP0, ZP)
@@ -158,9 +171,11 @@ function solve_pressure!(
                 beta = (1 - sqrt(gamma))^2
             end
         end
+
         # update search vector
         @launch cells update_search_3d!(DP, ZP, beta)
     end
+
     return beta
 end
 
@@ -170,9 +185,11 @@ function project!(F::Fields3D, ops, grid, delta_t)
     (; nx, ny, nz, dx, dy, dz) = grid
     (; Vx, Vy, Vz, P) = F
     (; omega_x_d, omega_y_d, omega_z_d) = ops
+
     @launch (1:(nx+1), 1:ny, 1:nz) correct_Vx_3d!(Vx, P, omega_x_d, delta_t, dx)
     @launch (1:nx, 1:(ny+1), 1:nz) correct_Vy_3d!(Vy, P, omega_y_d, delta_t, dy)
     @launch (1:nx, 1:ny, 1:(nz+1)) correct_Vz_3d!(Vz, P, omega_z_d, delta_t, dz)
+
     return
 end
 
@@ -181,6 +198,7 @@ function flux_divergence!(F::Fields3D, ops, grid)
     (; nx, ny, nz, dx, dy, dz) = grid
     (; theta, Vx, Vy, Vz) = F
     (; omega_x_d, omega_y_d, omega_z_d) = ops
+
     @launch (1:nx, 1:ny, 1:nz) divergence_3d!(
         theta,
         Vx,
@@ -193,6 +211,7 @@ function flux_divergence!(F::Fields3D, ops, grid)
         dy,
         dz,
     )
+
     return
 end
 
@@ -200,6 +219,7 @@ end
 function print_step(it, t, delta_t, F::Fields3D, grid)
     V_max = max(max_abs_velocity(F, grid)...)
     theta_max = global_max(maximum(abs, F.theta), grid.comm)
+
     grid.me == 0 && @printf(
         "it = %d, t = %1.3f, Δt = %1.3e, max|V| = %1.3f, max|∇⋅(ωV)| = %1.3e\n",
         it,
@@ -208,5 +228,6 @@ function print_step(it, t, delta_t, F::Fields3D, grid)
         V_max,
         theta_max
     )
+
     return
 end

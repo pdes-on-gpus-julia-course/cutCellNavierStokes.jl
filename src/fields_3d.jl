@@ -5,18 +5,21 @@
     dx = lx / nx_g
     dy = ly / ny_g
     dz = lz / nz_g
+
     xc_g = LinRange(-lx/2+dx/2, lx/2-dx/2, nx_g)
     yc_g = LinRange(-ly/2+dy/2, ly/2-dy/2, ny_g)
     zc_g = LinRange(-lz/2+dz/2, lz/2-dz/2, nz_g)
     xv_g = LinRange(-lx/2, lx/2, nx_g+1)
     yv_g = LinRange(-ly/2, ly/2, ny_g+1)
     zv_g = LinRange(-lz/2, lz/2, nz_g+1)
+
     xc = collect(xc_g)[ox .+ (1:nx_l)]
     yc = collect(yc_g)[oy .+ (1:ny_l)]
     zc = collect(zc_g)[oz .+ (1:nz_l)]
     xv = collect(xv_g)[ox .+ (1:(nx_l+1))]
     yv = collect(yv_g)[oy .+ (1:(ny_l+1))]
     zv = collect(zv_g)[oz .+ (1:(nz_l+1))]
+
     return (;
         lx,
         ly,
@@ -82,9 +85,11 @@ end
     xc3 = reshape(xc, :, 1, 1)   # outside @., which would broadcast reshape itself
     @. P_h[2:(end-1), 2:(end-1), 2:(end-1)] = Pin + (Pout - Pin) * (xc3 + lx / 2) / lx
     P = Data.Array(P_h)
+
     set_pressure_ghosts_3d!(P, Pin, Pout, grid)
     sync_before_exchange(grid)
     update_halo!(P)
+
     return Fields3D(;
         Vx = @zeros(nx+3, ny+2, nz+2),
         Vy = @zeros(nx+2, ny+3, nz+2),
@@ -126,5 +131,6 @@ function gather_fields(F::Fields3D, grid)
     Vy = gather_inner(inner(F.Vy), grid)
     Vz = gather_inner(inner(F.Vz), grid)
     P = gather_inner(inner(F.P), grid)
+
     return Vx, Vy, Vz, P
 end

@@ -24,9 +24,11 @@ function init_decomposition_2d(nx, ny; dimx = 0, dimy = 0)
     MPI.Initialized() || MPI.Init()
     nprocs = MPI.Comm_size(MPI.COMM_WORLD)
     dims_req = MPI.Dims_create(nprocs, (dimx, dimy, 1))
+
     nx % dims_req[1] == 0 && ny % dims_req[2] == 0 || error(
         "the grid nx × ny = $nx × $ny cannot be split into $(dims_req[1]) × $(dims_req[2]) equal blocks",
     )
+
     nx_l, ny_l = nx ÷ dims_req[1], ny ÷ dims_req[2]
     me::Int, dims, nprocs::Int, coords, comm::MPI.Comm = init_global_grid(
         nx_l + 2,
@@ -41,8 +43,10 @@ function init_decomposition_2d(nx, ny; dimx = 0, dimy = 0)
         # with one visible GPU (e.g. Slurm's --gpus-per-task=1) it is already the process's
         select_device = visible_devices() > 1,
     )
+
     dims = (Int(dims[1]), Int(dims[2]))
     coords = (Int(coords[1]), Int(coords[2]))
+
     return (;
         me,
         nprocs,
@@ -64,9 +68,11 @@ function init_decomposition_3d(nx, ny, nz; dimx = 0, dimy = 0, dimz = 0)
     MPI.Initialized() || MPI.Init()
     nprocs = MPI.Comm_size(MPI.COMM_WORLD)
     dims_req = MPI.Dims_create(nprocs, (dimx, dimy, dimz))
+
     nx % dims_req[1] == 0 && ny % dims_req[2] == 0 && nz % dims_req[3] == 0 || error(
         "the grid nx × ny × nz = $nx × $ny × $nz cannot be split into $(dims_req[1]) × $(dims_req[2]) × $(dims_req[3]) equal blocks",
     )
+
     nx_l, ny_l, nz_l = nx ÷ dims_req[1], ny ÷ dims_req[2], nz ÷ dims_req[3]
     me::Int, dims, nprocs::Int, coords, comm::MPI.Comm = init_global_grid(
         nx_l + 2,
@@ -81,8 +87,10 @@ function init_decomposition_3d(nx, ny, nz; dimx = 0, dimy = 0, dimz = 0)
         # with one visible GPU (e.g. Slurm's --gpus-per-task=1) it is already the process's
         select_device = visible_devices() > 1,
     )
+
     dims = (Int(dims[1]), Int(dims[2]), Int(dims[3]))
     coords = (Int(coords[1]), Int(coords[2]), Int(coords[3]))
+
     return (;
         me,
         nprocs,
@@ -129,15 +137,18 @@ function gather_inner(A::AbstractMatrix, grid)
     (; nx, ny, dims, me, comm) = grid
     nprocs = prod(dims)
     nprocs == 1 && return Matrix(A)
+
     n1, n2 = size(A)
     buf = MPI.Gather(Matrix{Float64}(A), comm; root = 0)
     me == 0 || return nothing
+
     G = zeros(Float64, (dims[1] - 1) * nx + n1, (dims[2] - 1) * ny + n2)
     for r = 0:(nprocs-1)
         cx, cy = MPI.Cart_coords(comm, r)
         block = reshape(view(buf, r*n1*n2 .+ (1:(n1*n2))), n1, n2)
         G[cx*nx .+ (1:n1), cy*ny .+ (1:n2)] .= block
     end
+
     return G
 end
 
@@ -147,10 +158,12 @@ function gather_inner(A::AbstractArray{<:Any,3}, grid)
     (; nx, ny, nz, dims, me, comm) = grid
     nprocs = prod(dims)
     nprocs == 1 && return Array{Float64,3}(A)
+
     n1, n2, n3 = size(A)
     n = n1 * n2 * n3
     buf = MPI.Gather(Array{Float64,3}(A), comm; root = 0)
     me == 0 || return nothing
+
     G = zeros(
         Float64,
         (dims[1] - 1) * nx + n1,
@@ -162,5 +175,6 @@ function gather_inner(A::AbstractArray{<:Any,3}, grid)
         block = reshape(view(buf, r*n .+ (1:n)), n1, n2, n3)
         G[cx*nx .+ (1:n1), cy*ny .+ (1:n2), cz*nz .+ (1:n3)] .= block
     end
+
     return G
 end

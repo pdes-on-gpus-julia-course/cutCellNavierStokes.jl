@@ -11,9 +11,11 @@ end
 function time_step(F::Fields2D, grid, eta, f)
     (; dx, dy) = grid
     Vx_max, Vy_max = max_abs_velocity(F, grid)
+
     delta_t_adv = min(dx / Vx_max, dy / Vy_max) / 2.1
     delta_t_visc = min(dx, dy)^2 / eta / 4.1
     delta_t_force = sqrt(min(dx, dy) / f) / 2.1
+
     return min(delta_t_adv, delta_t_visc, delta_t_force)
 end
 
@@ -33,10 +35,13 @@ function diffuse!(F::Fields2D, grid, delta_t, eta)
     (; nx, ny, dx, dy) = grid
     (; Vx, Vy, Vx2, Vy2) = F
     jy = vy_face_range(grid)
+
     update_velocity_ghosts!(Vx, Vy, grid)
+
     @launch (1:(nx+1), 1:ny) viscous_step_x_2d!(Vx2, Vx, delta_t, eta, dx, dy)
     isempty(jy) || @launch (1:nx, jy) viscous_step_y_2d!(Vy2, Vy, delta_t, eta, dx, dy)
     swap_velocity_buffers!(F)
+
     return
 end
 
@@ -45,13 +50,17 @@ function advect!(F::Fields2D, grid, delta_t)
     (; nx, ny, dx, dy) = grid
     (; Vx, Vy, Vx2, Vy2, Vyx, Vxy) = F
     jy = vy_face_range(grid)
+
     update_velocity_ghosts!(Vx, Vy, grid)
+
     @launch (1:(nx+1), 1:ny) interpolate_Vyx_2d!(Vyx, Vy)
     isempty(jy) || @launch (1:nx, jy) interpolate_Vxy_2d!(Vxy, Vx)
+
     # hint: non-conservative form (V⋅∇)V, select the one-sided difference with max(V, 0) and min(V, 0)
     @launch (1:(nx+1), 1:ny) advection_step_x_2d!(Vx2, Vx, Vyx, delta_t, dx, dy)
     isempty(jy) || @launch (1:nx, jy) advection_step_y_2d!(Vy2, Vy, Vxy, delta_t, dx, dy)
     swap_velocity_buffers!(F)
+
     return
 end
 
@@ -66,6 +75,7 @@ hides_communication_2d(grid) =
 # the inner cells. @hide_communication only accepts a plain @parallel with 3D ranges.
 function update_pressure_and_halo_2d!(P, DP, alpha, grid, hide)
     (; nx, ny) = grid
+
     if hide
         # @hide_communication uses its own streams: wait for update_search! (DP)
         sync_before_exchange(grid)
@@ -82,6 +92,7 @@ function update_pressure_and_halo_2d!(P, DP, alpha, grid, hide)
         sync_before_exchange(grid)
         update_halo!(P)
     end
+
     return
 end
 
@@ -106,6 +117,7 @@ function solve_pressure!(
     (; Vx, Vy, P, DP, RP, ZP, ZP0, qx, qy) = F
     (; omega_x_d, omega_y_d, QP) = ops
     hide = hide_comm && hides_communication_2d(grid)
+
     for iter = 1:niter
         # update P, then halo and inlet/outlet ghost values
         alpha = 0.99 * (1 + beta)
@@ -129,12 +141,15 @@ function solve_pressure!(
                 break
             end
         end
+
         # save old residual
         if iter % ndrel == 0
             @launch (1:nx, 1:ny) save_residual_2d!(ZP0, ZP)
         end
+
         # preconditioned residual
         @launch (1:nx, 1:ny) precondition_2d!(ZP, QP, RP, delta_t)
+
         # update beta
         if iter % ndrel == 0
             @launch (1:nx, 1:ny) residual_change_2d!(ZP0, ZP)
@@ -144,9 +159,11 @@ function solve_pressure!(
                 beta = (1 - sqrt(gamma))^2
             end
         end
+
         # update search vector
         @launch (1:nx, 1:ny) update_search_2d!(DP, ZP, beta)
     end
+
     return beta
 end
 
@@ -155,8 +172,10 @@ function project!(F::Fields2D, ops, grid, delta_t)
     (; nx, ny, dx, dy) = grid
     (; Vx, Vy, P) = F
     (; omega_x_d, omega_y_d) = ops
+
     @launch (1:(nx+1), 1:ny) correct_Vx_2d!(Vx, P, omega_x_d, delta_t, dx)
     @launch (1:nx, 1:(ny+1)) correct_Vy_2d!(Vy, P, omega_y_d, delta_t, dy)
+
     return
 end
 
@@ -165,7 +184,9 @@ function flux_divergence!(F::Fields2D, ops, grid)
     (; nx, ny, dx, dy) = grid
     (; theta, Vx, Vy) = F
     (; omega_x_d, omega_y_d) = ops
+
     @launch (1:nx, 1:ny) divergence_2d!(theta, Vx, Vy, omega_x_d, omega_y_d, dx, dy)
+
     return
 end
 
@@ -173,6 +194,7 @@ end
 function print_step(it, t, delta_t, F::Fields2D, grid)
     V_max = max(max_abs_velocity(F, grid)...)
     theta_max = global_max(maximum(abs, F.theta), grid.comm)
+
     grid.me == 0 && @printf(
         "it = %d, t = %1.3f, Δt = %1.3e, max|V| = %1.3f, max|∇⋅(ωV)| = %1.3e\n",
         it,
@@ -181,5 +203,6 @@ function print_step(it, t, delta_t, F::Fields2D, grid)
         V_max,
         theta_max
     )
+
     return
 end

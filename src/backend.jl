@@ -14,6 +14,7 @@ BACKEND in BACKENDS || error(
 @static if BACKEND == "CUDA"
     using CUDA
 end
+
 using ParallelStencil
 using ImplicitGlobalGrid
 import MPI
@@ -72,6 +73,7 @@ function set_backend(backend::AbstractString)
     if backend != BACKEND
         @info "CutCellNavierStokes backend set to $backend, restart Julia to use it"
     end
+
     return backend
 end
 
@@ -96,8 +98,10 @@ function backend_info()
     else
         info = "Threads, $(Threads.nthreads()) Julia threads"
     end
+
     if MPI.Initialized() && !MPI.Finalized()
         info *= ", $(MPI.Comm_size(MPI.COMM_WORLD)) MPI processes"
     end
+
     return info
 end

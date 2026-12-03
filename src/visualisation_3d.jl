@@ -46,14 +46,17 @@ end
 # set up the output into `outdir` (created by process 0); called by all processes
 function init_vis_3d(grid, potential, outdir; name = "navier_stokes_3d")
     (; nx, ny, nz, xc, yc, zc, dims, me, comm) = grid
+
     me == 0 && mkpath(outdir)
     phi = Float32[potential(x, y, z) for x in xc, y in yc, z in zc]
+
     # blocks of the processes in the order of their ranks (part = rank + 1); equal block
     # sizes, so that every process knows all extents without communication
     extents = map(0:(prod(dims)-1)) do r
         cx, cy, cz = MPI.Cart_coords(comm, r)
         (cx * nx .+ (1:(nx+1)), cy * ny .+ (1:(ny+1)), cz * nz .+ (1:(nz+1)))
     end
+
     return VTKOutput3D(
         String(outdir),
         String(name),
@@ -71,13 +74,17 @@ end
 function record_frame!(out::VTKOutput3D, F::Fields3D, grid, t)
     (; nx, ny, nz, xv, yv, zv, me, comm) = grid
     (; Vcx, Vcy, Vcz) = out
+
     @launch (1:nx, 1:ny, 1:nz) cell_velocity_3d!(Vcx, Vcy, Vcz, F.Vx, F.Vy, F.Vz)
+
     out.nframes += 1
     frame = joinpath(out.outdir, @sprintf("%s_%04d", out.name, out.nframes))
+
     # pvtk_grid creates the directory of the blocks of the frame; created once by process 0
     # before, so that the processes do not race to create it
     me == 0 && mkpath(frame)
     MPI.Barrier(comm)
+
     pvtk = WriteVTK.pvtk_grid(
         frame,
         Float32.(xv),
@@ -86,11 +93,13 @@ function record_frame!(out::VTKOutput3D, F::Fields3D, grid, t)
         part = me + 1,
         extents = out.extents,
     )
+
     pvtk["P", WriteVTK.VTKCellData()] =
         Float32.(Array(F.P)[2:(end-1), 2:(end-1), 2:(end-1)])
     pvtk["V", WriteVTK.VTKCellData()] =
         Float32.(Array(Vcx)), Float32.(Array(Vcy)), Float32.(Array(Vcz))
     pvtk["phi", WriteVTK.VTKCellData()] = out.phi
+
     if me == 0
         # reopened for every frame, so that the collection on disk is complete after each
         # frame (also when a run is stopped); the first frame starts a new collection
@@ -103,5 +112,6 @@ function record_frame!(out::VTKOutput3D, F::Fields3D, grid, t)
     else
         WriteVTK.vtk_save(pvtk)
     end
+
     return
 end
