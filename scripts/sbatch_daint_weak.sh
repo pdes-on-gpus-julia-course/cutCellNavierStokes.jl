@@ -14,7 +14,7 @@
 #
 #     sbatch scripts/sbatch_daint_weak.sh [nx_lXny_l] [--n2=N] [--nt2=N]
 #
-# The arguments are passed to scripts/benchmark_weak_scaling.jl (default block 4096x4096
+# The arguments are passed to scripts/benchmark_scaling.jl (default block 4096x4096
 # per GPU). The backend is the one set in LocalPreferences.toml (CUDA, see "Running on
 # daint" in the documentation). The output is written to cutcell.<jobid>.o and cutcell.<jobid>.e,
 # the raw times to weak_scaling.<jobid>.txt in the submission directory.
@@ -26,5 +26,5 @@ out="weak_scaling.${SLURM_JOB_ID}.txt"
 for n in 1 4 8 16; do
     nodes=$(((n + 3) / 4))
     srun --nodes=$nodes --ntasks=$n --uenv julia/26.3:v1 --view=juliaup \
-        julia --project=. scripts/benchmark_weak_scaling.jl "$@" --out="$out"
+        julia --project=. scripts/benchmark_scaling.jl "$@" --out="$out"
 done
