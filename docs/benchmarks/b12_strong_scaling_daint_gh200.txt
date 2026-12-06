@@ -1,3 +1,7 @@
+# Strong scaling, scripts/sbatch_daint_strong.sh (scripts/benchmark_scaling.jl --global), CUDA
+# backend, GH200 on daint, one MPI process per GPU, global grid 16384 x 16384, code at commit
+# 4ec87f0 (no waits, exchange hidden), job 5547081 on 4 nodes. n2 = 10 + 1000 N, nt2 = 2 + 200 N
+# for N processes. Columns: procs dimx dimy nx_l ny_l t_it [s] t_out [s]
 1 1 1 16384 16384 0.01393047191325 0.025050940490000003
 2 2 1 8192 16384 0.0070759955811249995 0.0158535257725
 4 2 2 8192 8192 0.0036004360505000003 0.008635642712500002

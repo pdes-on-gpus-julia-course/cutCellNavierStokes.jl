@@ -13,7 +13,7 @@ Almost all of the run time goes into the pressure solve, so the benchmarks conce
 | 5 | Halo exchange hidden behind the pressure update | [`344961d`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/344961d) | 16 GPUs: 1.141 → 1.084 ms per iteration | [b4](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b4_hide_communication_daint_gh200.txt), [b5](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b5_nsys_pressure_iteration_daint_gh200.txt), [b8](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b8_stages_4096_daint_gh200.txt) |
 | 6 | Kernels launched without waiting for each other | [`646902d`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/646902d) | 1 GPU, small grids: 0.084 → 0.034 ms; 16 GPUs: 1.084 → 1.038 ms | [b7](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b7_cuda_sync_async_daint_gh200.txt), [b8](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b8_stages_4096_daint_gh200.txt), [b9](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b9_nsys_stages_daint_gh200.txt) |
 | 7 | Hiding with larger blocks (8192 × 8192 per GPU) | [`646902d`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/646902d) | efficiency on 16 GPUs 0.92 to 0.95; hiding saves 2 to 3 % | [b10](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b10_stages_8192_daint_gh200.txt), [b11](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b11_nsys_stages_8192_daint_gh200.txt) |
-| 8 | Strong scaling, 16384 × 16384 on 1 to 16 GPUs | TODO commit | TODO: speedup and efficiency on 16 GPUs | [b12](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b12_strong_scaling_daint_gh200.txt) |
+| 8 | Strong scaling, 16384 × 16384 on 1 to 16 GPUs | [`4ec87f0`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/4ec87f0) (solver as in step 6) | speedup 13.0 on 16 GPUs (efficiency 0.81), at least 0.95 up to 8 | [b12](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b12_strong_scaling_daint_gh200.txt) |
 
 Steps 5 to 7 are compared in the same jobs on the same nodes (see [Comparing steps fairly](@ref)). Together, steps 5 and 6 make a pressure iteration on 16 GPUs 9 % faster (1.141 ms to 1.038 ms), and step 6 makes small grids on one GPU 2.5 times faster.
 
@@ -243,7 +243,7 @@ The timeline gives the no-wait, hidden version a 50 µs lead over the waiting, h
 
 ## Step 8: Strong scaling
 
-Code: TODO commit, raw data: [b12](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b12_strong_scaling_daint_gh200.txt).
+Code: [`4ec87f0`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/4ec87f0), solver unchanged from step 6, raw data: [b12](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b12_strong_scaling_daint_gh200.txt).
 
 ```
 srun -n N julia --project=. scripts/benchmark_scaling.jl --global [nxXny] [--n2=N] [--nt2=N] [--out=FILE]
@@ -257,13 +257,20 @@ The grid is 16384 × 16384, the largest grid of the weak-scaling runs. Its field
 
 ![Strong scaling on GH200: speedup, efficiency and throughput per GPU](assets/results/strong_scaling_efficiency.png)
 
-TODO: interpret the results once b12 is measured, e.g.:
+| GPUs | Block per GPU | `t_it` | Speedup | Efficiency | `T_eff` per GPU | `t_out` | Speedup of `t_out` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | 16384 × 16384 | 13.93 ms | 1.00 | 1.00 | 1079 GB/s | 25.05 ms | 1.00 |
+| 2 | 8192 × 16384 | 7.08 ms | 1.97 | 0.98 | 1062 GB/s | 15.85 ms | 1.58 |
+| 4 | 8192 × 8192 | 3.60 ms | 3.87 | 0.97 | 1044 GB/s | 8.64 ms | 2.90 |
+| 8 | 4096 × 8192 | 1.82 ms | 7.63 | 0.95 | 1030 GB/s | 4.40 ms | 5.70 |
+| 16 | 4096 × 4096 | 1.07 ms | 12.99 | 0.81 | 876 GB/s | 2.82 ms | 8.89 |
 
-- the speedup and efficiency of `t_it` on 16 GPUs;
-- where the efficiency drops: the exchange cost per iteration stays about the same while the compute per GPU shrinks with the block (steps 5 and 7), so hiding works for the large blocks and stops working once the inner update gets shorter than the exchange (about 4096 × 4096, see step 5);
-- the throughput per GPU against the 1-GPU value;
-- the 16-GPU point against the weak-scaling result for the same block (step 6, about 1.04 ms);
-- `t_out`, which comes from a single job and is less reliable.
+- **The pressure iteration scales almost ideally up to 8 GPUs.** Its efficiency stays at 0.95 or above, and each GPU keeps more than 1000 GB/s. Every multi-GPU run is only 80 to 120 µs slower than the ideal `t_it(1) / N`. With blocks of 4096 × 8192 or larger, the inner update takes long enough to hide most of the exchange (step 7), so only this small remainder is left over.
+- **On 16 GPUs the efficiency drops to 0.81.** The iteration is 200 µs slower than the ideal 0.87 ms. The block is now 4096 × 4096, the size at which step 5 found the inner update (about 120 µs) too short to hide the exchange (about 160 µs). The exchange stays about the same size, the work per GPU keeps shrinking, so this remainder becomes a fifth of the iteration. Even smaller blocks per GPU would scale worse still.
+- **The 16-GPU run agrees with weak scaling.** It has the same block and layout as the 16-GPU point of step 6, and takes 1.072 ms against 1.038 ms there. The 4-GPU run (3.60 ms) is likewise close to the 4-GPU point of step 7 with the same 8192 × 8192 block (3.65 ms). The two measurements come from different jobs, and these 1 to 3 % are within the spread between jobs.
+- **The rest of the step scales worse.** `t_out` has an efficiency of only 0.79 on 2 GPUs and 0.56 on 16. Outside the pressure loop, the halo exchange of the velocities is never hidden, so its full cost is added to every step while the work per GPU shrinks. `t_out` also comes from only 200 to 3200 time steps in a single job, so it is less reliable than `t_it`.
+
+As the pressure iteration dominates the run time, a whole 16384 × 16384 run is about 13 times faster on 16 GPUs than on one. Up to 8 GPUs, i.e. down to about 34 million cells per GPU, adding GPUs is almost free; below that, the halo exchange takes over.
 
 ## What is left
 
