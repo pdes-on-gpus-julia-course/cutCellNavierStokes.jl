@@ -14,7 +14,7 @@
 #
 #     sbatch scripts/sbatch_daint_stages.sh [nx_lXny_l] [--n2=N] [--nt2=N] [--procs="1 4 8 16"]
 #
-# Stages (flags of scripts/benchmark_weak_scaling.jl):
+# Stages (flags of scripts/benchmark_scaling.jl):
 #     sync-exposed    --sync-kernels --no-hide-comm   wait for every kernel, exchange exposed
 #     sync-hidden     --sync-kernels                  wait for every kernel, exchange hidden
 #     async-exposed   --no-hide-comm                  no waits, exchange exposed
@@ -48,7 +48,7 @@ for n in $procs; do
     for stage in sync-exposed sync-hidden async-exposed async-hidden; do
         echo "===== $n processes, $stage"
         srun --nodes=$nodes --ntasks=$n --uenv julia/26.3:v1 --view=juliaup \
-            julia --project=. scripts/benchmark_weak_scaling.jl "${args[@]}" \
+            julia --project=. scripts/benchmark_scaling.jl "${args[@]}" \
             ${flags[$stage]} --out="$dir/$stage.txt"
     done
 done

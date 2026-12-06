@@ -41,7 +41,19 @@ sbatch scripts/sbatch_daint_stages.sh [nx_lXny_l] [--procs="1 4 8 16"]
 
 Each process count runs four stages back to back: kernels with and without a wait after each launch (`--sync-kernels`), and the halo exchange exposed or hidden (`--no-hide-comm`). The raw times go to `stages.<jobid>/<stage>.txt`. On one GPU, `sbatch scripts/sbatch_daint_2d.sh benchmark-stages` runs the size sweep with and without the waits.
 
-The job uses GPU-aware MPI, so halo values go from GPU to GPU without a detour through host memory. The script sets `MPICH_GPU_SUPPORT_ENABLED=1` and `IGG_CUDAAWARE_MPI=1` for this, and MPI.jl uses the Cray MPICH of the uenv.
+## Strong scaling on up to 16 GPUs
+
+```
+sbatch scripts/sbatch_daint_strong.sh [nxXny] [--n2=N] [--nt2=N] [--procs="1 2 4 8 16"]
+```
+
+This runs the strong-scaling benchmark (`scripts/benchmark_scaling.jl --global`) on 1, 2, 4, 8 and 16 GPUs in one job, with one global grid (default 16384 × 16384) split into one block per GPU. The grid must be divisible by the process layout (1 × 1, 2 × 1, 2 × 2, 4 × 2, 4 × 4). By default the iteration counts grow with the number of GPUs, so the measured time differences stay at several seconds. The results are printed to `cutcell.<jobid>.o` and the raw times are written to `strong_scaling.<jobid>.txt`. To plot them:
+
+```
+julia --project=. scripts/plot_benchmark.jl --strong strong_scaling.<jobid>.txt --out=strong_scaling.png
+```
+
+The scaling jobs use GPU-aware MPI, so halo values go from GPU to GPU without a detour through host memory. The script sets `MPICH_GPU_SUPPORT_ENABLED=1` and `IGG_CUDAAWARE_MPI=1` for this, and MPI.jl uses the Cray MPICH of the uenv.
 
 ## High-fidelity 3D videos
 

@@ -1,13 +1,14 @@
 # Plots the benchmark results shown in the documentation, from the raw output of the benchmarks:
 #
 #     julia --project=. scripts/plot_benchmark.jl
-#     julia --project=. scripts/plot_benchmark.jl FILE... --out=PNG [--title=TEXT]
+#     julia --project=. scripts/plot_benchmark.jl FILE... --out=PNG [--title=TEXT] [--strong]
 #
 # Without arguments the committed results in docs/benchmarks are plotted into results/:
 # benchmark_cpu_baseline.png (b0), benchmark_threads.png (b1, with the baseline as a
 # reference), benchmark_gh200.png (b3, with the baseline and the 8-thread run of b1 as
 # references), weak_scaling_time.png and weak_scaling_efficiency.png (b2),
-# benchmark_gh200_async.png (b7), stages_4096.png (b8) and stages_8192.png (b10).
+# benchmark_gh200_async.png (b7), stages_4096.png (b8), stages_8192.png (b10) and
+# strong_scaling_time.png and strong_scaling_efficiency.png (b12).
 #
 # With arguments the FILEs are plotted into PNG. Two kinds of files are recognised:
 #
@@ -15,15 +16,22 @@
 #   `sbatch scripts/sbatch_daint_2d.sh benchmark`; several runs may follow each other in one
 #   file. Every run becomes one series, labelled from its header (backend, thread count),
 #   in one figure with t_it, T_eff and t_out against the grid size.
-# - the raw times of scripts/benchmark_weak_scaling.jl written with `--out=FILE`, e.g.
+# - the raw times of scripts/benchmark_scaling.jl written with `--out=FILE`, e.g.
 #   weak_scaling.<jobid>.txt of scripts/sbatch_daint_weak.sh: one line per run,
 #   procs dimx dimy nx_l ny_l t_it t_out (seconds), `#` lines are comments. All runs must
 #   have the same block, and a 1-process run is the reference of the weak-scaling
 #   efficiencies t_it(1) / t_it(N) and t_out(1) / t_out(N). Two figures are written,
 #   PNG with the suffixes _time and _efficiency.
+# - with `--strong`, the same raw times of a strong-scaling run
+#   (`scripts/benchmark_scaling.jl --global`, e.g. strong_scaling.<jobid>.txt of
+#   scripts/sbatch_daint_strong.sh): all runs must have the same global grid
+#   dimx * nx_l by dimy * ny_l, and a 1-process run is the reference of the speedup
+#   t(1) / t(N) and the efficiency t(1) / (N t(N)). Again two figures, _time and
+#   _efficiency.
 #
 # `--title` sets the hardware part of the titles; by default it is taken from the output of
-# scripts/benchmark.jl, and left out for weak scaling (the raw times do not name it).
+# scripts/benchmark.jl, and left out for weak and strong scaling (the raw times do not
+# name it).
 using CairoMakie
 using Printf
 
@@ -218,7 +226,8 @@ end
 
 # ---------------------------------------------------------------- weak scaling
 
-function read_weak_scaling(file)
+# raw times of scripts/benchmark_scaling.jl, weak or strong scaling
+function read_scaling(file)
     runs = []
     for line in readlines(file)
         l = strip(line)
@@ -330,6 +339,127 @@ function plot_weak_scaling(outbase, runs; title)
     save_figure(outbase * "_efficiency.png", fig)
 end
 
+# ---------------------------------------------------------------- strong scaling
+
+function plot_strong_scaling(outbase, runs; title)
+    grids = unique((r.dimx * r.nx_l, r.dimy * r.ny_l) for r in runs)
+    length(grids) == 1 || error("runs with different global grids: $grids")
+    nx, ny = only(grids)
+    runs = sort(runs; by = r -> r.procs)
+    i1 = findfirst(r -> r.procs == 1, runs)
+    i1 === nothing && error("no 1-process run, the reference of the speedups")
+    ref = runs[i1]
+
+    procs = [r.procs for r in runs]
+    t_it = [1e3 * r.t_it for r in runs]
+    t_out = [1e3 * r.t_out for r in runs]
+    sp_it = [ref.t_it / r.t_it for r in runs]
+    sp_out = [ref.t_out / r.t_out for r in runs]
+    eff_it = sp_it ./ procs
+    eff_out = sp_out ./ procs
+    T_eff = [a_eff(r.nx_l, r.ny_l) / r.t_it for r in runs]
+
+    println("strong scaling, global grid $(nx)x$(ny)")
+    @printf(
+        "%6s %6s %11s %10s %15s %11s %8s %8s %8s %8s\n",
+        "procs",
+        "layout",
+        "block",
+        "t_it [ms]",
+        "T_eff [GB/s]/GPU",
+        "t_out [ms]",
+        "sp_it",
+        "eff_it",
+        "sp_out",
+        "eff_out"
+    )
+    for (i, r) in enumerate(runs)
+        @printf(
+            "%6d %6s %11s %10.4f %15.2f %11.4f %8.2f %8.3f %8.2f %8.3f\n",
+            r.procs,
+            "$(r.dimx)x$(r.dimy)",
+            "$(r.nx_l)x$(r.ny_l)",
+            t_it[i],
+            T_eff[i],
+            t_out[i],
+            sp_it[i],
+            eff_it[i],
+            sp_out[i],
+            eff_out[i]
+        )
+    end
+
+    # x axis: number of processes (log2), labelled with the block of the first run of each
+    xs = unique(procs)
+    first_run(n) = runs[findfirst(r -> r.procs == n, runs)]
+    xlabels = ["$n\n$(first_run(n).nx_l)\n× $(first_run(n).ny_l)" for n in xs]
+    xlim = (xs[1] / 1.4, xs[end] * 1.4)
+    head =
+        "Strong scaling, " * (title === nothing ? "" : "$title, ") * "global grid $nx × $ny"
+    gpu_axis(pos; ylabel, title, yscale = identity) = Axis(
+        pos;
+        xscale = log2,
+        yscale,
+        xticks = (xs, xlabels),
+        xlabel = "GPUs (block per GPU)",
+        ylabel,
+        title,
+        limits = (xlim, nothing),
+    )
+    ideal_line!(ax, y) =
+        lines!(ax, xs, y; color = :gray, linestyle = :dash, label = "ideal")
+
+    # times per pressure iteration and per time step outside the pressure iterations
+    fig = Figure(size = (1000, 470))
+    Label(fig[0, 1:2], head; fontsize = 18, font = :bold)
+    ax1 = gpu_axis(
+        fig[1, 1];
+        ylabel = "t_it [ms]",
+        title = "per pressure iteration",
+        yscale = log10,
+    )
+    ideal_line!(ax1, t_it[i1] ./ xs)
+    series!(ax1, procs, t_it; label = "measured", color = COLORS[1])
+    axislegend(ax1; position = :lb)
+    ax2 = gpu_axis(
+        fig[1, 2];
+        ylabel = "t_out [ms]",
+        title = "per time step, outside the iterations",
+        yscale = log10,
+    )
+    ideal_line!(ax2, t_out[i1] ./ xs)
+    series!(ax2, procs, t_out; label = "measured", color = COLORS[2], marker = :rect)
+    axislegend(ax2; position = :lb)
+    save_figure(outbase * "_time.png", fig)
+
+    # speedup, efficiency and effective memory throughput per GPU
+    fig = Figure(size = (1400, 470))
+    Label(fig[0, 1:3], head; fontsize = 18, font = :bold)
+    ax1 = gpu_axis(fig[1, 1]; ylabel = "t(1) / t(N)", title = "speedup", yscale = log2)
+    ax1.yticks = xs
+    ideal_line!(ax1, Float64.(xs))
+    series!(ax1, procs, sp_it; label = "t_it", color = COLORS[1])
+    series!(ax1, procs, sp_out; label = "t_out", color = COLORS[2], marker = :rect)
+    axislegend(ax1; position = :lt)
+    ax2 =
+        gpu_axis(fig[1, 2]; ylabel = "t(1) / (N t(N))", title = "strong-scaling efficiency")
+    ideal!(ax2, 1.0)
+    series!(ax2, procs, eff_it; label = "t_it", color = COLORS[1])
+    series!(ax2, procs, eff_out; label = "t_out", color = COLORS[2], marker = :rect)
+    ylims!(ax2, 0, 1.1 * max(1.0, maximum(eff_it), maximum(eff_out)))
+    axislegend(ax2; position = :lb)
+    ax3 = gpu_axis(
+        fig[1, 3];
+        ylabel = "T_eff [GB/s] per GPU",
+        title = "effective memory throughput",
+    )
+    ideal!(ax3, T_eff[i1])
+    series!(ax3, procs, T_eff; label = "measured", color = COLORS[3], marker = :diamond)
+    ylims!(ax3, 0, 1.15 * maximum(T_eff))
+    axislegend(ax3; position = :lb)
+    save_figure(outbase * "_efficiency.png", fig)
+end
+
 # ---------------------------------------------------------------- optimisation stages
 
 const STAGES = ["sync-exposed", "sync-hidden", "async-exposed", "async-hidden"]
@@ -429,9 +559,11 @@ end
 # ---------------------------------------------------------------- main
 
 function main(args)
-    files, out, title = String[], nothing, nothing
+    files, out, title, strong = String[], nothing, nothing, false
     for arg in args
-        if startswith(arg, "--out=")
+        if arg == "--strong"
+            strong = true
+        elseif startswith(arg, "--out=")
             out = arg[7:end]
         elseif startswith(arg, "--title=")
             title = arg[9:end]
@@ -441,7 +573,7 @@ function main(args)
     end
 
     if isempty(files)
-        out === nothing && title === nothing ||
+        out === nothing && title === nothing && !strong ||
             error("--out and --title need FILEs, see the header of this script")
         b0 = read_benchmark(joinpath(BENCHDIR, "b0_cpu_baseline_apple_m1_pro.txt"))
         b1 = read_benchmark(joinpath(BENCHDIR, "b1_threads_apple_m1_pro.txt"))
@@ -469,7 +601,7 @@ function main(args)
             reference = m1.([b0[1], threads8]),
             title = "CUDA backend, " * benchmark_title(b3, nothing),
         )
-        b2 = read_weak_scaling(joinpath(BENCHDIR, "b2_weak_scaling_daint_gh200.txt"))
+        b2 = read_scaling(joinpath(BENCHDIR, "b2_weak_scaling_daint_gh200.txt"))
         plot_weak_scaling(joinpath(RESULTS, "weak_scaling"), b2; title = "GH200 on daint")
         # optimisation stages (b7, b8, b10)
         for (b, png) in (
@@ -483,6 +615,12 @@ function main(args)
                 title = "GH200 on daint",
             )
         end
+        f = joinpath(BENCHDIR, "b12_strong_scaling_daint_gh200.txt")
+        isfile(f) && plot_strong_scaling(
+            joinpath(RESULTS, "strong_scaling"),
+            read_scaling(f);
+            title = "GH200 on daint",
+        )
         f = joinpath(BENCHDIR, "b7_cuda_sync_async_daint_gh200.txt")
         if isfile(f)
             b7 = read_benchmark(f)
@@ -501,8 +639,14 @@ function main(args)
     all(weak) ||
         !any(weak) ||
         error("cannot mix weak-scaling raw times and benchmark output")
-    if all(weak)
-        runs = reduce(vcat, read_weak_scaling.(files))
+    strong &&
+        !all(weak) &&
+        error("--strong needs raw times of scripts/benchmark_scaling.jl")
+    if strong
+        runs = reduce(vcat, read_scaling.(files))
+        plot_strong_scaling(replace(out, r"\.png$" => ""), runs; title)
+    elseif all(weak)
+        runs = reduce(vcat, read_scaling.(files))
         plot_weak_scaling(replace(out, r"\.png$" => ""), runs; title)
     else
         runs = []

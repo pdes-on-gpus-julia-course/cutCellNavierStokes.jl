@@ -13,6 +13,7 @@ Almost all of the run time goes into the pressure solve, so the benchmarks conce
 | 5 | Halo exchange hidden behind the pressure update | [`344961d`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/344961d) | 16 GPUs: 1.141 → 1.084 ms per iteration | [b4](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b4_hide_communication_daint_gh200.txt), [b5](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b5_nsys_pressure_iteration_daint_gh200.txt), [b8](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b8_stages_4096_daint_gh200.txt) |
 | 6 | Kernels launched without waiting for each other | [`646902d`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/646902d) | 1 GPU, small grids: 0.084 → 0.034 ms; 16 GPUs: 1.084 → 1.038 ms | [b7](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b7_cuda_sync_async_daint_gh200.txt), [b8](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b8_stages_4096_daint_gh200.txt), [b9](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b9_nsys_stages_daint_gh200.txt) |
 | 7 | Hiding with larger blocks (8192 × 8192 per GPU) | [`646902d`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/646902d) | efficiency on 16 GPUs 0.92 to 0.95; hiding saves 2 to 3 % | [b10](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b10_stages_8192_daint_gh200.txt), [b11](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b11_nsys_stages_8192_daint_gh200.txt) |
+| 8 | Strong scaling, 16384 × 16384 on 1 to 16 GPUs | TODO commit | TODO: speedup and efficiency on 16 GPUs | [b12](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b12_strong_scaling_daint_gh200.txt) |
 
 Steps 5 to 7 are compared in the same jobs on the same nodes (see [Comparing steps fairly](@ref)). Together, steps 5 and 6 make a pressure iteration on 16 GPUs 9 % faster (1.141 ms to 1.038 ms), and step 6 makes small grids on one GPU 2.5 times faster.
 
@@ -91,7 +92,7 @@ Every call also has a fixed cost of about 2.3 s on the GPU, the same for all gri
 Code: [`1c4f9af`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/1c4f9af), raw data: [b2](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b2_weak_scaling_daint_gh200.txt).
 
 ```
-srun -n N julia --project=. scripts/benchmark_weak_scaling.jl [nx_lXny_l] [--n2=N] [--nt2=N] [--out=FILE]
+srun -n N julia --project=. scripts/benchmark_scaling.jl [nx_lXny_l] [--n2=N] [--nt2=N] [--out=FILE]
 ```
 
 In a weak-scaling test every process gets a block of the same size, so the problem grows with the number of GPUs. Ideally the time per iteration stays constant. The efficiency is `t_it(1) / t_it(N)`, which is 1 in the ideal case.
@@ -240,6 +241,30 @@ Nsight Systems, first of 4 GPUs, medians over 52 iterations ([b11](https://githu
 
 The timeline gives the no-wait, hidden version a 50 µs lead over the waiting, hidden one, but the wall-clock times above do not confirm it (3.652 against 3.662 ms on 4 GPUs). The timeline records only one short run per stage, so we rely on the wall-clock medians.
 
+## Step 8: Strong scaling
+
+Code: TODO commit, raw data: [b12](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b12_strong_scaling_daint_gh200.txt).
+
+```
+srun -n N julia --project=. scripts/benchmark_scaling.jl --global [nxXny] [--n2=N] [--nt2=N] [--out=FILE]
+```
+
+In a strong-scaling test the global grid stays fixed, so each GPU gets a smaller block as GPUs are added. Ideally `t_it` drops in proportion to the number of GPUs `N`. The speedup is `t_it(1) / t_it(N)`, ideally `N`, and the efficiency is `t_it(1) / (N · t_it(N))`, ideally 1.
+
+The grid is 16384 × 16384, the largest grid of the weak-scaling runs. Its fields take about 36 GB, so it still fits on one GH200. On 1, 2, 4, 8 and 16 GPUs the blocks are 16384 × 16384, 8192 × 16384, 8192 × 8192, 4096 × 8192 and 4096 × 4096. So the 16-GPU run has the same block and layout as the 16-GPU point of the weak-scaling runs and should agree with it. The iteration time shrinks about `N`-fold, so the benchmark raises the iteration counts with `N` (`n2 = 10 + 1000 N`, `nt2 = 2 + 200 N`) to keep the time differences at several seconds. All runs use the final solver (no waits, exchange hidden) and come from one job.
+
+![Strong scaling on GH200: time per pressure iteration and per time step](assets/results/strong_scaling_time.png)
+
+![Strong scaling on GH200: speedup, efficiency and throughput per GPU](assets/results/strong_scaling_efficiency.png)
+
+TODO: interpret the results once b12 is measured, e.g.:
+
+- the speedup and efficiency of `t_it` on 16 GPUs;
+- where the efficiency drops: the exchange cost per iteration stays about the same while the compute per GPU shrinks with the block (steps 5 and 7), so hiding works for the large blocks and stops working once the inner update gets shorter than the exchange (about 4096 × 4096, see step 5);
+- the throughput per GPU against the 1-GPU value;
+- the 16-GPU point against the weak-scaling result for the same block (step 6, about 1.04 ms);
+- `t_out`, which comes from a single job and is less reliable.
+
 ## What is left
 
 - **The halo exchange is slow for its size.** It moves 32 to 64 kB per side and takes 150 to 300 µs, far above the latency of NVLink or the network. ImplicitGlobalGrid exchanges x and y one after the other, each with its own packing kernels and waits. Hidden or not, this is the largest remaining cost on several GPUs.
@@ -263,5 +288,6 @@ Every raw file in [docs/benchmarks](https://github.com/pdes-on-gpus-julia-course
 | 4 to 6, timeline | b9 | `sbatch scripts/sbatch_nsys.sh <stage>` for the four stages, then `nsys export` and `scripts/nsys_iteration.py` |
 | 7 | b10 | `sbatch scripts/sbatch_daint_stages.sh 8192x8192 --procs="1 4 16"`, three times |
 | 7, timeline | b11 | `sbatch scripts/sbatch_nsys.sh <stage> 8192x8192` |
+| 8 | b12 | `sbatch scripts/sbatch_daint_strong.sh` |
 
-Steps 6 and 7 were measured with commit `646902d`, except b7 (`d594498`, which adds `--n2` and `--nt2` to `scripts/benchmark.jl`) and b11 (`737cd6d`, which adds the block size to the profiling scripts). The solver code is the same in all three. The first measurement of step 5 (b4, b5) used commit `344961d`.
+Steps 6 and 7 were measured with commit `646902d`, except b7 (`d594498`, which adds `--n2` and `--nt2` to `scripts/benchmark.jl`) and b11 (`737cd6d`, which adds the block size to the profiling scripts). The solver code is the same in all three. The first measurement of step 5 (b4, b5) used commit `344961d`. Before step 8, `scripts/benchmark_scaling.jl` was called `scripts/benchmark_weak_scaling.jl`, which is the name the raw files of steps 4 to 7 give.

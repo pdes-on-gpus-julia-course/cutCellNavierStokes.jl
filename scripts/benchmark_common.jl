@@ -1,5 +1,5 @@
 # Definitions shared by the benchmarks scripts/benchmark.jl (one device) and
-# scripts/benchmark_weak_scaling.jl (MPI processes, one device each).
+# scripts/benchmark_scaling.jl (MPI processes, one device each).
 
 # Effective memory access of one pressure iteration in GB. FIXED DEFINITION, keep it
 # identical in all later versions so that T_eff stays comparable: P and DP are read and
