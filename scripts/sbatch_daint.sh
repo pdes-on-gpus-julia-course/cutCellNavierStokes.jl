@@ -3,7 +3,7 @@
 #SBATCH --job-name="cutcell"
 #SBATCH --output=cutcell.%j.o
 #SBATCH --error=cutcell.%j.e
-#SBATCH --time=01:00:00
+#SBATCH --time=02:00:00
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
 #SBATCH --gpus-per-task=1
@@ -15,6 +15,7 @@
 #     sbatch scripts/sbatch_daint.sh test
 #     sbatch scripts/sbatch_daint.sh benchmark [nx ...]
 #     sbatch scripts/sbatch_daint.sh benchmark-stages [nx ...]   # with and without --sync-kernels
+#     sbatch scripts/sbatch_daint.sh memcopy [nx ...]            # peak memory throughput
 #
 # The backend is the one set in LocalPreferences.toml (CUDA, see "Running on daint" in the
 # documentation); the first lines of the output name the backend and the device. The output is
@@ -34,8 +35,12 @@ benchmark-stages)
         srun --uenv julia/26.3:v1 --view=juliaup julia --project=. scripts/benchmark.jl $flag "$@"
     done
     ;;
+memcopy)
+    shift
+    srun --uenv julia/26.3:v1 --view=juliaup julia --project=. scripts/benchmark_memcopy.jl "$@"
+    ;;
 *)
-    echo "usage: sbatch scripts/sbatch_daint.sh test | benchmark [nx ...] | benchmark-stages [nx ...]"
+    echo "usage: sbatch scripts/sbatch_daint.sh test | benchmark [nx ...] | benchmark-stages [nx ...] | memcopy [nx ...]"
     exit 1
     ;;
 esac
