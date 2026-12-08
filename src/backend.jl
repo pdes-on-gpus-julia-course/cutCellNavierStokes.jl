@@ -28,8 +28,7 @@ else
     @init_parallel_stencil(Threads, Float64, 2, inbounds = false)
 end
 
-# If true, every launch waits for its kernel (old behaviour, for reproducing earlier
-# timings). Set by the `sync_kernels` keyword of `navier_stokes_2d`.
+# If true, @launch waits for each kernel (keyword `sync_kernels` of the solvers).
 const SYNC_KERNELS = Ref(false)
 
 # Launch a kernel without waiting for it. Kernels on one stream run in order, so waits are

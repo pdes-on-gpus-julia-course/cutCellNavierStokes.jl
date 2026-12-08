@@ -14,6 +14,7 @@ using DelimitedFiles
 import MPI
 
 include("reference_case.jl")
+include("helpers.jl")
 include("broadcast_reference_2d.jl")
 using .BroadcastReference2D
 
@@ -156,10 +157,8 @@ end
         )
 
         if me == 0
-            for name in (:Vx, :Vy, :P, :theta)
-                @test getfield(r_hide, name) == getfield(r_plain, name)
-                @test getfield(r_wait, name) == getfield(r_plain, name)
-            end
+            test_same_fields(r_hide, r_plain)
+            test_same_fields(r_wait, r_plain)
             @test r_hide.t == r_plain.t
             @test r_wait.t == r_plain.t
         end
@@ -179,9 +178,7 @@ end
                 direct_halo = false,
             )
             if me == 0
-                for name in (:Vx, :Vy, :P, :theta)
-                    @test getfield(r_direct, name) == getfield(r_igg, name)
-                end
+                test_same_fields(r_direct, r_igg)
                 @test r_direct.t == r_igg.t
             end
         end
@@ -201,9 +198,7 @@ end
                 sync_kernels = true,
             )
             if me == 0
-                for name in (:Vx, :Vy, :P, :theta)
-                    @test getfield(r_async, name) == getfield(r_sync, name)
-                end
+                test_same_fields(r_async, r_sync)
                 @test r_async.t == r_sync.t
             end
         end
@@ -223,13 +218,11 @@ end
                 fuse_kernels = false,
             )
             if me == 0
-                for name in (:Vx, :Vy, :P, :theta)
-                    @test getfield(r_fused, name) == getfield(r_plain, name)
-                end
+                test_same_fields(r_fused, r_plain)
                 @test r_fused.t == r_plain.t
             end
         end
-        # the unfused legacy path of the earlier stages of the performance page
+        # the path without fused kernels (variant no-fuse of the benchmarks)
         r_fused = navier_stokes_2d(; case..., quiet..., dimx, dimy)
         r_legacy = navier_stokes_2d(;
             case...,
@@ -241,8 +234,33 @@ end
             event_wait = false,
         )
         if me == 0
-            for name in (:Vx, :Vy, :P, :theta)
-                @test getfield(r_fused, name) == getfield(r_legacy, name)
+            test_same_fields(r_fused, r_legacy)
+        end
+    end
+
+    # the fused pressure iteration against the separate kernels, on every exchange path
+    @testset "fused pressure update, layout $dimx × $dimy" for (dimx, dimy) in LAYOUTS
+        case = (; potential = cylinder(0.3, 0.2, 1.5), nx = 160, ny = 40, nt = 5)
+        paths = (
+            (; hide_comm = true),
+            (; hide_comm = false),
+            (; hide_comm = true, event_wait = false),
+            (; hide_comm = true, direct_halo = false),
+            (; hide_comm = false, direct_halo = false),
+        )
+        for path in paths
+            r_fused = navier_stokes_2d(; case..., quiet..., dimx, dimy, path...)
+            r_plain = navier_stokes_2d(;
+                case...,
+                quiet...,
+                dimx,
+                dimy,
+                path...,
+                fuse_update = false,
+            )
+            if me == 0
+                test_same_fields(r_fused, r_plain)
+                @test r_fused.t == r_plain.t
             end
         end
     end

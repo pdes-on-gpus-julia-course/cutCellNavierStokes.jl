@@ -131,7 +131,7 @@ if me == 0
         "= $NITER_FIXED",
     )
     @printf(
-        "%-9s %6s %6s %11s %11s %6s %10s %15s %11s\n",
+        "%-14s %6s %6s %11s %11s %6s %10s %15s %11s\n",
         "variant",
         "procs",
         "layout",
@@ -153,7 +153,7 @@ for v in VARIANT_NAMES
     perf = solver_run(nx, ny, nt_total(nt_timed), niter, flags)
     me == 0 || continue
     @printf(
-        "%-9s %6d %6s %11s %11s %6d %10.4f %15.2f %11.4f\n",
+        "%-14s %6d %6s %11s %11s %6d %10.4f %15.2f %11.4f\n",
         v,
         nprocs,
         "$(dimx)x$(dimy)",

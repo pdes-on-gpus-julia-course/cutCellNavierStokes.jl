@@ -34,6 +34,7 @@ const DEFAULT_FLAGS = (;
     event_wait = true,
     direct_halo = true,
     fuse_kernels = true,
+    fuse_update = true,
 )
 const VARIANTS = Dict(
     "default" => DEFAULT_FLAGS,
@@ -41,24 +42,36 @@ const VARIANTS = Dict(
     "no-hide" => merge(DEFAULT_FLAGS, (; hide_comm = false)),
     "no-event" => merge(DEFAULT_FLAGS, (; event_wait = false)),
     "igg-halo" => merge(DEFAULT_FLAGS, (; direct_halo = false)),
-    "no-fuse" => merge(DEFAULT_FLAGS, (; fuse_kernels = false)),
+    # without fuse_kernels the solver also runs the update in its own kernel
+    "no-fuse" => merge(DEFAULT_FLAGS, (; fuse_kernels = false, fuse_update = false)),
+    "no-fuse-update" => merge(DEFAULT_FLAGS, (; fuse_update = false)),
     "none" => (;
         sync_kernels = true,
         hide_comm = false,
         event_wait = false,
         direct_halo = false,
         fuse_kernels = false,
+        fuse_update = false,
     ),
 )
-const VARIANT_ORDER =
-    ["default", "sync", "no-hide", "no-event", "igg-halo", "no-fuse", "none"]
+const VARIANT_ORDER = [
+    "default",
+    "sync",
+    "no-hide",
+    "no-event",
+    "igg-halo",
+    "no-fuse-update",
+    "no-fuse",
+    "none",
+]
 const VARIANT_LABELS = Dict(
     "default" => "default (all optimisations)",
     "sync" => "wait after every kernel",
     "no-hide" => "halo exchange not hidden",
     "no-event" => "CPU waits before the hidden update",
     "igg-halo" => "halo exchange with update_halo!",
-    "no-fuse" => "separate flux and residual kernels",
+    "no-fuse-update" => "pressure update in its own kernel",
+    "no-fuse" => "no fused kernels",
     "none" => "no optimisation",
 )
 

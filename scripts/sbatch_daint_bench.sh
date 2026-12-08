@@ -79,10 +79,10 @@ fi
 # variants of the solver (VARIANTS in scripts/benchmark_common.jl). With the Threads
 # backend, sync_kernels, hide_comm and event_wait have no effect, so the CPU runs only the
 # variants that change something there.
-GPU_VARIANTS=default,sync,no-hide,no-event,igg-halo,no-fuse,none
-GPU_SINGLE_VARIANTS=default,sync,no-fuse,none # one GPU: no halo exchange
-CPU_VARIANTS=default,igg-halo,no-fuse
-CPU_SINGLE_VARIANTS=default,no-fuse
+GPU_VARIANTS=default,sync,no-hide,no-event,igg-halo,no-fuse-update,no-fuse,none
+GPU_SINGLE_VARIANTS=default,sync,no-fuse-update,no-fuse,none # one GPU: no halo exchange
+CPU_VARIANTS=default,igg-halo,no-fuse-update,no-fuse
+CPU_SINGLE_VARIANTS=default,no-fuse-update,no-fuse
 
 # --------------------------------------------------------------------- helpers
 
@@ -115,7 +115,7 @@ date
 
 case "$job" in
 prep-cpu | prep-gpu)
-    backend=$([[ $job == prep-cpu ]] && echo Threads || echo CUDA)
+    if [[ $job == prep-cpu ]]; then backend=Threads; else backend=CUDA; fi
     echo "===== backend $backend"
     jl "--ntasks=1" -e '
         using Pkg

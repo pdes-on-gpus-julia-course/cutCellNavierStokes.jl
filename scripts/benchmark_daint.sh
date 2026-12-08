@@ -81,7 +81,15 @@ for a in "$@"; do
         ;;
     esac
 done
-repeats=${repeats:-$([[ $quick == 1 ]] && echo 1 || echo 3)}
+if [[ $quick == 1 ]]; then
+    suffix=-quick
+    repeats=${repeats:-1}
+    big_nodes=1 # nodes of the multi-node jobs
+else
+    suffix=
+    repeats=${repeats:-3}
+    big_nodes=4
+fi
 for j in $jobs; do
     [[ " $ALL_JOBS " == *" $j "* ]] || {
         echo "unknown job $j, use some of: $ALL_JOBS" >&2
@@ -95,8 +103,8 @@ if [[ -n $(git -C "$repo" status --porcelain --untracked-files=no) ]]; then
     echo "warning: uncommitted changes, the results will name commit $commit+changes" >&2
     commit=$commit+changes
 fi
-rundir=${rundir:-$repo/bench-runs/$(date +%Y%m%d-%H%M%S)-$commit$([[ $quick == 1 ]] && echo -quick)}
-out=$([[ $quick == 0 && $copy == 1 ]] && echo "$repo" || echo "$rundir/collected")
+rundir=${rundir:-$repo/bench-runs/$(date +%Y%m%d-%H%M%S)-$commit$suffix}
+if [[ $quick == 0 && $copy == 1 ]]; then out=$repo; else out=$rundir/collected; fi
 
 run() {
     if [[ $dry == 1 ]]; then
@@ -131,8 +139,7 @@ submit() {
 }
 
 # nodes and time limit of each job
-big_nodes=$([[ $quick == 1 ]] && echo 1 || echo 4)
-limit() { [[ $quick == 1 ]] && echo 00:30:00 || echo "$1"; }
+limit() { if [[ $quick == 1 ]]; then echo 00:30:00; else echo "$1"; fi; }
 CPU_NODE=(--ntasks-per-node=1 --cpus-per-task="$cpus")
 CPU_NODES=(--ntasks-per-node=4 --cpus-per-task="$cpus")
 GPU_NODES=(--ntasks-per-node=4 --gpus-per-task=1)
@@ -151,7 +158,9 @@ submit_phase() {
     local after=$1 phase=$2
     phase_ids=()
     local selected=()
-    for j in $jobs; do [[ $j == "$phase"-* ]] && selected+=("$j"); done
+    for j in $jobs; do
+        if [[ $j == "$phase"-* ]]; then selected+=("$j"); fi
+    done
     ((${#selected[@]} > 0)) || return 0
     local prep
     prep=$(submit "prep-$phase" "${after:+afterany:$after}" --nodes=1 --ntasks=1 \

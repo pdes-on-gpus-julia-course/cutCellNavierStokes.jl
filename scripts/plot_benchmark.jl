@@ -43,8 +43,12 @@ const SCALING = [
     ("gpu-strong-small", :strong, "Strong scaling on GH200, small grid"),
 ]
 
-variant_color(v) =
-    COLORS[mod1(something(findfirst(==(v), VARIANT_ORDER), 1), length(COLORS))]
+# one colour per variant; `none` in gray (the palette has 7 colours for 8 variants)
+function variant_color(v)
+    v == "none" && return colorant"gray45"
+    i = something(findfirst(==(v), VARIANT_ORDER), 1)
+    return COLORS[mod1(i, length(COLORS))]
+end
 variant_marker(v) = MARKERS[something(findfirst(==(v), VARIANT_ORDER), 1)]
 by_variant_order(vs) =
     sort(unique(vs); by = v -> something(findfirst(==(v), VARIANT_ORDER), 99))

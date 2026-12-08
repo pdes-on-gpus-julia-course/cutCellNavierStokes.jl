@@ -50,5 +50,11 @@ cutcell-render.*.e
 # logs and raw data of scripts/benchmark_daint.sh
 bench-runs/
 
+# raw times of the 3D benchmark job (scripts/sbatch_daint_bench_3d.sh)
+bench_3d.*
+
 # core dumps of crashed processes
 core_*
+
+# Python bytecode of the scripts
+__pycache__/

@@ -38,10 +38,11 @@ The optimisations of the 2D solver can be switched off one by one through keywor
 | `no-hide` | `hide_comm = false` | the pressure halo is exchanged after the whole pressure update, instead of while the inner cells are updated |
 | `no-event` | `event_wait = false` | the hidden update starts after the CPU has waited for the GPU (`@hide_communication`), instead of ordering the streams with CUDA events |
 | `igg-halo` | `direct_halo = false` | the pressure halo is exchanged with `update_halo!` of ImplicitGlobalGrid, dimension by dimension, instead of all four sides at once |
-| `no-fuse` | `fuse_kernels = false` | the face fluxes are written to memory by two kernels and read again by the residual kernel, instead of one fused kernel |
+| `no-fuse-update` | `fuse_update = false` | the pressure update runs in its own kernel, instead of in one kernel with the residual and the search direction of the iteration before |
+| `no-fuse` | `fuse_kernels = false` | no fused kernel at all: the face fluxes are written to memory by two kernels and read again by the residual kernel, and the pressure update has its own kernel |
 | `none` | all of the above | no optimisation |
 
-Some switches have no effect in some settings. On one process there is no halo exchange, so only `sync` and `no-fuse` matter. With the Threads backend, kernels always wait for each other and the exchange is never hidden, so the CPU runs compare only `default`, `igg-halo` and `no-fuse`. The [GPU scaling](@ref performance-gpu) page explains the optimisations.
+Some switches have no effect in some settings. On one process there is no halo exchange, so only `sync`, `no-fuse-update` and `no-fuse` matter. With the Threads backend, kernels always wait for each other and the exchange is never hidden, so the CPU runs compare only `default`, `igg-halo`, `no-fuse-update` and `no-fuse`. The [GPU scaling](@ref performance-gpu) page explains the optimisations.
 
 ## Repeats and noise
 

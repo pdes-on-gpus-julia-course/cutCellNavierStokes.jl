@@ -102,7 +102,7 @@ println("break-even = t_out / t_it: pressure iterations per step at which the lo
 println("       as much as the rest of the step")
 println()
 @printf(
-    "%-9s %6s %6s %6s %4s %10s %12s %11s %11s\n",
+    "%-14s %6s %6s %6s %4s %10s %12s %11s %11s\n",
     "variant",
     "nx",
     "ny",
@@ -122,7 +122,7 @@ for (nx, ny) in sizes, v in VARIANT_NAMES
     perf = solver_run(nx, ny, nt_total(NT_TIMED), niter, flags)
     (; t_it, t_out, T_eff) = perf
     @printf(
-        "%-9s %6d %6d %6d %4d %10.4f %12.2f %11.4f %11.1f\n",
+        "%-14s %6d %6d %6d %4d %10.4f %12.2f %11.4f %11.1f\n",
         v,
         nx,
         ny,

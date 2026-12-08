@@ -5,7 +5,9 @@
     python3 scripts/nsys_iteration.py nsys_nohide.0.sqlite nsys_hide.0.sqlite
 
 An iteration runs from the start of one flux_x_2d! kernel to the start of the next (of one
-residual_fused_2d! kernel in a profile of the fused solver, which has no flux_x_2d!). Iterations
+residual_fused_2d! kernel in a profile of the fused solver, which has no flux_x_2d!, or of
+one pressure_iteration_2d! kernel, which also fuses the update; the update phase is then not
+reported). Iterations
 with an MPI collective (the dot products of every 10th iteration, the convergence check)
 are left out. For each report the script prints medians over the remaining iterations, in
 microseconds:
@@ -38,8 +40,16 @@ def summarise(path):
         "select start, end from MPI_P2P_EVENTS union all "
         "select start, end from MPI_START_WAIT_EVENTS"
     ).fetchall()
-    first = "flux_x_2d!" if any(k[2] == "flux_x_2d!" for k in kernels) else "residual_fused_2d!"
-    flux = [k for k in kernels if k[2] == first]
+    names = {k[2] for k in kernels}
+    candidates = ("pressure_iteration_2d!", "flux_x_2d!", "residual_fused_2d!")
+    first = next(n for n in candidates if n in names)
+    # first launch of each run: the hidden update launches its kernel once per strip and
+    # once for the inner cells
+    flux = [
+        k
+        for i, k in enumerate(kernels)
+        if k[2] == first and (i == 0 or kernels[i - 1][2] != first)
+    ]
 
     length, busy, exchange = [], [], []
     before, update, after = [], [], []
@@ -58,8 +68,11 @@ def summarise(path):
         calls = [m for m in mpi if t0 <= m[0] < t1]
         if calls:
             exchange.append((max(m[1] for m in calls) - min(m[0] for m in calls)) / 1e3)
-        search_end = max(k[1] for k in inside if k[2] == "update_search_2d!")
+        searches = [k for k in inside if k[2] == "update_search_2d!"]
         updates = [k for k in inside if k[2] == "update_pressure_2d!"]
+        if not searches or not updates:  # fused iteration: no separate update kernels
+            continue
+        search_end = max(k[1] for k in searches)
         before.append((updates[0][0] - search_end) / 1e3)
         update.append((max(k[1] for k in updates) - updates[0][0]) / 1e3)
         after.append((t1 - max(k[1] for k in updates)) / 1e3)
@@ -69,9 +82,10 @@ def summarise(path):
           f"idle {median(length) - median(busy):.0f}")
     for name, times in sorted(per_kernel.items(), key=lambda item: -median(item[1])):
         print(f"    {name:36s} {median(times):6.1f}")
-    print(f"  pressure update phase {median(before) + median(update) + median(after):.0f}: "
-          f"before {median(before):.0f}, update_pressure_2d! kernels {median(update):.0f}, "
-          f"after {median(after):.0f}")
+    if before:
+        print(f"  pressure update phase {median(before) + median(update) + median(after):.0f}: "
+              f"before {median(before):.0f}, update_pressure_2d! kernels {median(update):.0f}, "
+              f"after {median(after):.0f}")
     print(f"  halo exchange, first to last MPI call {median(exchange):.0f}")
 
 
