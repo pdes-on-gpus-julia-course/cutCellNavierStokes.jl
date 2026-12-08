@@ -329,48 +329,25 @@ using .BroadcastReference2D
         end
     end
 
-    # waiting or not for each kernel must give identical bits (checks the GPU path)
-    @testset "asynchronous kernel launches" begin
+    # every performance switch must give the bits of the default run (checks the GPU path)
+    @testset "performance switches" begin
         case = (; REF_CASE_2D..., quiet..., probes = [(-2.0, 0.05)])
-        r_async = navier_stokes_2d(; case..., sync_kernels = false)
-        r_sync = navier_stokes_2d(; case..., sync_kernels = true)
-        for name in (:Vx, :Vy, :P, :theta)
-            @test getfield(r_async, name) == getfield(r_sync, name)
-        end
-        @test r_async.t == r_sync.t
-        @test r_async.history == r_sync.history
+        r_default = navier_stokes_2d(; case...)
         @test !CutCellNavierStokes.SYNC_KERNELS[]
-    end
 
-    # the fused residual kernel must give the bits of separate flux and residual kernels
-    @testset "fused pressure kernels" begin
-        case = (; REF_CASE_2D..., quiet..., probes = [(-2.0, 0.05)])
-        r_fused = navier_stokes_2d(; case..., fuse_kernels = true)
-        r_plain = navier_stokes_2d(; case..., fuse_kernels = false)
-        for name in (:Vx, :Vy, :P, :theta)
-            @test getfield(r_fused, name) == getfield(r_plain, name)
+        switches = (; sync_kernels = true, fuse_kernels = false, fuse_update = false)
+        @testset "$name = $value" for (name, value) in pairs(switches)
+            r = navier_stokes_2d(; case..., name => value)
+            test_same_fields(r, r_default)
+            @test r.t == r_default.t
+            @test r.history == r_default.history
+            @test !CutCellNavierStokes.SYNC_KERNELS[]
         end
-        @test r_fused.t == r_plain.t
-        @test r_fused.history == r_plain.history
-    end
-
-    # the fused pressure iteration must give the bits of the separate kernels
-    @testset "fused pressure update" begin
-        case = (; REF_CASE_2D..., quiet..., probes = [(-2.0, 0.05)])
-        r_fused = navier_stokes_2d(; case..., fuse_update = true)
-        r_plain = navier_stokes_2d(; case..., fuse_update = false)
-        for name in (:Vx, :Vy, :P, :theta)
-            @test getfield(r_fused, name) == getfield(r_plain, name)
-        end
-        @test r_fused.t == r_plain.t
-        @test r_fused.history == r_plain.history
 
         # fixed iteration count that ends on a fused iteration, no convergence check
         fixed = (; case..., nt = 3, niter = 57, eps_tol = 0.0, nchck = 58)
         r_fused = navier_stokes_2d(; fixed..., fuse_update = true)
         r_plain = navier_stokes_2d(; fixed..., fuse_update = false)
-        for name in (:Vx, :Vy, :P, :theta)
-            @test getfield(r_fused, name) == getfield(r_plain, name)
-        end
+        test_same_fields(r_fused, r_plain)
     end
 end

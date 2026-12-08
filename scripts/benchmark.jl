@@ -5,10 +5,10 @@
 #     julia --project=. [--threads=N,0] scripts/benchmark.jl [nx ...] [--sync-kernels]
 #          [--no-fuse] [--no-fuse-update] [--n2=N] [--nt2=N] [--max-work=W]
 #
-# `--sync-kernels` waits for every kernel, as the solver did before asynchronous launches.
+# `--sync-kernels` waits for every kernel (`sync_kernels = true`).
 # `--no-fuse` runs the three separate kernels (fluxes and residual) of the pressure
 # iteration instead of the fused residual kernel (`fuse_kernels = false`).
-# `--no-fuse-update` runs the pressure update and the search vector as separate kernels
+# `--no-fuse-update` turns off the kernel that runs a whole pressure iteration
 # (`fuse_update = false`); `--no-fuse` implies it.
 # `--n2` and `--nt2` fix the iteration and step counts for all sizes (default: scaled with
 # the grid size, see n2_for). On a GPU the scaled counts are too small: use e.g.

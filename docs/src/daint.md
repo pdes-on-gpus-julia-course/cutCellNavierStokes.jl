@@ -113,8 +113,8 @@ python3 scripts/nsys_iteration.py nsys_async-hidden.0.sqlite
 
 ## The MPI test
 
-`Pkg.test()` starts the MPI test only with the MPI library that ships with MPI.jl. With the system MPI on daint, run it by hand inside a job:
+`Pkg.test()` starts the MPI test only with the MPI library that ships with MPI.jl. With the system MPI on daint, run it as its own job on 4 GPUs:
 
 ```
-srun -n 4 julia --project=. test/test_mpi.jl
+sbatch --ntasks-per-node=4 scripts/sbatch_daint.sh test-mpi
 ```

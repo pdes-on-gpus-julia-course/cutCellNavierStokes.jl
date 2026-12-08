@@ -36,7 +36,7 @@ Parallelisation:
   layout is chosen by `MPI_Dims_create`. `nx`, `ny` and `nz` must be divisible by `dimx`,
   `dimy` and `dimz`.
 - `sync_kernels = false`: wait for every kernel before launching the next. Same results,
-  slower on the GPU; kept to reproduce earlier timings. No effect with Threads.
+  slower on the GPU; for benchmarking. No effect with Threads.
 
 Output:
 - `do_vis = true`: write the fields as VTK files for ParaView: pressure `P`, velocity `V`

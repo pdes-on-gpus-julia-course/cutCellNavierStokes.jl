@@ -90,6 +90,7 @@ end
 @static if BACKEND == "CUDA"
     # reusable events, created on first use (needs a CUDA context)
     const EVENTS = CuEvent[]
+    const QUEUED, INNER_DONE, HALO_DONE = 1, 2, 3
 
     function stream_event(i)
         while length(EVENTS) < i
@@ -111,7 +112,7 @@ end
         foreach(A -> CUDA.enable_synchronization!(A, false), arrays)
 
         # side streams start after the queued kernels (they write DP or P)
-        queued = stream_event(1)
+        queued = stream_event(QUEUED)
         CUDA.record(queued, task)
 
         # boundary strips first, on high priority streams
@@ -143,13 +144,13 @@ end
             end
 
             # later kernels on the task stream wait for the unpack
-            halo_done = stream_event(3)
+            halo_done = stream_event(HALO_DONE)
             CUDA.record(halo_done, s_halo)
             CUDA.wait(halo_done, task)
         end
 
         # later kernels on the task stream wait for the inner cells (GPU side again)
-        inner_done = stream_event(2)
+        inner_done = stream_event(INNER_DONE)
         CUDA.record(inner_done, s_inner)
         CUDA.wait(inner_done, task)
 
@@ -259,19 +260,17 @@ function pressure_iteration_and_halo_2d!(
     (; nx, ny, dx, dy) = grid
     (; Vx, Vy, P, P2, DP, ZP) = F
     (; omega_x_d, omega_y_d, QP) = ops
-    hidden = false
 
     # hidden, ordered by events (CUDA only)
     @static if BACKEND == "CUDA"
         if hide && event_wait
             pressure_iteration_hidden_2d!(F, ops, grid, delta_t, alpha, beta, save_ZP, halo)
-            hidden = true
+            swap_pressure_buffers!(F)
+            return
         end
     end
 
-    if hidden
-        # done above
-    elseif hide
+    if hide
         sync_before_exchange(grid)
         @hide_communication HALO_WIDTH_2D begin
             @parallel memopt = false swap_double_buffers = false (1:nx, 1:ny, 1:1) pressure_iteration_2d!(
@@ -346,7 +345,8 @@ function solve_pressure!(
     (; omega_x_d, omega_y_d, QP) = ops
     hide = hide_comm && hides_communication_2d(grid)
 
-    # true if the fused iteration before has already updated P
+    # true after a fused iteration: it has already written P of the next iteration, whose
+    # pressure update is then skipped
     updated = false
 
     for iter = 1:niter

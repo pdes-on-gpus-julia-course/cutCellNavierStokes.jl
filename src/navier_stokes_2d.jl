@@ -40,7 +40,7 @@ Parallelisation:
   several processes and blocks wider than 32 × 4 cells; no effect with Threads.
 - `event_wait = true`: with `hide_comm`, order the overlapping streams with CUDA events
   instead of a full wait for the GPU before each pressure update. Same results; `false`
-  uses `@hide_communication` and reproduces earlier timings.
+  uses `@hide_communication`, for benchmarking.
 - `direct_halo = true`: exchange the pressure halo with one message per side, all sides at
   once, instead of `update_halo!` of ImplicitGlobalGrid. Same results. On the GPU only
   with CUDA-aware MPI (`IGG_CUDAAWARE_MPI=1`), otherwise `update_halo!` is used.
@@ -53,7 +53,7 @@ Parallelisation:
   memory traffic; `false` runs the separate kernels in every iteration, and so does
   `fuse_kernels = false`.
 - `sync_kernels = false`: wait for every kernel before launching the next. Same results,
-  slower on the GPU; kept to reproduce earlier timings. No effect with Threads.
+  slower on the GPU; for benchmarking. No effect with Threads.
 
 Output:
 - `do_vis = true`: record an animation of velocity magnitude, vorticity and pressure.
