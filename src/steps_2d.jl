@@ -98,17 +98,17 @@ end
         return EVENTS[i]
     end
 
-    # Hidden pressure update without blocking the host before it: the side streams wait for
-    # the task stream on the GPU (event), not via @synchronize.
-    function update_pressure_hidden_2d!(P, DP, alpha, grid, halo)
+    # Hidden update without blocking the host before it: the side streams wait for the task
+    # stream on the GPU (event), not via @synchronize. `launch(range, stream)` starts the
+    # kernel that writes the inner values of `P` on a range; `arrays` are all its arrays.
+    function hidden_update_2d!(launch, P, arrays, grid, halo)
         strips, inner = pressure_ranges_2d(grid)
         task = CUDA.stream()
         s_inner = ParallelStencil.ParallelKernel.get_custream(1)
 
-        # CUDA.jl would order every use of P on another stream (also the exchange) after its
-        # last use, i.e. after the inner cells: off here, the order is explicit below
-        CUDA.enable_synchronization!(P, false)
-        CUDA.enable_synchronization!(DP, false)
+        # CUDA.jl would order every use of an array on another stream (also the exchange)
+        # after its last use, i.e. after the inner cells: off here, the order is explicit below
+        foreach(A -> CUDA.enable_synchronization!(A, false), arrays)
 
         # side streams start after the queued kernels (update_search! writes DP)
         queued = stream_event(1)
@@ -118,20 +118,12 @@ end
         for (i, r) in enumerate(strips)
             s = ParallelStencil.ParallelKernel.get_priority_custream(i)
             CUDA.wait(queued, s)
-            @parallel_async memopt = false swap_double_buffers = false r stream = s update_pressure_2d!(
-                P,
-                DP,
-                alpha,
-            )
+            launch(r, s)
         end
 
         # inner cells overlap the exchange
         CUDA.wait(queued, s_inner)
-        @parallel_async memopt = false swap_double_buffers = false inner stream = s_inner update_pressure_2d!(
-            P,
-            DP,
-            alpha,
-        )
+        launch(inner, s_inner)
 
         # wait for the strips (blocking wait as in @synchronize: CUDA.jl's default polling
         # wait was slower)
@@ -161,9 +153,47 @@ end
         CUDA.record(inner_done, s_inner)
         CUDA.wait(inner_done, task)
 
-        CUDA.enable_synchronization!(P, true)
-        CUDA.enable_synchronization!(DP, true)
+        foreach(A -> CUDA.enable_synchronization!(A, true), arrays)
 
+        return
+    end
+
+    function update_pressure_hidden_2d!(P, DP, alpha, grid, halo)
+        launch(r, s) =
+            @parallel_async memopt = false swap_double_buffers = false r stream = s update_pressure_2d!(
+                P,
+                DP,
+                alpha,
+            )
+        hidden_update_2d!(launch, P, (P, DP), grid, halo)
+        return
+    end
+
+    function pressure_iteration_hidden_2d!(F, ops, grid, delta_t, alpha, beta, save_ZP, halo)
+        (; dx, dy) = grid
+        (; Vx, Vy, P, P2, DP, ZP) = F
+        (; omega_x_d, omega_y_d, QP) = ops
+
+        launch(r, s) =
+            @parallel_async memopt = false swap_double_buffers = false r stream = s pressure_iteration_2d!(
+                P2,
+                DP,
+                ZP,
+                P,
+                Vx,
+                Vy,
+                omega_x_d,
+                omega_y_d,
+                QP,
+                delta_t,
+                dx,
+                dy,
+                alpha,
+                beta,
+                save_ZP,
+            )
+        arrays = (P2, DP, ZP, P, Vx, Vy, omega_x_d, omega_y_d, QP)
+        hidden_update_2d!(launch, P2, arrays, grid, halo)
         return
     end
 end
@@ -203,6 +233,84 @@ function update_pressure_and_halo_2d!(P, DP, alpha, grid, hide, event_wait, halo
     return
 end
 
+# Fused pressure iteration (pressure_iteration_2d!) into P2, halo exchange of P2, then swap:
+# F.P holds the pressure of the next iteration. `hide`, `halo` as above.
+function pressure_iteration_and_halo_2d!(
+    F::Fields2D,
+    ops,
+    grid,
+    delta_t,
+    alpha,
+    beta,
+    save_ZP,
+    hide,
+    event_wait,
+    halo,
+)
+    (; nx, ny, dx, dy) = grid
+    (; Vx, Vy, P, P2, DP, ZP) = F
+    (; omega_x_d, omega_y_d, QP) = ops
+    hidden = false
+
+    # hidden, ordered by events (CUDA only)
+    @static if BACKEND == "CUDA"
+        if hide && event_wait
+            pressure_iteration_hidden_2d!(F, ops, grid, delta_t, alpha, beta, save_ZP, halo)
+            hidden = true
+        end
+    end
+
+    if hidden
+        # done above
+    elseif hide
+        sync_before_exchange(grid)
+        @hide_communication HALO_WIDTH_2D begin
+            @parallel memopt = false swap_double_buffers = false (1:nx, 1:ny, 1:1) pressure_iteration_2d!(
+                P2,
+                DP,
+                ZP,
+                P,
+                Vx,
+                Vy,
+                omega_x_d,
+                omega_y_d,
+                QP,
+                delta_t,
+                dx,
+                dy,
+                alpha,
+                beta,
+                save_ZP,
+            )
+            exchange_pressure_halo_2d!(P2, halo, grid)
+        end
+    else
+        @launch (1:nx, 1:ny) pressure_iteration_2d!(
+            P2,
+            DP,
+            ZP,
+            P,
+            Vx,
+            Vy,
+            omega_x_d,
+            omega_y_d,
+            QP,
+            delta_t,
+            dx,
+            dy,
+            alpha,
+            beta,
+            save_ZP,
+        )
+        halo === nothing && sync_before_exchange(grid)
+        exchange_pressure_halo_2d!(P2, halo, grid)
+    end
+
+    swap_pressure_buffers!(F)
+
+    return
+end
+
 # Pressure Poisson equation with cut cells (Batty et al., 2007), preconditioned accelerated
 # pseudo-transient iterations. Returns the updated `beta` for the next time step.
 function solve_pressure!(
@@ -222,18 +330,49 @@ function solve_pressure!(
     event_wait,
     halo,
     fuse_kernels,
+    fuse_update,
 )
     (; nx, ny, nx_g, dx, dy, me, comm) = grid
-    (; Vx, Vy, P, DP, RP, ZP, ZP0, qx, qy) = F
+    (; Vx, Vy, DP, RP, ZP, ZP0, qx, qy) = F
     (; omega_x_d, omega_y_d, QP) = ops
     hide = hide_comm && hides_communication_2d(grid)
+
+    # true if the fused iteration before has already updated P
+    updated = false
 
     for iter = 1:niter
         # update P, then halo and inlet/outlet ghost values
         alpha = 0.99 * (1 + beta)
-        update_pressure_and_halo_2d!(P, DP, alpha, grid, hide, event_wait, halo)
-        set_pressure_ghosts_2d!(P, Pin, Pout, grid)
+        if !updated
+            update_pressure_and_halo_2d!(F.P, DP, alpha, grid, hide, event_wait, halo)
+            set_pressure_ghosts_2d!(F.P, Pin, Pout, grid)
+        end
+        updated = false
 
+        # Whole iteration and the pressure update of the next one in one kernel. Not when
+        # the residual is checked, beta changes, or after the last iteration; ZP is stored
+        # when the next iteration saves it.
+        check = iter == 1 || iter % nchck == 0
+        if fuse_update && !check && iter % ndrel != 0 && iter < niter
+            save_ZP = (iter + 1) % ndrel == 0
+            pressure_iteration_and_halo_2d!(
+                F,
+                ops,
+                grid,
+                delta_t,
+                alpha,
+                beta,
+                save_ZP,
+                hide,
+                event_wait,
+                halo,
+            )
+            set_pressure_ghosts_2d!(F.P, Pin, Pout, grid)
+            updated = true
+            continue
+        end
+
+        P = F.P
         if fuse_kernels
             # residual with the fluxes of the corrected velocity computed inline
             @launch (1:nx, 1:ny) residual_fused_2d!(
@@ -257,7 +396,7 @@ function solve_pressure!(
         end
 
         # global check, so that all processes stop together
-        if iter == 1 || iter % nchck == 0
+        if check
             err = global_max(maximum(abs, RP), comm)
             if err < eps_tol
                 verbose &&

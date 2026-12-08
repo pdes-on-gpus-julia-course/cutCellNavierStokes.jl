@@ -4,9 +4,9 @@
 #
 #     sbatch scripts/sbatch_nsys.sh <stage> [nx_lXny_l]
 #
-# with a stage of scripts/sbatch_daint_stages.sh (keys of STAGES below, fused-hidden is the solver default; the old names nohide
-# and hide are sync-exposed and sync-hidden), and an optional block per GPU (default
-# 4096x4096).
+# with a stage of scripts/sbatch_daint_stages.sh (keys of STAGES below, update-hidden is the
+# solver default; the old names nohide and hide are sync-exposed and sync-hidden), and an
+# optional block per GPU (default 4096x4096).
 #
 # A first call compiles the solver; the second call, which is recorded, makes NT time steps
 # with NITER pressure iterations each on the block per GPU (eps_tol = 0,
@@ -21,8 +21,8 @@ include("benchmark_common.jl")
 const NT, NITER = 2, 30
 
 # keyword values of each stage, in the order of the optimisation steps
-stage(sync_kernels, hide_comm, event_wait, direct_halo, fuse_kernels = false) =
-    (; sync_kernels, hide_comm, event_wait, direct_halo, fuse_kernels)
+stage(sync_kernels, hide_comm, event_wait, direct_halo, fuse_kernels = false, fuse_update = false) =
+    (; sync_kernels, hide_comm, event_wait, direct_halo, fuse_kernels, fuse_update)
 const STAGES = Dict(
     "sync-exposed" => stage(true, false, false, false),
     "sync-hidden" => stage(true, true, false, false),
@@ -32,13 +32,15 @@ const STAGES = Dict(
     "direct-exposed" => stage(false, false, true, true),
     "direct-hidden" => stage(false, true, true, true),
     "fused-hidden" => stage(false, true, true, true, true),
+    "update-hidden" => stage(false, true, true, true, true, true),
     "nohide" => stage(true, false, false, false),
     "hide" => stage(true, true, false, false),
 )
 length(ARGS) in (1, 2) && haskey(STAGES, ARGS[1]) || error(
     "usage: julia --project=. scripts/profile_nsys.jl <stage> [nx_lXny_l], stages $(keys(STAGES))",
 )
-const sync_kernels, hide_comm, event_wait, direct_halo, fuse_kernels = STAGES[ARGS[1]]
+const sync_kernels, hide_comm, event_wait, direct_halo, fuse_kernels, fuse_update =
+    STAGES[ARGS[1]]
 const NX_L, NY_L = length(ARGS) == 2 ? parse_size(ARGS[2]) : (4096, 4096)
 
 MPI.Init()
@@ -59,6 +61,7 @@ run(nx, ny, nt) = navier_stokes_2d(;
     event_wait,
     direct_halo,
     fuse_kernels,
+    fuse_update,
     do_vis = false,
     verbose = false,
 )

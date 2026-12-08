@@ -73,7 +73,8 @@ end
 # ---------------------------------------------------------------- scripts/benchmark.jl
 
 # label part of the kernel launch mode
-function kernel_label(sync, fuse)
+function kernel_label(sync, fuse, update = false)
+    !sync && fuse && update && return ", no waits, fused iteration"
     sync && !fuse && return ", wait for every kernel"
     !sync && !fuse && return ", no waits"
     !sync && fuse && return ", no waits, fused kernels"
@@ -119,7 +120,9 @@ function read_benchmark(file)
             sync = m[1] == "true"
             fuse = match(r"fuse_kernels = (true|false)", l)
             fuse = fuse !== nothing && fuse[1] == "true"  # old files: unfused
-            run.label[] *= kernel_label(sync, fuse)
+            update = match(r"fuse_update = (true|false)", l)
+            update = update !== nothing && update[1] == "true"  # old files: no
+            run.label[] *= kernel_label(sync, fuse, update)
         elseif startswith(l, "Julia ") && isempty(run.hw[])
             parts = split(l, ", ")
             length(parts) >= 3 && (run.hw[] = parts[2])
@@ -484,6 +487,7 @@ const STAGES = [
     "direct-exposed",
     "direct-hidden",
     "fused-hidden",
+    "update-hidden",
 ]
 const STAGE_LABELS = Dict(
     "sync-exposed" => "wait for every kernel, exchange exposed",
@@ -494,6 +498,7 @@ const STAGE_LABELS = Dict(
     "direct-exposed" => "direct exchange, exposed (step 9)",
     "direct-hidden" => "direct exchange, hidden (step 9)",
     "fused-hidden" => "fused kernels (step 10)",
+    "update-hidden" => "fused iteration (step 12)",
 )
 
 # raw times of scripts/sbatch_daint_stages.sh collected in one file, one line per run:

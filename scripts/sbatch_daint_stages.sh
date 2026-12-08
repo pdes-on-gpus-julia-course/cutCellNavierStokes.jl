@@ -23,7 +23,8 @@
 #     event-hidden    + no full GPU wait before the hidden update (CUDA events)
 #     direct-exposed  direct halo exchange instead of update_halo!, exposed
 #     direct-hidden   direct halo exchange, hidden
-#     fused-hidden    + fused residual kernel (default of the solver)
+#     fused-hidden    + fused residual kernel (step 10)
+#     update-hidden   + pressure update fused into the residual kernel (default of the solver)
 # The flags of each stage are in `flags` below; default: all stages.
 #
 # The stages alternate within each process count, so drifts of the machine hit all equally.
@@ -33,7 +34,7 @@ export MPICH_GPU_SUPPORT_ENABLED=1 # CUDA-aware MPI
 export IGG_CUDAAWARE_MPI=1         # halo exchange from device memory
 
 procs="1 4 8 16"
-stages="sync-exposed sync-hidden async-exposed async-hidden event-hidden direct-exposed direct-hidden fused-hidden"
+stages="sync-exposed sync-hidden async-exposed async-hidden event-hidden direct-exposed direct-hidden fused-hidden update-hidden"
 args=()
 for a in "$@"; do
     case "$a" in
@@ -51,7 +52,8 @@ declare -A flags=(
     [event-hidden]="--igg-halo --no-fuse"
     [direct-exposed]="--no-hide-comm --no-fuse"
     [direct-hidden]="--no-fuse"
-    [fused-hidden]=""
+    [fused-hidden]="--no-fuse-update"
+    [update-hidden]=""
 )
 dir="stages.${SLURM_JOB_ID}"
 mkdir -p "$dir"

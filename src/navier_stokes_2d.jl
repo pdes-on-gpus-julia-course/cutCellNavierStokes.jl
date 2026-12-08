@@ -47,6 +47,11 @@ Parallelisation:
 - `fuse_kernels = true`: compute the residual of the pressure iteration in one kernel that
   forms the face fluxes inline, instead of writing them to `qx` and `qy` first. Same
   results, less memory traffic; `false` runs the three separate kernels.
+- `fuse_update = true`: run a whole pressure iteration (residual, search vector and the
+  pressure update of the next iteration) in one kernel, with a second pressure buffer. Used
+  in the iterations without convergence check or update of the damping. Same results, less
+  memory traffic; `false` runs the separate kernels in every iteration, and so does
+  `fuse_kernels = false`.
 - `sync_kernels = false`: wait for every kernel before launching the next. Same results,
   slower on the GPU; kept to reproduce earlier timings. No effect with Threads.
 
@@ -105,6 +110,7 @@ function navier_stokes_2d(;
     event_wait = true,
     direct_halo = true,
     fuse_kernels = true,
+    fuse_update = true,
     # output
     do_vis = true,
     verbose = true,
@@ -161,6 +167,7 @@ function navier_stokes_2d(;
                 event_wait,
                 halo,
                 fuse_kernels,
+                fuse_update = fuse_update && fuse_kernels,
             )
 
             # corrector: subtract the pressure gradient

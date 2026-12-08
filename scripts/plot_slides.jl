@@ -114,11 +114,16 @@ function load_gpu_stages()
     b19 = read_benchmark(joinpath(BENCHDIR, "b19_cuda_stages_large_daint_gh200.txt"))
     b20 = read_benchmark(joinpath(BENCHDIR, "b20_cuda_stages_large_long_daint_gh200.txt"))
     stages = Dict{String,Any}()
-    for (key, s) in
-        ("wait" => "wait for every kernel", "nowait" => "no waits", "fused" => "fused")
-        # "no waits" also matches the fused label, so exclude it there
+    for (key, s) in (
+        "wait" => "wait for every kernel",
+        "nowait" => "no waits",
+        "fused" => "fused kernels",
+        "update" => "fused iteration",
+    )
+        # "no waits" also matches the fused labels, so exclude them there
+        fused(r) = occursin("fused", r.label)
         pick(runs) = findfirst(
-            r -> occursin(s, r.label) && (key == "fused") == occursin("fused", r.label),
+            r -> occursin(s, r.label) && (key in ("wait", "nowait")) != fused(r),
             runs,
         )
         i, j = pick(b19), pick(b20)

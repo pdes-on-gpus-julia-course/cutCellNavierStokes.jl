@@ -2,10 +2,10 @@
 #
 #     srun -n N julia --project=. scripts/benchmark_scaling.jl [nx_lXny_l] [--n2=N]
 #          [--nt2=N] [--out=FILE] [--no-hide-comm] [--sync-kernels] [--no-event-wait] [--igg-halo]
-#          [--no-fuse]
+#          [--no-fuse] [--no-fuse-update]
 #     srun -n N julia --project=. scripts/benchmark_scaling.jl --global [nxXny] [--n2=N]
 #          [--nt2=N] [--out=FILE] [--no-hide-comm] [--sync-kernels] [--no-event-wait] [--igg-halo]
-#          [--no-fuse]
+#          [--no-fuse] [--no-fuse-update]
 #     mpiexecjl -n N julia --project=. scripts/benchmark_scaling.jl 256x256 --n2=110
 #
 # Weak scaling (default): a fixed block of cells per MPI process (and device), the global
@@ -46,7 +46,9 @@
 # for the whole GPU before the hidden pressure update (`event_wait = false`). `--igg-halo`
 # exchanges the pressure halo with update_halo! of ImplicitGlobalGrid (`direct_halo =
 # false`). `--no-fuse` runs the three separate kernels (fluxes and residual) of the pressure
-# iteration instead of the fused residual kernel (`fuse_kernels = false`). Together the
+# iteration instead of the fused residual kernel (`fuse_kernels = false`). `--no-fuse-update`
+# runs the pressure update and the search vector as separate kernels instead of fusing them
+# into the residual kernel (`fuse_update = false`); `--no-fuse` implies it. Together the
 # flags reproduce earlier stages of the solver (scripts/sbatch_daint_stages.sh).
 #
 # This script was called scripts/benchmark_weak_scaling.jl before strong scaling was added;
@@ -61,7 +63,7 @@ include("benchmark_common.jl")
 function parse_args(args, nprocs)
     sz, n2, nt2, out, strong = nothing, nothing, nothing, nothing, false
     hide_comm, sync_kernels, event_wait, direct_halo = true, false, true, true
-    fuse_kernels = true
+    fuse_kernels, fuse_update = true, true
     for arg in args
         if arg == "--global"
             strong = true
@@ -75,6 +77,8 @@ function parse_args(args, nprocs)
             direct_halo = false
         elseif arg == "--no-fuse"
             fuse_kernels = false
+        elseif arg == "--no-fuse-update"
+            fuse_update = false
         elseif startswith(arg, "--n2=")
             n2 = parse(Int, arg[6:end])
         elseif startswith(arg, "--nt2=")
@@ -91,6 +95,7 @@ function parse_args(args, nprocs)
     n2 > N1 && (n2 - N1) % 10 == 0 ||
         error("--n2 must be larger than $N1 and n2 - $N1 a multiple of ndrel = 10")
     nt2 > NT1 || error("--nt2 must be larger than $NT1")
+    fuse_update &= fuse_kernels
     return (;
         size_arg = sz,
         n2,
@@ -102,6 +107,7 @@ function parse_args(args, nprocs)
         event_wait,
         direct_halo,
         fuse_kernels,
+        fuse_update,
     )
 end
 
@@ -114,7 +120,8 @@ const size_arg, n2, nt2, out, strong =
     ARGS_P.size_arg, ARGS_P.n2, ARGS_P.nt2, ARGS_P.out, ARGS_P.strong
 const hide_comm, sync_kernels, event_wait =
     ARGS_P.hide_comm, ARGS_P.sync_kernels, ARGS_P.event_wait
-const direct_halo, fuse_kernels = ARGS_P.direct_halo, ARGS_P.fuse_kernels
+const direct_halo, fuse_kernels, fuse_update =
+    ARGS_P.direct_halo, ARGS_P.fuse_kernels, ARGS_P.fuse_update
 const dimx, dimy = MPI.Dims_create(nprocs, (0, 0))
 if strong
     size_arg[1] % dimx == 0 && size_arg[2] % dimy == 0 || error(
@@ -143,6 +150,7 @@ function timed_run(nx, ny, nt, niter)
         event_wait,
         direct_halo,
         fuse_kernels,
+        fuse_update,
         do_vis = false,
         verbose = false,
     )
@@ -181,7 +189,7 @@ if me == 0
     println(provenance())
     println("eps_tol = 0, nchck > niter, ndrel = 10, min of $NREP runs per wall time")
     println(
-        "hide_comm = $hide_comm, sync_kernels = $sync_kernels, event_wait = $event_wait, direct_halo = $direct_halo, fuse_kernels = $fuse_kernels",
+        "hide_comm = $hide_comm, sync_kernels = $sync_kernels, event_wait = $event_wait, direct_halo = $direct_halo, fuse_kernels = $fuse_kernels, fuse_update = $fuse_update",
     )
     println(
         strong ?

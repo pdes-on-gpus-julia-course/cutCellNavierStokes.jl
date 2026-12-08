@@ -353,4 +353,24 @@ using .BroadcastReference2D
         @test r_fused.t == r_plain.t
         @test r_fused.history == r_plain.history
     end
+
+    # the fused pressure iteration must give the bits of the separate kernels
+    @testset "fused pressure update" begin
+        case = (; REF_CASE_2D..., quiet..., probes = [(-2.0, 0.05)])
+        r_fused = navier_stokes_2d(; case..., fuse_update = true)
+        r_plain = navier_stokes_2d(; case..., fuse_update = false)
+        for name in (:Vx, :Vy, :P, :theta)
+            @test getfield(r_fused, name) == getfield(r_plain, name)
+        end
+        @test r_fused.t == r_plain.t
+        @test r_fused.history == r_plain.history
+
+        # fixed iteration count that ends on a fused iteration, no convergence check
+        fixed = (; case..., nt = 3, niter = 57, eps_tol = 0.0, nchck = 58)
+        r_fused = navier_stokes_2d(; fixed..., fuse_update = true)
+        r_plain = navier_stokes_2d(; fixed..., fuse_update = false)
+        for name in (:Vx, :Vy, :P, :theta)
+            @test getfield(r_fused, name) == getfield(r_plain, name)
+        end
+    end
 end

@@ -247,6 +247,35 @@ end
         end
     end
 
+    # the fused pressure iteration against the separate kernels, on every exchange path
+    @testset "fused pressure update, layout $dimx × $dimy" for (dimx, dimy) in LAYOUTS
+        case = (; potential = cylinder(0.3, 0.2, 1.5), nx = 160, ny = 40, nt = 5)
+        paths = (
+            (; hide_comm = true),
+            (; hide_comm = false),
+            (; hide_comm = true, event_wait = false),
+            (; hide_comm = true, direct_halo = false),
+            (; hide_comm = false, direct_halo = false),
+        )
+        for path in paths
+            r_fused = navier_stokes_2d(; case..., quiet..., dimx, dimy, path...)
+            r_plain = navier_stokes_2d(;
+                case...,
+                quiet...,
+                dimx,
+                dimy,
+                path...,
+                fuse_update = false,
+            )
+            if me == 0
+                for name in (:Vx, :Vy, :P, :theta)
+                    @test getfield(r_fused, name) == getfield(r_plain, name)
+                end
+                @test r_fused.t == r_plain.t
+            end
+        end
+    end
+
     @testset "regression: full fields" begin
         r = navier_stokes_2d(; REF_CASE_2D...)
         if me == 0

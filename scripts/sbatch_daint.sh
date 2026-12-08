@@ -14,7 +14,7 @@
 #
 #     sbatch scripts/sbatch_daint.sh test
 #     sbatch scripts/sbatch_daint.sh benchmark [nx ...]
-#     sbatch scripts/sbatch_daint.sh benchmark-stages [nx ...]   # --sync-kernels --no-fuse, --no-fuse, fused
+#     sbatch scripts/sbatch_daint.sh benchmark-stages [nx ...]   # --sync-kernels --no-fuse, --no-fuse, --no-fuse-update, default
 #     sbatch scripts/sbatch_daint.sh memcopy [nx ...]            # peak memory throughput
 #
 # The backend is the one set in LocalPreferences.toml (CUDA, see "Running on daint" in the
@@ -31,7 +31,7 @@ benchmark)
     ;;
 benchmark-stages)
     shift
-    for flag in "--sync-kernels --no-fuse" "--no-fuse" ""; do
+    for flag in "--sync-kernels --no-fuse" "--no-fuse" "--no-fuse-update" ""; do
         srun --uenv julia/26.3:v1 --view=juliaup julia --project=. scripts/benchmark.jl $flag "$@"
     done
     ;;
