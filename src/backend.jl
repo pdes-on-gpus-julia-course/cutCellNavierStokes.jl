@@ -44,6 +44,15 @@ macro launch(ranges, kernelcall)
     )
 end
 
+function synchronize_device()
+    @static if BACKEND == "CUDA"
+        CUDA.device_synchronize()
+    else
+        @synchronize()
+    end
+    return
+end
+
 # Halo exchanges run on their own streams, so queued kernels must finish first.
 function sync_before_exchange(grid)
     grid.nprocs > 1 && @synchronize()

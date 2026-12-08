@@ -50,30 +50,16 @@ mpiexecjl -n 4 julia --project=. script.jl
 - [Backends and MPI](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/backends/): CPU threads, GPU, several processes
 - [Method](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/method/): equations and numerical scheme
 - [Examples](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/examples/): other bodies, 3D ball and gear, comparison with an exact solution
-- [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/): benchmarks on CPU and GPU, weak and strong scaling on up to 16 GPUs
+- [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/): benchmarks on one Grace CPU and one GH200, weak and strong scaling on up to 16 CPUs and 16 GPUs
 - [Running on a cluster (daint)](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/daint/): setup, job scripts, making the 3D videos
 - [Development](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/development/): tests, formatting, building the documentation
 
 ## Performance in brief
 
-The 2D solver reaches an effective throughput of 1.29 TB/s on one Nvidia GH200 at 4096 × 4096, 36 % of the memory-copy peak of 3.6 TB/s. On 16 GPUs with a 4096 × 4096 block each, a pressure iteration takes 0.87 ms. With the grid fixed at 16384 × 16384, 16 GPUs make the pressure iteration 15.9 times faster than one (12.95 ms against 0.816 ms), a strong-scaling efficiency of 0.99. The 3D solver on a 512 × 256 × 256 grid takes 0.29 s per time step on 8 GPUs, only 4.4 times less than on one, since it does not yet use the 2D optimisations. The [performance page](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/) explains each optimisation step, with the commit, the job and the raw data of every number.
-
-![Weak scaling of the optimisation stages on GH200](results/stages_4096_steps8_9.png)
-
-## Milestones
-
-Open points, roughly in order of priority:
-
-- [ ] Fuse the pressure kernels; compare `T_eff` with the peak throughput of the GH200
-- [ ] High-resolution showcase run on 16 GPUs
-- [ ] Grid-convergence study, with and without a body
-- [ ] Repeat the scaling runs; add strong scaling
-- [ ] Hand-tuned CUDA kernels with shared memory
-- [x] 3D version
-- [ ] Benchmarks and weak scaling of the 3D solver
+The benchmarks are being remeasured with the solver's own timer. `scripts/benchmark_daint.sh` runs all of them on daint with one command: one Grace CPU and one GH200 against the grid size, strong and weak scaling over the threads of a Grace CPU, and strong and weak scaling on up to 16 Grace CPUs and 16 GH200 GPUs, with every optimisation of the solver switched off in turn. The [performance pages](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/) explain the method and the results.
 
 ## Use of AI tools
 
-AI tools were used for the documentation, the scripts and the benchmarking, as a tutor for code review and refinement, and for commenting the source code.
+AI tools were used for the documentation, the scripts, the tests, the benchmarking, for commenting the source code, for porting the level-set functions from the SDF dataset to julia and for small refactors of the source code. AI tools were used as a tutor when writing the source code and for debugging.
 
 ![Footer](https://capsule-render.vercel.app/api?type=venom&color=0:2ec4b6,50:00b4d8,100:0077b6&height=120&section=footer)

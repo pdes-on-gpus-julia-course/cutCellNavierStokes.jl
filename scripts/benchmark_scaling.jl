@@ -1,12 +1,9 @@
-# Weak- and strong-scaling benchmark of the solver on MPI processes, one device each.
+# Weak- and strong-scaling benchmark of the 2D solver on MPI processes, one device each.
 #
-#     srun -n N julia --project=. scripts/benchmark_scaling.jl [nx_lXny_l] [--n2=N]
-#          [--nt2=N] [--out=FILE] [--no-hide-comm] [--sync-kernels] [--no-event-wait] [--igg-halo]
-#          [--no-fuse]
-#     srun -n N julia --project=. scripts/benchmark_scaling.jl --global [nxXny] [--n2=N]
-#          [--nt2=N] [--out=FILE] [--no-hide-comm] [--sync-kernels] [--no-event-wait] [--igg-halo]
-#          [--no-fuse]
-#     mpiexecjl -n N julia --project=. scripts/benchmark_scaling.jl 256x256 --n2=110
+#     srun -n N julia --project=. scripts/benchmark_scaling.jl [nx_lXny_l] [--variants=a,b]
+#          [--niter=N] [--nt=N] [--time=S] [--out=FILE]
+#     srun -n N julia --project=. scripts/benchmark_scaling.jl --global [nxXny] [...]
+#     mpiexecjl -n N julia --project=. scripts/benchmark_scaling.jl 256x256 --niter=100
 #
 # Weak scaling (default): a fixed block of cells per MPI process (and device), the global
 # grid is the block times the process layout. The block defaults to 4096x4096.
@@ -16,41 +13,29 @@
 # layout. The layout is chosen by MPI_Dims_create in both modes (e.g. 2 x 1 for 2
 # processes, 2 x 2 for 4, 4 x 2 for 8, 4 x 4 for 16).
 #
-# The times come from differences of wall times of whole calls of `navier_stokes_2d`, as in
-# scripts/benchmark.jl (see there for the model):
+# `--variants` names the variants of the solver to compare (default: default), from
+# VARIANTS in scripts/benchmark_common.jl. They run one after the other in the same MPI
+# job, so that drifts of the machine hit all of them alike.
 #
-#     t_it  = (T(NT_P, n2) - T(NT_P, N1)) / (NT_P * (n2 - N1))     per pressure iteration
-#     t_out = (T(nt2, 0) - T(NT1, 0)) / (nt2 - NT1)                 per step, outside it
+# The timing is that of the course "Solving PDEs in parallel on GPUs with Julia", as in its
+# multi-xPU solver: the solver times itself (src/timing.jl). Every measurement is one call
+# of `navier_stokes_2d` with one warm-up step and `--nt` timed steps (default 10) of exactly
+# `niter` pressure iterations each (eps_tol = 0, nchck > niter). Every process synchronises
+# its device before and after every pressure solve; the times are the maxima over the
+# processes, and
 #
-# The per-call cost cancels in the differences: setup, and here also gathering the fields
-# on process 0 at the end of the call. The iteration and step counts n2 and nt2 are set so
-# that the differences are several seconds, well above the jitter of the per-call cost.
-# Defaults: n2 = 1010 and nt2 = 202 for weak scaling (a GH200 and the default block); for
-# strong scaling they grow with the number of processes N, n2 = 10 + 1000 N and
-# nt2 = 2 + 200 N, since the time per iteration shrinks about N-fold. Every call starts and
-# ends with an MPI barrier, and its wall time is the maximum over the processes.
+#     t_it  = t_pressure / niter_timed            time per pressure iteration
+#     T_eff = A_eff / t_it per device,  A_eff = (2*2 + 3) * nx_l * ny_l * 8 B
+#     t_out = (t_loop - t_pressure) / nt_timed    time per step outside the pressure loop
 #
-# Process 0 prints t_it, t_out and T_eff = A_eff / t_it of one block, i.e. per device. With
-# `--out=FILE` it also appends a line with these numbers to FILE,
+# `--niter` fixes the iterations per step; by default a short calibration run per variant
+# chooses them so that the timed iterations take about `--time` seconds (default 10), a
+# multiple of 10 and at least 100 (the calibration gives the same value on all processes,
+# since the solver's times are maxima over them).
 #
-#     procs dimx dimy nx_l ny_l t_it t_out     (seconds)
-#
-# in both modes (the global grid is dimx * nx_l by dimy * ny_l). If FILE has a line of a
-# 1-process run with the same block (weak) or the same global grid (strong), it prints the
-# weak-scaling efficiencies t(1) / t(N), or the strong-scaling speedups t(1) / t(N) and
-# efficiencies t(1) / (N t(N)), of t_it and t_out.
-#
-# `--no-hide-comm` runs the solver with `hide_comm = false`: the halo exchange of the
-# pressure then waits for the whole pressure update instead of overlapping with it.
-# `--sync-kernels` waits for every kernel, as the solver did before. `--no-event-wait` waits
-# for the whole GPU before the hidden pressure update (`event_wait = false`). `--igg-halo`
-# exchanges the pressure halo with update_halo! of ImplicitGlobalGrid (`direct_halo =
-# false`). `--no-fuse` runs the three separate kernels (fluxes and residual) of the pressure
-# iteration instead of the fused residual kernel (`fuse_kernels = false`). Together the
-# flags reproduce earlier stages of the solver (scripts/sbatch_daint_stages.sh).
-#
-# This script was called scripts/benchmark_weak_scaling.jl before strong scaling was added;
-# the raw data of steps 4 to 9 on the performance page name it by that name.
+# Process 0 prints t_it, t_out and T_eff of one block, i.e. per device, and with
+# `--out=FILE` appends a line per variant to FILE, in the format of SOLVER_COLUMNS in
+# scripts/benchmark_common.jl. scripts/plot_benchmark.jl computes the efficiencies.
 using CutCellNavierStokes
 using LinearAlgebra
 using Printf
@@ -58,63 +43,28 @@ import MPI
 
 include("benchmark_common.jl")
 
-function parse_args(args, nprocs)
-    sz, n2, nt2, out, strong = nothing, nothing, nothing, nothing, false
-    hide_comm, sync_kernels, event_wait, direct_halo = true, false, true, true
-    fuse_kernels = true
-    for arg in args
-        if arg == "--global"
-            strong = true
-        elseif arg == "--no-hide-comm"
-            hide_comm = false
-        elseif arg == "--sync-kernels"
-            sync_kernels = true
-        elseif arg == "--no-event-wait"
-            event_wait = false
-        elseif arg == "--igg-halo"
-            direct_halo = false
-        elseif arg == "--no-fuse"
-            fuse_kernels = false
-        elseif startswith(arg, "--n2=")
-            n2 = parse(Int, arg[6:end])
-        elseif startswith(arg, "--nt2=")
-            nt2 = parse(Int, arg[7:end])
-        elseif startswith(arg, "--out=")
-            out = arg[7:end]
-        else
-            sz = parse_size(arg)
-        end
-    end
-    sz = something(sz, strong ? (16384, 16384) : (4096, 4096))
-    n2 = something(n2, strong ? N1 + 1000 * nprocs : 1010)
-    nt2 = something(nt2, strong ? NT1 + 200 * nprocs : 202)
-    n2 > N1 && (n2 - N1) % 10 == 0 ||
-        error("--n2 must be larger than $N1 and n2 - $N1 a multiple of ndrel = 10")
-    nt2 > NT1 || error("--nt2 must be larger than $NT1")
-    return (;
-        size_arg = sz,
-        n2,
-        nt2,
-        out,
-        strong,
-        hide_comm,
-        sync_kernels,
-        event_wait,
-        direct_halo,
-        fuse_kernels,
-    )
-end
+check_options(ARGS, ("--global",), ("variants", "niter", "nt", "time", "out"))
 
 MPI.Init()
 const comm = MPI.COMM_WORLD
 const me = MPI.Comm_rank(comm)
 const nprocs = MPI.Comm_size(comm)
-const ARGS_P = parse_args(ARGS, nprocs)
-const size_arg, n2, nt2, out, strong =
-    ARGS_P.size_arg, ARGS_P.n2, ARGS_P.nt2, ARGS_P.out, ARGS_P.strong
-const hide_comm, sync_kernels, event_wait =
-    ARGS_P.hide_comm, ARGS_P.sync_kernels, ARGS_P.event_wait
-const direct_halo, fuse_kernels = ARGS_P.direct_halo, ARGS_P.fuse_kernels
+
+const strong = "--global" in ARGS
+const size_args = filter(a -> !startswith(a, "--"), ARGS)
+length(size_args) <= 1 || error("more than one grid size given: $size_args")
+const size_arg =
+    isempty(size_args) ? (strong ? (16384, 16384) : (4096, 4096)) :
+    parse_size(only(size_args))
+const VARIANT_NAMES = parse_variants(ARGS)
+const NITER_FIXED = option(ARGS, "niter", Int, nothing)
+const nt_timed = option(ARGS, "nt", Int, 10)
+const target = option(ARGS, "time", Float64, 10.0)
+const out = option(ARGS, "out", String, nothing)
+NITER_FIXED === nothing || NITER_FIXED >= 1 || error("--niter must be at least 1")
+nt_timed >= 1 || error("--nt must be at least 1")
+target > 0 || error("--time must be positive")
+
 const dimx, dimy = MPI.Dims_create(nprocs, (0, 0))
 if strong
     size_arg[1] % dimx == 0 && size_arg[2] % dimy == 0 || error(
@@ -124,51 +74,35 @@ end
 const nx_l, ny_l = strong ? (size_arg[1] ÷ dimx, size_arg[2] ÷ dimy) : size_arg
 const nx, ny = dimx * nx_l, dimy * ny_l
 
-# wall time of one call on all processes (maximum over the processes)
-function timed_run(nx, ny, nt, niter)
+# one call on all processes with nt steps of exactly niter pressure iterations; returns the
+# solver's timings (maxima over the processes, equal on all of them)
+function solver_run(nx, ny, nt, niter, flags)
     GC.gc()
-    MPI.Barrier(comm)
-    t0 = time_ns()
     r = navier_stokes_2d(;
         nx,
         ny,
         nt,
-        niter,
-        eps_tol = 0.0,
-        nchck = niter + 1,
+        fixed_iters(niter)...,
         dimx,
         dimy,
-        hide_comm,
-        sync_kernels,
-        event_wait,
-        direct_halo,
-        fuse_kernels,
+        flags...,
         do_vis = false,
         verbose = false,
     )
-    MPI.Barrier(comm)
-    t = MPI.Allreduce((time_ns() - t0) / 1e9, max, comm)
+    perf = MPI.bcast(me == 0 ? r.perf : nothing, comm; root = 0)
     me == 0 &&
         !(all(isfinite, r.Vx) && all(isfinite, r.Vy) && all(isfinite, r.P)) &&
         error("non-finite fields for nx = $nx, ny = $ny, nt = $nt, niter = $niter")
-    return t
+    return perf
 end
-
-min_time(nt, niter) = minimum(timed_run(nx, ny, nt, niter) for _ = 1:NREP)
 
 BLAS.set_num_threads(1)
 
-# warm-up: compile the solver for both code paths, on the same layout
-timed_run(32dimx, 16dimy, 2, N1)
-timed_run(32dimx, 16dimy, 2, 0)
-
-T_a = min_time(NT_P, N1)
-T_b = min_time(NT_P, n2)
-T_c = min_time(NT1, 0)
-T_d = min_time(nt2, 0)
-t_it = (T_b - T_a) / (NT_P * (n2 - N1))
-t_out = (T_d - T_c) / (nt2 - NT1)
-T_eff = a_eff(nx_l, ny_l) / t_it
+# warm-up: compile the solver for every variant, on the same layout, with blocks wide
+# enough for the hidden exchange
+for v in VARIANT_NAMES
+    solver_run(64dimx, 64dimy, nt_total(1), 10, VARIANTS[v])
+end
 
 if me == 0
     println(
@@ -177,74 +111,77 @@ if me == 0
         "-scaling benchmark, scripts/benchmark_scaling.jl",
     )
     println("backend: ", CutCellNavierStokes.backend_info())
-    @printf("Julia %s, %s\n", VERSION, Sys.MACHINE)
+    @printf("Julia %s, %s, %d thread(s)\n", VERSION, Sys.MACHINE, Threads.nthreads())
     println(provenance())
-    println("eps_tol = 0, nchck > niter, ndrel = 10, min of $NREP runs per wall time")
-    println(
-        "hide_comm = $hide_comm, sync_kernels = $sync_kernels, event_wait = $event_wait, direct_halo = $direct_halo, fuse_kernels = $fuse_kernels",
-    )
+    for v in VARIANT_NAMES
+        println("variant $v: ", join(("$k = $x" for (k, x) in pairs(VARIANTS[v])), ", "))
+    end
     println(
         strong ?
         "strong scaling: global grid $(nx)x$(ny) fixed, split into $nprocs blocks" :
         "weak scaling: block $(nx_l)x$(ny_l) per process fixed",
     )
-    println("n2 = $n2, nt2 = $nt2")
-    println("t_it:  difference of nt = $NT_P runs with niter = $N1 and niter = $n2")
-    println("t_out: difference of niter = 0 runs with nt = $NT1 and nt = $nt2")
-    println("T_eff = A_eff / t_it per device, A_eff = (2*2 + 3) * nx_l * ny_l * 8 B")
-    t_it > 0 && t_out > 0 ||
-        @warn "non-positive time difference, results not usable" T_a T_b T_c T_d
+    print_method(;
+        nt_timed,
+        a_eff_text = "per device, A_eff = (2*2 + 3) * nx_l * ny_l * 8 B",
+    )
+    println(
+        "times: maxima over the processes; niter ",
+        NITER_FIXED === nothing ? "calibrated per variant for about $target s" :
+        "= $NITER_FIXED",
+    )
     @printf(
-        "%6s %6s %11s %11s %10s %15s %11s\n",
+        "%-9s %6s %6s %11s %11s %6s %10s %15s %11s\n",
+        "variant",
         "procs",
         "layout",
         "block",
         "global",
+        "niter",
         "t_it [ms]",
-        "T_eff [GB/s]/GPU",
+        "T_eff [GB/s]/dev",
         "t_out [ms]"
     )
+end
+const HEADER = me == 0 ? record_header("benchmark_scaling.jl") : String[]
+
+for v in VARIANT_NAMES
+    flags = VARIANTS[v]
+    niter =
+        NITER_FIXED !== nothing ? NITER_FIXED :
+        calibrate_niter((nt, n) -> solver_run(nx, ny, nt, n, flags), nt_timed, target)
+    perf = solver_run(nx, ny, nt_total(nt_timed), niter, flags)
+    me == 0 || continue
     @printf(
-        "%6d %6s %11s %11s %10.4f %15.2f %11.4f\n",
+        "%-9s %6d %6s %11s %11s %6d %10.4f %15.2f %11.4f\n",
+        v,
         nprocs,
         "$(dimx)x$(dimy)",
         "$(nx_l)x$(ny_l)",
         "$(nx)x$(ny)",
-        1e3 * t_it,
-        T_eff,
-        1e3 * t_out
+        niter,
+        1e3 * perf.t_it,
+        perf.T_eff,
+        1e3 * perf.t_out
     )
-    if out !== nothing
-        # one line per run: procs dimx dimy nx_l ny_l t_it t_out (seconds)
-        rows = isfile(out) ? [split(l) for l in readlines(out) if !isempty(strip(l))] : []
-        same(r) =
-            strong ?
-            parse(Int, r[2]) * parse(Int, r[4]) == nx &&
-            parse(Int, r[3]) * parse(Int, r[5]) == ny : r[4:5] == ["$nx_l", "$ny_l"]
-        ref = findfirst(r -> r[1] == "1" && same(r), rows)
-        if ref !== nothing
-            t_it1, t_out1 = parse.(Float64, rows[ref][6:7])
-            if strong
-                @printf(
-                    "strong-scaling speedup vs 1 process: pressure iteration %.2f, rest of the step %.2f\n",
-                    t_it1 / t_it,
-                    t_out1 / t_out
-                )
-                @printf(
-                    "strong-scaling efficiency vs 1 process: pressure iteration %.3f, rest of the step %.3f\n",
-                    t_it1 / (nprocs * t_it),
-                    t_out1 / (nprocs * t_out)
-                )
-            else
-                @printf(
-                    "weak-scaling efficiency vs 1 process: pressure iteration %.3f, rest of the step %.3f\n",
-                    t_it1 / t_it,
-                    t_out1 / t_out
-                )
-            end
-        end
-        open(out, "a") do io
-            println(io, "$nprocs $dimx $dimy $nx_l $ny_l $t_it $t_out")
-        end
-    end
+    flush(stdout)
+    out === nothing || append_record(
+        out,
+        HEADER,
+        SOLVER_COLUMNS,
+        (
+            job_id(),
+            v,
+            nprocs,
+            dimx,
+            dimy,
+            Threads.nthreads(),
+            nx_l,
+            ny_l,
+            niter,
+            perf.nt_timed,
+            perf.t_it,
+            perf.t_out,
+        ),
+    )
 end

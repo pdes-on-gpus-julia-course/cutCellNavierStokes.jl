@@ -278,6 +278,18 @@ end
         end
     end
 
+    # timer: A_eff of the local block, the same iteration count on every process
+    @testset "timer, layout $dimx × $dimy" for (dimx, dimy) in LAYOUTS
+        nx, ny, nt, niter = 32, 16, 3, 20
+        fixed = (; niter, eps_tol = 0.0, nchck = niter + 1)
+        r = navier_stokes_2d(; nx, ny, nt, fixed..., dimx, dimy, quiet...)
+        if me == 0
+            @test r.perf.niter_timed == (nt - 1) * niter
+            @test r.perf.A_eff ≈ (2 * 2 + 3) * (nx ÷ dimx) * (ny ÷ dimy) * 8 / 1e9
+            @test r.perf.t_it > 0
+        end
+    end
+
     @testset "default layout and grid that cannot be split" begin
         # MPI_Dims_create: 2 × 2
         r = navier_stokes_2d(; nx = 32, ny = 16, nt = 2, quiet...)
