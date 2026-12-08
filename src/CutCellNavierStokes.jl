@@ -24,7 +24,8 @@ include("navier_stokes_2d.jl")
 include("navier_stokes_3d.jl")
 
 export navier_stokes_2d, navier_stokes_3d, backend_info
-export cylinder, ellipse, rectangle, triangle, no_body, body_union, body_intersection, complement
+export cylinder,
+    ellipse, rectangle, triangle, no_body, body_union, body_intersection, complement
 export ball, gear, monster, tie_fighter
 
 end

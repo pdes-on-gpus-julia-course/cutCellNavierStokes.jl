@@ -169,7 +169,16 @@ end
         return
     end
 
-    function pressure_iteration_hidden_2d!(F, ops, grid, delta_t, alpha, beta, save_ZP, halo)
+    function pressure_iteration_hidden_2d!(
+        F,
+        ops,
+        grid,
+        delta_t,
+        alpha,
+        beta,
+        save_ZP,
+        halo,
+    )
         (; dx, dy) = grid
         (; Vx, Vy, P, P2, DP, ZP) = F
         (; omega_x_d, omega_y_d, QP) = ops
