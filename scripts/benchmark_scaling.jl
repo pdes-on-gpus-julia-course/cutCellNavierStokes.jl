@@ -109,18 +109,12 @@ MPI.Init()
 const comm = MPI.COMM_WORLD
 const me = MPI.Comm_rank(comm)
 const nprocs = MPI.Comm_size(comm)
-const (;
-    size_arg,
-    n2,
-    nt2,
-    out,
-    strong,
-    hide_comm,
-    sync_kernels,
-    event_wait,
-    direct_halo,
-    fuse_kernels,
-) = parse_args(ARGS, nprocs)
+const ARGS_P = parse_args(ARGS, nprocs)
+const size_arg, n2, nt2, out, strong =
+    ARGS_P.size_arg, ARGS_P.n2, ARGS_P.nt2, ARGS_P.out, ARGS_P.strong
+const hide_comm, sync_kernels, event_wait =
+    ARGS_P.hide_comm, ARGS_P.sync_kernels, ARGS_P.event_wait
+const direct_halo, fuse_kernels = ARGS_P.direct_halo, ARGS_P.fuse_kernels
 const dimx, dimy = MPI.Dims_create(nprocs, (0, 0))
 if strong
     size_arg[1] % dimx == 0 && size_arg[2] % dimy == 0 || error(
