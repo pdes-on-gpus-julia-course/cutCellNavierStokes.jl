@@ -44,6 +44,9 @@ Parallelisation:
 - `direct_halo = true`: exchange the pressure halo with one message per side, all sides at
   once, instead of `update_halo!` of ImplicitGlobalGrid. Same results. On the GPU only
   with CUDA-aware MPI (`IGG_CUDAAWARE_MPI=1`), otherwise `update_halo!` is used.
+- `fuse_kernels = true`: compute the residual of the pressure iteration in one kernel that
+  forms the face fluxes inline, instead of writing them to `qx` and `qy` first. Same
+  results, less memory traffic; `false` runs the three separate kernels.
 - `sync_kernels = false`: wait for every kernel before launching the next. Same results,
   slower on the GPU; kept to reproduce earlier timings. No effect with Threads.
 
@@ -101,6 +104,7 @@ function navier_stokes_2d(;
     sync_kernels = false,
     event_wait = true,
     direct_halo = true,
+    fuse_kernels = true,
     # output
     do_vis = true,
     verbose = true,
@@ -156,6 +160,7 @@ function navier_stokes_2d(;
                 hide_comm,
                 event_wait,
                 halo,
+                fuse_kernels,
             )
 
             # corrector: subtract the pressure gradient

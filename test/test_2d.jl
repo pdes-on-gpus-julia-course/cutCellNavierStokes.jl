@@ -341,4 +341,16 @@ using .BroadcastReference2D
         @test r_async.history == r_sync.history
         @test !CutCellNavierStokes.SYNC_KERNELS[]
     end
+
+    # the fused residual kernel must give the bits of separate flux and residual kernels
+    @testset "fused pressure kernels" begin
+        case = (; REF_CASE_2D..., quiet..., probes = [(-2.0, 0.05)])
+        r_fused = navier_stokes_2d(; case..., fuse_kernels = true)
+        r_plain = navier_stokes_2d(; case..., fuse_kernels = false)
+        for name in (:Vx, :Vy, :P, :theta)
+            @test getfield(r_fused, name) == getfield(r_plain, name)
+        end
+        @test r_fused.t == r_plain.t
+        @test r_fused.history == r_plain.history
+    end
 end

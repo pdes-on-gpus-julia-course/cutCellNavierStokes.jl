@@ -72,6 +72,14 @@ end
 
 # ---------------------------------------------------------------- scripts/benchmark.jl
 
+# label part of the kernel launch mode
+function kernel_label(sync, fuse)
+    sync && !fuse && return ", wait for every kernel"
+    !sync && !fuse && return ", no waits"
+    !sync && fuse && return ", no waits, fused kernels"
+    return ", wait for every kernel, fused kernels"
+end
+
 # runs in the output of scripts/benchmark.jl: label, hardware and rows (nx, ny, t_it [ms],
 # T_eff [GB/s], t_out [ms])
 function read_benchmark(file)
@@ -107,8 +115,11 @@ function read_benchmark(file)
                     (n == "1" ? "" : "s") *
                     (k == "0" ? "" : " + $k interactive")
             end
-        elseif startswith(l, "sync_kernels = ")
-            run.label[] *= endswith(l, "true") ? ", wait for every kernel" : ", no waits"
+        elseif (m = match(r"^sync_kernels = (true|false)", l)) !== nothing
+            sync = m[1] == "true"
+            fuse = match(r"fuse_kernels = (true|false)", l)
+            fuse = fuse !== nothing && fuse[1] == "true"  # old files: unfused
+            run.label[] *= kernel_label(sync, fuse)
         elseif startswith(l, "Julia ") && isempty(run.hw[])
             parts = split(l, ", ")
             length(parts) >= 3 && (run.hw[] = parts[2])
@@ -472,6 +483,7 @@ const STAGES = [
     "event-hidden",
     "direct-exposed",
     "direct-hidden",
+    "fused-hidden",
 ]
 const STAGE_LABELS = Dict(
     "sync-exposed" => "wait for every kernel, exchange exposed",
@@ -481,6 +493,7 @@ const STAGE_LABELS = Dict(
     "event-hidden" => "no waits, hidden, events (step 8)",
     "direct-exposed" => "direct exchange, exposed (step 9)",
     "direct-hidden" => "direct exchange, hidden (step 9)",
+    "fused-hidden" => "fused kernels (step 10)",
 )
 
 # raw times of scripts/sbatch_daint_stages.sh collected in one file, one line per run:
@@ -557,7 +570,7 @@ function plot_stages(outfile, rows; title)
                 eff[end]
             )
         end
-        color, marker = COLORS[k], MARKERS[k]
+        color, marker = COLORS[mod1(k, length(COLORS))], MARKERS[mod1(k, length(MARKERS))]
         rangebars!(ax[1], n, lo, hi; color, whiskerwidth = 8)
         series!(ax[1], n, med; label = STAGE_LABELS[stage], color, marker)
         series!(ax[2], n, eff; label = STAGE_LABELS[stage], color, marker)

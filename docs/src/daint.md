@@ -39,7 +39,7 @@ To compare the optimisation stages of the solver on the same nodes, run all of t
 sbatch scripts/sbatch_daint_stages.sh [nx_lXny_l] [--procs="1 4 8 16"] [--stages="..."]
 ```
 
-Each process count runs the stages back to back, each one step of [Performance](@ref): kernels with and without a wait after each launch (`--sync-kernels`), the halo exchange exposed or hidden (`--no-hide-comm`), a full GPU wait before the hidden update (`--no-event-wait`), and ImplicitGlobalGrid's or the direct pressure halo exchange (`--igg-halo`). The stages and their flags are listed at the top of the script; `--stages` runs only some of them. The raw times go to `stages.<jobid>/<stage>.txt`. On one GPU, `sbatch scripts/sbatch_daint_2d.sh benchmark-stages` runs the size sweep with and without the waits.
+Each process count runs the stages back to back, each one step of [Performance](@ref): kernels with and without a wait after each launch (`--sync-kernels`), the halo exchange exposed or hidden (`--no-hide-comm`), a full GPU wait before the hidden update (`--no-event-wait`), ImplicitGlobalGrid's or the direct pressure halo exchange (`--igg-halo`), and separate or fused flux and residual kernels (`--no-fuse`; the last stage, `fused-hidden`, is the solver default). The stages and their flags are listed at the top of the script; `--stages` runs only some of them. The raw times go to `stages.<jobid>/<stage>.txt`. On one GPU, `sbatch scripts/sbatch_daint_2d.sh benchmark-stages` runs the size sweep as three stages: waits with separate kernels, no waits with separate kernels (`--no-fuse`), and the default.
 
 ## Strong scaling on up to 16 GPUs
 

@@ -3,9 +3,11 @@
 # selected for the package (Threads or CUDA, see the documentation).
 #
 #     julia --project=. [--threads=N,0] scripts/benchmark.jl [nx ...] [--sync-kernels]
-#          [--n2=N] [--nt2=N] [--max-work=W]
+#          [--no-fuse] [--n2=N] [--nt2=N] [--max-work=W]
 #
 # `--sync-kernels` waits for every kernel, as the solver did before asynchronous launches.
+# `--no-fuse` runs the three separate kernels (fluxes and residual) of the pressure
+# iteration instead of the fused residual kernel (`fuse_kernels = false`).
 # `--n2` and `--nt2` fix the iteration and step counts for all sizes (default: scaled with
 # the grid size, see n2_for). On a GPU the scaled counts are too small: use e.g.
 # --n2=10010 --nt2=5002 so that each timed difference is well above the per-call jitter.
@@ -13,7 +15,9 @@
 # (steps), so that large grids stay affordable: n2 is lowered to at most
 # N1 + 10 ceil(W / (ncell NT_P 10)) and nt2 to at most NT1 + ceil(W / (2 ncell)), but not
 # below N1 + 40 and NT1 + 4. Small grids keep the counts above; on a GH200 4e11 gives about
-# 20 s per difference at 16384 x 16384. The columns n2 and nt2 show the counts used.
+# 20 s per difference at 16384 x 16384 (the per-call jitter is up to 1 s there: use 1.2e12
+# for results within about 2 %). It only matters together with --n2 and --nt2: the default
+# counts are far below the cap. The columns n2 and nt2 show the counts used.
 #
 # Without arguments a sweep with ny = nx / 2 is run; sizes given as `nx` (then ny = nx / 2)
 # or `nx`x`ny` (e.g. `512x256`) on the command line replace the sweep.
@@ -83,6 +87,7 @@ function timed_run(nx, ny, nt, niter)
         eps_tol = 0.0,
         nchck = niter + 1,
         sync_kernels = SYNC,
+        fuse_kernels = FUSE,
         do_vis = false,
         verbose = false,
     )
@@ -95,6 +100,7 @@ end
 min_time(nx, ny, nt, niter) = minimum(timed_run(nx, ny, nt, niter) for _ = 1:NREP)
 
 const SYNC = "--sync-kernels" in ARGS
+const FUSE = !("--no-fuse" in ARGS)
 function count_arg(name)
     i = findlast(startswith("--$name="), ARGS)
     return i === nothing ? nothing : parse(Int, split(ARGS[i], "=")[2])
@@ -103,6 +109,9 @@ const N2_FIXED, NT2_FIXED = count_arg("n2"), count_arg("nt2")
 const MAX_WORK = let i = findlast(startswith("--max-work="), ARGS)
     i === nothing ? nothing : parse(Float64, split(ARGS[i], "=")[2])
 end
+MAX_WORK === nothing ||
+    (isfinite(MAX_WORK) && MAX_WORK > 0) ||
+    error("--max-work must be a positive number")
 N2_FIXED === nothing ||
     (N2_FIXED > N1 && (N2_FIXED - N1) % 10 == 0) ||
     error("--n2 must be larger than $N1 and n2 - $N1 a multiple of ndrel = 10")
@@ -127,7 +136,7 @@ println(provenance())
     BLAS.get_num_threads()
 )
 println("eps_tol = 0, nchck > niter, ndrel = 10, min of $NREP runs per wall time")
-println("sync_kernels = $SYNC")
+println("sync_kernels = $SYNC, fuse_kernels = $FUSE")
 MAX_WORK === nothing ||
     println("max-work = $MAX_WORK cells x iterations (steps) per timed difference")
 println("t_it:  difference of nt = $NT_P runs with niter = $N1 and niter = n2")
