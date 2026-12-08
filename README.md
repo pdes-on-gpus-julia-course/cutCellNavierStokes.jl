@@ -56,9 +56,9 @@ mpiexecjl -n 4 julia --project=. script.jl
 
 ## Performance in brief
 
-The benchmarks are for the 2D solver. On one Nvidia GH200 the pressure iteration reaches 878 GB/s at 2048 × 1024, 20 times faster than 8 threads of an Apple M1 Pro (0.134 ms against 2.63 ms). On 16 GPUs with a 4096 × 4096 block each, a pressure iteration takes 1.04 ms, at a weak-scaling efficiency of 0.85. With the grid fixed at 16384 × 16384 instead, 16 GPUs make the pressure iteration 13 times faster than one (13.9 ms against 1.07 ms), a strong-scaling efficiency of 0.81; up to 8 GPUs the efficiency stays at 0.95 or above. The [performance page](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/) explains each optimisation step, with the commit, the job and the raw data of every number.
+The benchmarks are for the 2D solver. On one Nvidia GH200 the pressure iteration reaches 878 GB/s at 2048 × 1024, 20 times faster than 8 threads of an Apple M1 Pro (0.134 ms against 2.63 ms). On 16 GPUs with a 4096 × 4096 block each, a pressure iteration takes 0.94 ms, at a weak-scaling efficiency of 0.94. With the grid fixed at 16384 × 16384 instead, 16 GPUs make the pressure iteration 13 times faster than one (13.9 ms against 1.07 ms, measured before steps 8 and 9), a strong-scaling efficiency of 0.81; up to 8 GPUs the efficiency stays at 0.95 or above. The [performance page](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/) explains each optimisation step, with the commit, the job and the raw data of every number.
 
-![Weak scaling of the optimisation stages on GH200](results/stages_4096.png)
+![Weak scaling of the optimisation stages on GH200](results/stages_4096_steps8_9.png)
 
 ## Milestones
 

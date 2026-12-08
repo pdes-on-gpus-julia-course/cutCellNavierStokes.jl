@@ -38,6 +38,12 @@ Parallelisation:
 - `hide_comm = true`: on the GPU, overlap the halo exchange of the pressure with the
   update of the inner cells (ParallelStencil's `@hide_communication`). Only active with
   several processes and blocks wider than 32 × 4 cells; no effect with Threads.
+- `event_wait = true`: with `hide_comm`, order the overlapping streams with CUDA events
+  instead of a full wait for the GPU before each pressure update. Same results; `false`
+  uses `@hide_communication` and reproduces earlier timings.
+- `direct_halo = true`: exchange the pressure halo with one message per side, all sides at
+  once, instead of `update_halo!` of ImplicitGlobalGrid. Same results. On the GPU only
+  with CUDA-aware MPI (`IGG_CUDAAWARE_MPI=1`), otherwise `update_halo!` is used.
 - `sync_kernels = false`: wait for every kernel before launching the next. Same results,
   slower on the GPU; kept to reproduce earlier timings. No effect with Threads.
 
@@ -93,6 +99,8 @@ function navier_stokes_2d(;
     dimy = 0,
     hide_comm = true,
     sync_kernels = false,
+    event_wait = true,
+    direct_halo = true,
     # output
     do_vis = true,
     verbose = true,
@@ -100,25 +108,38 @@ function navier_stokes_2d(;
     probes = (),
 )
     Pin = Pout + f * lx   # inlet pressure
+
+    # split the grid over the MPI processes (sets up ImplicitGlobalGrid)
     dec = init_decomposition_2d(nx, ny; dimx, dimy)
 
+    # global switch read by @launch, restored at the end
     sync_before = SYNC_KERNELS[]
     SYNC_KERNELS[] = sync_kernels
 
     try
+        # local grid, face fractions of the body, fields on the device
         grid = make_grid_2d(lx, ly, nx, ny, dec)
         ops = cut_cell_operators_2d(grid, potential)
         F = init_fields_2d(grid, Pin, Pout)
+
+        # buffers of the direct pressure halo exchange (nothing: update_halo!)
+        halo = halo_buffers_2d(grid, direct_halo)
+
+        # optional output: animation frames and probe history
         vis = do_vis ? init_vis_2d(grid, F, potential) : nothing
         hist = isempty(probes) ? nothing : init_history_2d(probes, grid, nt)
 
-        beta = 0.8
+        beta = 0.8  # acceleration of the pressure iterations, adapted by solve_pressure!
         t = 0.0
         for it = 1:nt
+            # step size from the current velocities (global, same on all processes)
             delta_t = time_step(F, grid, eta, f)
+
+            # predictor: explicit viscous and advection steps
             diffuse!(F, grid, delta_t, eta)
             advect!(F, grid, delta_t)
 
+            # pressure that makes the velocity divergence free
             beta = solve_pressure!(
                 F,
                 ops,
@@ -133,12 +154,18 @@ function navier_stokes_2d(;
                 ndrel,
                 verbose,
                 hide_comm,
+                event_wait,
+                halo,
             )
 
+            # corrector: subtract the pressure gradient
             project!(F, ops, grid, delta_t)
             t += delta_t
+
+            # divergence left after the projection, for the log
             flux_divergence!(F, ops, grid)
 
+            # output
             hist === nothing || record_history_2d!(hist, it, t, F, ops, grid)
             verbose && print_step(it, t, delta_t, F, grid)
             if do_vis && (it % nvis == 0 || it == nt)

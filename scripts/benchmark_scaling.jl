@@ -1,9 +1,9 @@
 # Weak- and strong-scaling benchmark of the solver on MPI processes, one device each.
 #
 #     srun -n N julia --project=. scripts/benchmark_scaling.jl [nx_lXny_l] [--n2=N]
-#          [--nt2=N] [--out=FILE] [--no-hide-comm] [--sync-kernels]
+#          [--nt2=N] [--out=FILE] [--no-hide-comm] [--sync-kernels] [--no-event-wait] [--igg-halo]
 #     srun -n N julia --project=. scripts/benchmark_scaling.jl --global [nxXny] [--n2=N]
-#          [--nt2=N] [--out=FILE] [--no-hide-comm] [--sync-kernels]
+#          [--nt2=N] [--out=FILE] [--no-hide-comm] [--sync-kernels] [--no-event-wait] [--igg-halo]
 #     mpiexecjl -n N julia --project=. scripts/benchmark_scaling.jl 256x256 --n2=110
 #
 # Weak scaling (default): a fixed block of cells per MPI process (and device), the global
@@ -40,11 +40,14 @@
 #
 # `--no-hide-comm` runs the solver with `hide_comm = false`: the halo exchange of the
 # pressure then waits for the whole pressure update instead of overlapping with it.
-# `--sync-kernels` waits for every kernel, as the solver did before. Together the two flags
-# reproduce earlier stages of the solver (scripts/sbatch_daint_stages.sh).
+# `--sync-kernels` waits for every kernel, as the solver did before. `--no-event-wait` waits
+# for the whole GPU before the hidden pressure update (`event_wait = false`). `--igg-halo`
+# exchanges the pressure halo with update_halo! of ImplicitGlobalGrid (`direct_halo =
+# false`). Together the flags reproduce earlier stages of the solver
+# (scripts/sbatch_daint_stages.sh).
 #
 # This script was called scripts/benchmark_weak_scaling.jl before strong scaling was added;
-# the raw data of steps 4 to 7 on the performance page name it by that name.
+# the raw data of steps 4 to 9 on the performance page name it by that name.
 using CutCellNavierStokes
 using LinearAlgebra
 using Printf
@@ -53,8 +56,8 @@ import MPI
 include("benchmark_common.jl")
 
 function parse_args(args, nprocs)
-    sz, n2, nt2, out, hide_comm, sync_kernels, strong =
-        nothing, nothing, nothing, nothing, true, false, false
+    sz, n2, nt2, out, strong = nothing, nothing, nothing, nothing, false
+    hide_comm, sync_kernels, event_wait, direct_halo = true, false, true, true
     for arg in args
         if arg == "--global"
             strong = true
@@ -62,6 +65,10 @@ function parse_args(args, nprocs)
             hide_comm = false
         elseif arg == "--sync-kernels"
             sync_kernels = true
+        elseif arg == "--no-event-wait"
+            event_wait = false
+        elseif arg == "--igg-halo"
+            direct_halo = false
         elseif startswith(arg, "--n2=")
             n2 = parse(Int, arg[6:end])
         elseif startswith(arg, "--nt2=")
@@ -78,14 +85,15 @@ function parse_args(args, nprocs)
     n2 > N1 && (n2 - N1) % 10 == 0 ||
         error("--n2 must be larger than $N1 and n2 - $N1 a multiple of ndrel = 10")
     nt2 > NT1 || error("--nt2 must be larger than $NT1")
-    return sz, n2, nt2, out, hide_comm, sync_kernels, strong
+    return sz, n2, nt2, out, strong, hide_comm, sync_kernels, event_wait, direct_halo
 end
 
 MPI.Init()
 const comm = MPI.COMM_WORLD
 const me = MPI.Comm_rank(comm)
 const nprocs = MPI.Comm_size(comm)
-const size_arg, n2, nt2, out, hide_comm, sync_kernels, strong = parse_args(ARGS, nprocs)
+const size_arg, n2, nt2, out, strong, hide_comm, sync_kernels, event_wait, direct_halo =
+    parse_args(ARGS, nprocs)
 const dimx, dimy = MPI.Dims_create(nprocs, (0, 0))
 if strong
     size_arg[1] % dimx == 0 && size_arg[2] % dimy == 0 || error(
@@ -111,6 +119,8 @@ function timed_run(nx, ny, nt, niter)
         dimy,
         hide_comm,
         sync_kernels,
+        event_wait,
+        direct_halo,
         do_vis = false,
         verbose = false,
     )
@@ -148,7 +158,9 @@ if me == 0
     @printf("Julia %s, %s\n", VERSION, Sys.MACHINE)
     println(provenance())
     println("eps_tol = 0, nchck > niter, ndrel = 10, min of $NREP runs per wall time")
-    println("hide_comm = $hide_comm, sync_kernels = $sync_kernels")
+    println(
+        "hide_comm = $hide_comm, sync_kernels = $sync_kernels, event_wait = $event_wait, direct_halo = $direct_halo",
+    )
     println(
         strong ?
         "strong scaling: global grid $(nx)x$(ny) fixed, split into $nprocs blocks" :

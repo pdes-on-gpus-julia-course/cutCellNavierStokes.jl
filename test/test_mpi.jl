@@ -144,11 +144,46 @@ end
         @test CutCellNavierStokes.hides_communication_2d(grid)
         r_hide = navier_stokes_2d(; case..., quiet..., dimx, dimy, hide_comm = true)
         r_plain = navier_stokes_2d(; case..., quiet..., dimx, dimy, hide_comm = false)
+
+        # hidden with a full GPU wait instead of events (@hide_communication)
+        r_wait = navier_stokes_2d(;
+            case...,
+            quiet...,
+            dimx,
+            dimy,
+            hide_comm = true,
+            event_wait = false,
+        )
+
         if me == 0
             for name in (:Vx, :Vy, :P, :theta)
                 @test getfield(r_hide, name) == getfield(r_plain, name)
+                @test getfield(r_wait, name) == getfield(r_plain, name)
             end
             @test r_hide.t == r_plain.t
+            @test r_wait.t == r_plain.t
+        end
+    end
+
+    # the direct halo exchange of P must give the bits of update_halo!, hidden and exposed
+    @testset "direct halo exchange, layout $dimx × $dimy" for (dimx, dimy) in LAYOUTS
+        case = (; potential = cylinder(0.3, 0.2, 1.5), nx = 160, ny = 40, nt = 5)
+        for hide_comm in (true, false)
+            r_direct = navier_stokes_2d(; case..., quiet..., dimx, dimy, hide_comm)
+            r_igg = navier_stokes_2d(;
+                case...,
+                quiet...,
+                dimx,
+                dimy,
+                hide_comm,
+                direct_halo = false,
+            )
+            if me == 0
+                for name in (:Vx, :Vy, :P, :theta)
+                    @test getfield(r_direct, name) == getfield(r_igg, name)
+                end
+                @test r_direct.t == r_igg.t
+            end
         end
     end
 

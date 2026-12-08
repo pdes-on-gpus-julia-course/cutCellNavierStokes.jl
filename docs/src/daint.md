@@ -36,10 +36,10 @@ This runs the weak-scaling benchmark on 1, 4, 8 and 16 GPUs in one job, on up to
 To compare the optimisation stages of the solver on the same nodes, run all of them in one job:
 
 ```
-sbatch scripts/sbatch_daint_stages.sh [nx_lXny_l] [--procs="1 4 8 16"]
+sbatch scripts/sbatch_daint_stages.sh [nx_lXny_l] [--procs="1 4 8 16"] [--stages="..."]
 ```
 
-Each process count runs four stages back to back: kernels with and without a wait after each launch (`--sync-kernels`), and the halo exchange exposed or hidden (`--no-hide-comm`). The raw times go to `stages.<jobid>/<stage>.txt`. On one GPU, `sbatch scripts/sbatch_daint_2d.sh benchmark-stages` runs the size sweep with and without the waits.
+Each process count runs the stages back to back, each one step of [Performance](@ref): kernels with and without a wait after each launch (`--sync-kernels`), the halo exchange exposed or hidden (`--no-hide-comm`), a full GPU wait before the hidden update (`--no-event-wait`), and ImplicitGlobalGrid's or the direct pressure halo exchange (`--igg-halo`). The stages and their flags are listed at the top of the script; `--stages` runs only some of them. The raw times go to `stages.<jobid>/<stage>.txt`. On one GPU, `sbatch scripts/sbatch_daint_2d.sh benchmark-stages` runs the size sweep with and without the waits.
 
 ## Strong scaling on up to 16 GPUs
 
@@ -99,7 +99,7 @@ The GIFs in `results/` are committed and copied into the documentation by `docs/
 ## Profiling with Nsight Systems
 
 ```
-sbatch scripts/sbatch_nsys.sh <stage>   # sync-exposed, sync-hidden, async-exposed, async-hidden
+sbatch scripts/sbatch_nsys.sh <stage> [nx_lXny_l]   # a stage of sbatch_daint_stages.sh, e.g. direct-hidden
 ```
 
 Each job runs a short case of one stage on 4 GPUs under `nsys` and writes one report per process, `nsys_<stage>.<rank>.nsys-rep`. Open a report in the Nsight Systems GUI to see the timeline, or summarise one pressure iteration on the command line:
