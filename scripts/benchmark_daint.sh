@@ -49,6 +49,7 @@
 # each job in <rundir>/data. Monitor with `squeue --me`.
 
 set -euo pipefail
+shopt -s inherit_errexit # a failing command in $(...) stops the script too
 
 ALL_JOBS="cpu-single cpu-threads cpu-weak cpu-strong gpu-single gpu-weak gpu-weak-large gpu-strong gpu-strong-small"
 
@@ -121,7 +122,12 @@ submit() {
         --chdir="$repo" ${dep:+--dependency=$dep --kill-on-invalid-dep=yes} \
         --export=ALL,QUICK=$quick,CPUS=$cpus,OUT=$out "$@" \
         "$repo/scripts/sbatch_daint_bench.sh" "$name" "$rundir")
-    echo "${id%%;*}" # without the cluster name
+    id=${id%%;*} # without the cluster name
+    if [[ $dry == 0 && ! $id =~ ^[0-9]+$ ]]; then
+        echo "submitting $name failed (sbatch printed \"$id\")" >&2
+        exit 1
+    fi
+    echo "$id"
 }
 
 # nodes and time limit of each job
