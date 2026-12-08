@@ -43,7 +43,13 @@ def summarise(path):
     names = {k[2] for k in kernels}
     candidates = ("pressure_iteration_2d!", "flux_x_2d!", "residual_fused_2d!")
     first = next(n for n in candidates if n in names)
-    flux = [k for k in kernels if k[2] == first]
+    # first launch of each run: the hidden update launches its kernel once per strip and
+    # once for the inner cells
+    flux = [
+        k
+        for i, k in enumerate(kernels)
+        if k[2] == first and (i == 0 or kernels[i - 1][2] != first)
+    ]
 
     length, busy, exchange = [], [], []
     before, update, after = [], [], []

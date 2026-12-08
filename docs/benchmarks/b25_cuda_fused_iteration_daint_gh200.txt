@@ -1,7 +1,7 @@
 # One GH200 on daint, scripts/benchmark.jl, two variants back to back in one job: fused
 # residual kernel only (--no-fuse-update, step 10) and the whole pressure iteration in one
 # kernel (default, step 12). Square grids, n2 = 10010 and nt2 = 5002 reduced by
-# --max-work = 1.5e11: a quick run with timed differences eight times shorter than b20,
+# --max-work = 1.5e11: a quick run with timed differences 4 to 8 times shorter than b20,
 # so expect a few percent of noise. Code at commit 213dd25, job 5566280 on nid006550:
 #
 #     for flag in "--no-fuse-update" ""; do
