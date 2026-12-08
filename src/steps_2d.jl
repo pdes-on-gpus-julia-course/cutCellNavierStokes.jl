@@ -110,7 +110,7 @@ end
         # after its last use, i.e. after the inner cells: off here, the order is explicit below
         foreach(A -> CUDA.enable_synchronization!(A, false), arrays)
 
-        # side streams start after the queued kernels (update_search! writes DP)
+        # side streams start after the queued kernels (they write DP or P)
         queued = stream_event(1)
         CUDA.record(queued, task)
 

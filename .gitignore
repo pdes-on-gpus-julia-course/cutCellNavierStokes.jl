@@ -53,3 +53,6 @@ stages.*/
 
 # core dumps of crashed processes
 core_*
+
+# Python bytecode of the scripts
+__pycache__/

@@ -20,7 +20,7 @@ Almost all of the run time goes into the pressure solve, so the benchmarks conce
 | 12 | Whole pressure iteration in one kernel (2D) | `213dd25` | 1 GPU: 4096² 0.760 → 0.570 ms, 1.33 ×; 1.65 TB/s = 46 % of the memory-copy peak (quick run) | [b25](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b25_cuda_fused_iteration_daint_gh200.txt) |
 | 3D | Benchmark of the 3D solver, 512 × 256 × 256 | `e3a0310` | time step 1.3 s on 1 GPU, 0.29 s on 8, 0.28 s on 16 | [b24](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b24_bench_3d_daint_gh200.txt) |
 
-Steps 5 to 9 are compared in the same jobs on the same nodes (see [Comparing steps fairly](@ref)). Together, steps 5 and 6 make a pressure iteration on 16 GPUs 9 % faster (1.141 ms to 1.038 ms), and step 6 makes small grids on one GPU 2.5 times faster. Steps 8 and 9 take another 10 % off on 16 GPUs with 4096 × 4096 cells each (1.053 ms to 0.942 ms, measured in the same jobs), and raise the weak-scaling efficiency there from 0.83 to 0.94. Step 10 fuses three kernels of the pressure iteration into one, which makes the iteration 1.08 to 1.19 times faster on the large square grids; on one GPU it reaches 1.29 TB/s at 4096 × 4096, 36 % of the memory-copy peak of 3.6 TB/s. With it, a pressure iteration on 16 GPUs with 4096 × 4096 cells each takes 0.87 ms, and a 16384 × 16384 grid runs 15.9 times faster on 16 GPUs than on one (step 11).
+Steps 5 to 9 are compared in the same jobs on the same nodes (see [Comparing steps fairly](@ref)). Together, steps 5 and 6 make a pressure iteration on 16 GPUs 9 % faster (1.141 ms to 1.038 ms), and step 6 makes small grids on one GPU 2.5 times faster. Steps 8 and 9 take another 10 % off on 16 GPUs with 4096 × 4096 cells each (1.053 ms to 0.942 ms, measured in the same jobs), and raise the weak-scaling efficiency there from 0.83 to 0.94. Step 10 fuses three kernels of the pressure iteration into one, which makes the iteration 1.08 to 1.19 times faster on the large square grids; on one GPU it reaches 1.29 TB/s at 4096 × 4096, 36 % of the memory-copy peak of 3.6 TB/s. With it, a pressure iteration on 16 GPUs with 4096 × 4096 cells each takes 0.87 ms, and a 16384 × 16384 grid runs 15.9 times faster on 16 GPUs than on one (step 11). Step 12 puts the whole pressure iteration into one kernel: another 1.3 times faster on one GPU, 1.65 TB/s at 4096 × 4096 or 46 % of the peak in a quick run. It is not yet measured on several GPUs.
 
 ## What is measured
 
@@ -476,7 +476,7 @@ The keyword is `fuse_update` (default `true`); `--no-fuse-update` in the benchma
 | 8192 × 8192 | 3.229 ms | 2.494 ms | 1.29 × | 1507 GB/s | 42 % |
 | 16384 × 16384 | 13.12 ms | 10.06 ms | 1.30 × | 1495 GB/s | 41 % |
 
-Both columns are from one job on one GH200. It is a quick run: the timed differences are eight times shorter than in b20, so the values carry a few percent of noise (the step 10 column is 2 to 10 % slower here than in b20). The gain of 1.3 is well above that, and both columns share the job.
+Both columns are from one job on one GH200. It is a quick run: the timed differences are 4 to 8 times shorter than in b20, so the values carry a few percent of noise (the step 10 column is 2 to 10 % slower here than in b20). The gain of 1.3 is well above that, and both columns share the job.
 
 This step is measured on one GPU only. The weak- and strong-scaling results of steps 10 and 11 were measured without it.
 
