@@ -1,6 +1,6 @@
 # Onset of vortex shedding
 
-At low speed the flow past a cylinder is steady, with two fixed eddies behind it. Above a critical Reynolds number the wake becomes unstable and starts to shed vortices. For a cylinder in open flow the threshold is ``Re_c \approx 47`` (Williamson, 1996); walls close to the cylinder move it up. This page checks whether the solver reproduces the transition and where it puts the threshold.
+At low speed the flow past a cylinder is steady, with two fixed eddies behind it. Above a critical Reynolds number the wake becomes unstable and starts to shed vortices. For a cylinder in open flow the threshold is ``Re_c \approx 49`` (Williamson, 1996); walls close to the cylinder move it up. This page checks whether the solver reproduces the transition and where it puts the threshold.
 
 ## Setup
 
@@ -56,7 +56,7 @@ An error proportional to ``\Delta x`` alone would halve with every refinement, t
 
 ## Comparison with the open-flow value
 
-Our threshold of 66 lies above the 47 of a cylinder in open flow. That is the expected direction, since the channel walls delay the onset of shedding. How much of the difference is due to the walls, we cannot say from these runs, because two features of the setup also affect the threshold:
+Our threshold of 66 lies above the 49 of a cylinder in open flow. That is the expected direction, since the channel walls delay the onset of shedding. How much of the difference is due to the walls, we cannot say from these runs, because two features of the setup also affect the threshold:
 
 - **The inlet is close to the cylinder.** It is only 2.5 diameters upstream of the cylinder centre, and the boundary condition there prescribes the pressure, not the velocity. The flow at the inlet is already deflected around the cylinder: in a run close to the threshold on the 256 × 128 grid, the velocity on the centreline was 0.79 of the mean, and the maximum, 1.36 times the mean, lay off the centreline.
 - **The channel is short.** The outlet is 7.5 diameters behind the cylinder.

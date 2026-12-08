@@ -1,0 +1,105 @@
+# One GH200 on daint, scripts/benchmark.jl, the four variants of b28 on the three large
+# square grids with long timed differences: n2 = 10010 and nt2 = 5002 reduced by
+# --max-work = 1.2e12, so every t_it difference is 20 s or longer. Repeats b20 (three
+# variants) and replaces the quick run b25 for step 12. Code at commit 2cf1bc8, job
+# 5567990 on one node:
+#
+#     sbatch scripts/sbatch_daint.sh benchmark-stages 4096x4096 8192x8192 16384x16384 \
+#         --n2=10010 --nt2=5002 --max-work=1.2e12
+#
+===== flags: '--sync-kernels --no-fuse'
+CutCellNavierStokes benchmark, scripts/benchmark.jl
+backend: CUDA, device: NVIDIA GH200 120GB, 1 MPI processes
+Julia 1.13.1, unknown, aarch64-linux-gnu
+commit 2cf1bc8643b3, Slurm job 5567990 on nid005330
+ParallelStencil 0.17.2, ImplicitGlobalGrid 0.18.0, CUDA.jl 6.5.1, CUDA runtime 12.9.0
+Julia threads: 1 (+ 1 interactive), BLAS threads: 1
+eps_tol = 0, nchck > niter, ndrel = 10, min of 3 runs per wall time
+sync_kernels = true, fuse_kernels = false, fuse_update = false
+max-work = 1.2e12 cells x iterations (steps) per timed difference
+t_it:  difference of nt = 4 runs with niter = 10 and niter = n2
+t_out: difference of niter = 0 runs with nt = 2 and nt = nt2
+T_eff = A_eff / t_it, A_eff = (2*2 + 3) * nx * ny * 8 B
+break-even = t_out / t_it: pressure iterations per step at which the loop costs
+       as much as the rest of the step
+setup: per-call cost (grid, face fractions, allocation, host-device copies),
+       T(nt = 2, niter = 0) - 2 t_out
+fit:   (setup + nt (t_out + niter t_it)) / measured wall time of the nt = 4,
+       niter = 10 run; the check at iter == 1 is not in the model
+
+   nx    ny     n2   nt2  t_it [ms] T_eff [GB/s]  t_out [ms]  break-even  setup [ms]    fit
+ 4096  4096  10010  5002     0.9179      1023.55      2.2184         2.4     4786.37  1.010
+ 8192  8192   4490  5002     3.4474      1090.11      7.9489         2.3     7876.30  0.998
+16384 16384   1130  2238    13.9018      1081.33     30.0101         2.2    19013.09  1.001
+===== flags: '--no-fuse'
+CutCellNavierStokes benchmark, scripts/benchmark.jl
+backend: CUDA, device: NVIDIA GH200 120GB, 1 MPI processes
+Julia 1.13.1, unknown, aarch64-linux-gnu
+commit 2cf1bc8643b3, Slurm job 5567990 on nid005330
+ParallelStencil 0.17.2, ImplicitGlobalGrid 0.18.0, CUDA.jl 6.5.1, CUDA runtime 12.9.0
+Julia threads: 1 (+ 1 interactive), BLAS threads: 1
+eps_tol = 0, nchck > niter, ndrel = 10, min of 3 runs per wall time
+sync_kernels = false, fuse_kernels = false, fuse_update = false
+max-work = 1.2e12 cells x iterations (steps) per timed difference
+t_it:  difference of nt = 4 runs with niter = 10 and niter = n2
+t_out: difference of niter = 0 runs with nt = 2 and nt = nt2
+T_eff = A_eff / t_it, A_eff = (2*2 + 3) * nx * ny * 8 B
+break-even = t_out / t_it: pressure iterations per step at which the loop costs
+       as much as the rest of the step
+setup: per-call cost (grid, face fractions, allocation, host-device copies),
+       T(nt = 2, niter = 0) - 2 t_out
+fit:   (setup + nt (t_out + niter t_it)) / measured wall time of the nt = 4,
+       niter = 10 run; the check at iter == 1 is not in the model
+
+   nx    ny     n2   nt2  t_it [ms] T_eff [GB/s]  t_out [ms]  break-even  setup [ms]    fit
+ 4096  4096  10010  5002     0.8699      1080.03      2.1053         2.4     4720.61  1.012
+ 8192  8192   4490  5002     3.4061      1103.34      7.7874         2.3     7784.09  1.002
+16384 16384   1130  2238    13.8146      1088.15     29.8579         2.2    18828.67  1.000
+===== flags: '--no-fuse-update'
+CutCellNavierStokes benchmark, scripts/benchmark.jl
+backend: CUDA, device: NVIDIA GH200 120GB, 1 MPI processes
+Julia 1.13.1, unknown, aarch64-linux-gnu
+commit 2cf1bc8643b3, Slurm job 5567990 on nid005330
+ParallelStencil 0.17.2, ImplicitGlobalGrid 0.18.0, CUDA.jl 6.5.1, CUDA runtime 12.9.0
+Julia threads: 1 (+ 1 interactive), BLAS threads: 1
+eps_tol = 0, nchck > niter, ndrel = 10, min of 3 runs per wall time
+sync_kernels = false, fuse_kernels = true, fuse_update = false
+max-work = 1.2e12 cells x iterations (steps) per timed difference
+t_it:  difference of nt = 4 runs with niter = 10 and niter = n2
+t_out: difference of niter = 0 runs with nt = 2 and nt = nt2
+T_eff = A_eff / t_it, A_eff = (2*2 + 3) * nx * ny * 8 B
+break-even = t_out / t_it: pressure iterations per step at which the loop costs
+       as much as the rest of the step
+setup: per-call cost (grid, face fractions, allocation, host-device copies),
+       T(nt = 2, niter = 0) - 2 t_out
+fit:   (setup + nt (t_out + niter t_it)) / measured wall time of the nt = 4,
+       niter = 10 run; the check at iter == 1 is not in the model
+
+   nx    ny     n2   nt2  t_it [ms] T_eff [GB/s]  t_out [ms]  break-even  setup [ms]    fit
+ 4096  4096  10010  5002     0.7283      1289.96      2.0954         2.9     4187.77  0.999
+ 8192  8192   4490  5002     2.9287      1283.21      7.7738         2.7     7153.29  0.996
+16384 16384   1130  2238    12.8289      1171.76     30.7055         2.4    18257.94  1.064
+===== flags: ''
+CutCellNavierStokes benchmark, scripts/benchmark.jl
+backend: CUDA, device: NVIDIA GH200 120GB, 1 MPI processes
+Julia 1.13.1, unknown, aarch64-linux-gnu
+commit 2cf1bc8643b3, Slurm job 5567990 on nid005330
+ParallelStencil 0.17.2, ImplicitGlobalGrid 0.18.0, CUDA.jl 6.5.1, CUDA runtime 12.9.0
+Julia threads: 1 (+ 1 interactive), BLAS threads: 1
+eps_tol = 0, nchck > niter, ndrel = 10, min of 3 runs per wall time
+sync_kernels = false, fuse_kernels = true, fuse_update = true
+max-work = 1.2e12 cells x iterations (steps) per timed difference
+t_it:  difference of nt = 4 runs with niter = 10 and niter = n2
+t_out: difference of niter = 0 runs with nt = 2 and nt = nt2
+T_eff = A_eff / t_it, A_eff = (2*2 + 3) * nx * ny * 8 B
+break-even = t_out / t_it: pressure iterations per step at which the loop costs
+       as much as the rest of the step
+setup: per-call cost (grid, face fractions, allocation, host-device copies),
+       T(nt = 2, niter = 0) - 2 t_out
+fit:   (setup + nt (t_out + niter t_it)) / measured wall time of the nt = 4,
+       niter = 10 run; the check at iter == 1 is not in the model
+
+   nx    ny     n2   nt2  t_it [ms] T_eff [GB/s]  t_out [ms]  break-even  setup [ms]    fit
+ 4096  4096  10010  5002     0.5421      1733.15      2.0958         3.9     4668.46  1.003
+ 8192  8192   4490  5002     2.1936      1713.19      7.9502         3.6     7976.67  1.032
+16384 16384   1130  2238     9.9215      1515.13     29.8414         3.0    18798.82  1.000
