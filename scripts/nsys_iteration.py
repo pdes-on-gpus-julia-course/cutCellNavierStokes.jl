@@ -4,14 +4,15 @@
     nsys export --type sqlite nsys_hide.0.nsys-rep      # writes nsys_hide.0.sqlite
     python3 scripts/nsys_iteration.py nsys_nohide.0.sqlite nsys_hide.0.sqlite
 
-An iteration runs from the start of one flux_x_2d! kernel to the start of the next. Iterations
+An iteration runs from the start of one flux_x_2d! kernel to the start of the next (of one
+residual_fused_2d! kernel in a profile of the fused solver, which has no flux_x_2d!). Iterations
 with an MPI collective (the dot products of every 10th iteration, the convergence check)
 are left out. For each report the script prints medians over the remaining iterations, in
 microseconds:
 
 - the length of the iteration, the time in which some kernel runs, and the rest (idle);
 - the time of each kernel;
-- the pressure update phase, from the end of update_search_2d! to the start of flux_x_2d!: the
+- the pressure update phase, from the end of update_search_2d! to the start of the first kernel of the next iteration: the
   time before the first update_pressure_2d! kernel, from the first to the end of the last one
   (with hidden communication the boundary strips and the inner cells are separate kernels),
   and after it, when the GPU waits for the halo exchange and the pressure ghost kernels;
@@ -37,7 +38,8 @@ def summarise(path):
         "select start, end from MPI_P2P_EVENTS union all "
         "select start, end from MPI_START_WAIT_EVENTS"
     ).fetchall()
-    flux = [k for k in kernels if k[2] == "flux_x_2d!"]
+    first = "flux_x_2d!" if any(k[2] == "flux_x_2d!" for k in kernels) else "residual_fused_2d!"
+    flux = [k for k in kernels if k[2] == first]
 
     length, busy, exchange = [], [], []
     before, update, after = [], [], []

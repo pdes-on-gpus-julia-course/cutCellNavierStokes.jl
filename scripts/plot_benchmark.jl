@@ -7,13 +7,14 @@
 # benchmark_cpu_baseline.png (b0), benchmark_threads.png (b1, with the baseline as a
 # reference), benchmark_gh200.png (b3, with the baseline and the 8-thread run of b1 as
 # references), weak_scaling_time.png and weak_scaling_efficiency.png (b2),
-# benchmark_gh200_async.png (b7), stages_4096.png (b8), stages_8192.png (b10) and
-# strong_scaling_time.png and strong_scaling_efficiency.png (b12).
+# benchmark_gh200_async.png (b7), stages_4096.png (b8), stages_8192.png (b10),
+# stages_4096_steps8_9.png (b15), stages_8192_steps8_9.png (b16) and
+# strong_scaling_time.png and strong_scaling_efficiency.png (b18).
 #
 # With arguments the FILEs are plotted into PNG. Two kinds of files are recognised:
 #
 # - the output of scripts/benchmark.jl (one device), e.g. cutcell.<jobid>.o of
-#   `sbatch scripts/sbatch_daint_2d.sh benchmark`; several runs may follow each other in one
+#   `sbatch scripts/sbatch_daint.sh benchmark`; several runs may follow each other in one
 #   file. Every run becomes one series, labelled from its header (backend, thread count),
 #   in one figure with t_it, T_eff and t_out against the grid size.
 # - the raw times of scripts/benchmark_scaling.jl written with `--out=FILE`, e.g.
@@ -71,6 +72,14 @@ end
 
 # ---------------------------------------------------------------- scripts/benchmark.jl
 
+# label part of the kernel launch mode
+function kernel_label(sync, fuse)
+    sync && !fuse && return ", wait for every kernel"
+    !sync && !fuse && return ", no waits"
+    !sync && fuse && return ", no waits, fused kernels"
+    return ", wait for every kernel, fused kernels"
+end
+
 # runs in the output of scripts/benchmark.jl: label, hardware and rows (nx, ny, t_it [ms],
 # T_eff [GB/s], t_out [ms])
 function read_benchmark(file)
@@ -106,8 +115,11 @@ function read_benchmark(file)
                     (n == "1" ? "" : "s") *
                     (k == "0" ? "" : " + $k interactive")
             end
-        elseif startswith(l, "sync_kernels = ")
-            run.label[] *= endswith(l, "true") ? ", wait for every kernel" : ", no waits"
+        elseif (m = match(r"^sync_kernels = (true|false)", l)) !== nothing
+            sync = m[1] == "true"
+            fuse = match(r"fuse_kernels = (true|false)", l)
+            fuse = fuse !== nothing && fuse[1] == "true"  # old files: unfused
+            run.label[] *= kernel_label(sync, fuse)
         elseif startswith(l, "Julia ") && isempty(run.hw[])
             parts = split(l, ", ")
             length(parts) >= 3 && (run.hw[] = parts[2])
@@ -462,12 +474,26 @@ end
 
 # ---------------------------------------------------------------- optimisation stages
 
-const STAGES = ["sync-exposed", "sync-hidden", "async-exposed", "async-hidden"]
+# in the order of the optimisation steps (scripts/sbatch_daint_stages.sh)
+const STAGES = [
+    "sync-exposed",
+    "sync-hidden",
+    "async-exposed",
+    "async-hidden",
+    "event-hidden",
+    "direct-exposed",
+    "direct-hidden",
+    "fused-hidden",
+]
 const STAGE_LABELS = Dict(
     "sync-exposed" => "wait for every kernel, exchange exposed",
     "sync-hidden" => "wait for every kernel, exchange hidden",
     "async-exposed" => "no waits, exchange exposed",
     "async-hidden" => "no waits, exchange hidden",
+    "event-hidden" => "no waits, hidden, events (step 8)",
+    "direct-exposed" => "direct exchange, exposed (step 9)",
+    "direct-hidden" => "direct exchange, hidden (step 9)",
+    "fused-hidden" => "fused kernels (step 10)",
 )
 
 # raw times of scripts/sbatch_daint_stages.sh collected in one file, one line per run:
@@ -544,7 +570,7 @@ function plot_stages(outfile, rows; title)
                 eff[end]
             )
         end
-        color, marker = COLORS[k], MARKERS[k]
+        color, marker = COLORS[mod1(k, length(COLORS))], MARKERS[mod1(k, length(MARKERS))]
         rangebars!(ax[1], n, lo, hi; color, whiskerwidth = 8)
         series!(ax[1], n, med; label = STAGE_LABELS[stage], color, marker)
         series!(ax[2], n, eff; label = STAGE_LABELS[stage], color, marker)
@@ -603,10 +629,12 @@ function main(args)
         )
         b2 = read_scaling(joinpath(BENCHDIR, "b2_weak_scaling_daint_gh200.txt"))
         plot_weak_scaling(joinpath(RESULTS, "weak_scaling"), b2; title = "GH200 on daint")
-        # optimisation stages (b7, b8, b10)
+        # optimisation stages (b7, b8, b10, b15, b16)
         for (b, png) in (
             ("b8_stages_4096_daint_gh200.txt", "stages_4096.png"),
             ("b10_stages_8192_daint_gh200.txt", "stages_8192.png"),
+            ("b15_stages_4096_steps8_9_daint_gh200.txt", "stages_4096_steps8_9.png"),
+            ("b16_stages_8192_steps8_9_daint_gh200.txt", "stages_8192_steps8_9.png"),
         )
             f = joinpath(BENCHDIR, b)
             isfile(f) && plot_stages(
@@ -615,7 +643,7 @@ function main(args)
                 title = "GH200 on daint",
             )
         end
-        f = joinpath(BENCHDIR, "b12_strong_scaling_daint_gh200.txt")
+        f = joinpath(BENCHDIR, "b18_strong_scaling_daint_gh200.txt")
         isfile(f) && plot_strong_scaling(
             joinpath(RESULTS, "strong_scaling"),
             read_scaling(f);
@@ -659,4 +687,4 @@ function main(args)
     end
 end
 
-main(ARGS)
+abspath(PROGRAM_FILE) == (@__FILE__) && main(ARGS)
