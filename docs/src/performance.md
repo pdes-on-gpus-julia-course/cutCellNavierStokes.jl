@@ -457,7 +457,7 @@ The grid is 16384 × 16384, the largest grid of the weak-scaling runs. Its field
 
 As the pressure iteration dominates the run time, a whole 16384 × 16384 run is about 16 times faster on 16 GPUs than on one. The time outside the pressure loop (`t_out`) scales worse, as the halo exchange of the velocities is not hidden. Its raw values are in the last column of the file.
 
-## 3D
+## [3D](@id performance-3d)
 
 Code: `e3a0310`, raw data: [b24](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b24_bench_3d_daint_gh200.txt).
 
@@ -479,7 +479,7 @@ The uncertainty is visible in the consistency check of the output: `iters · t_i
 
 ## What is left
 
-- **The 3D solver.** Port the 2D steps to it: hidden halo exchange, kernels without waits and event waits, the direct halo exchange and the fused residual kernel. The 3D solver now exchanges halos with `update_halo!` in every pressure iteration without hiding them, and strong scaling is poor (see [3D](@ref)).
+- **The 3D solver.** Port the 2D steps to it: hidden halo exchange, kernels without waits and event waits, the direct halo exchange and the fused residual kernel. The 3D solver now exchanges halos with `update_halo!` in every pressure iteration without hiding them, and strong scaling is poor (see [3D](@ref performance-3d)).
 - **The velocity halos.** Steps 8 and 9 cover only the pressure in 2D, which is exchanged in every pressure iteration. The velocities (once per time step) still use `update_halo!`.
 - **Block size.** With 8192 × 8192 cells a GPU holds about 9 GB of fields in its 96 GB, so even larger blocks are possible. They would scale still better, but each iteration would take longer, so they only pay off for problems that large.
 
