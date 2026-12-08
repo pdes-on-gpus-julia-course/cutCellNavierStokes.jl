@@ -1,0 +1,23 @@
+# Strong scaling with the fused residual kernel (step 10) and with the whole pressure
+# iteration in one kernel (step 12), global grid 16384 x 16384, CUDA backend, GH200 on
+# daint, one MPI process per GPU, on 1, 2, 4, 8 and 16 GPUs; scripts/benchmark_scaling.jl
+# --global, min of 3 runs per wall time, n2 = 10 + 500 N, nt2 = 2 + 100 N for N GPUs, code
+# at commit b599423, job 5567017 on nid[005328,006333,006335,006337]. For each N the two variants ran
+# back to back: fused-hidden (--no-fuse-update), then update-hidden (default). The job
+# script is not in the repository; per variant it is
+#
+#     srun -n N julia --project=. scripts/benchmark_scaling.jl --global [--no-fuse-update] \
+#         --n2=$((10 + 500 * N)) --nt2=$((2 + 100 * N))
+#
+# on ceil(N / 4) nodes.
+# Columns: stage job procs dimx dimy nx_l ny_l t_it [s] t_out [s]
+fused-hidden 5567017 1 1 1 16384 16384 0.0130726802605 0.028058318530000008
+fused-hidden 5567017 2 2 1 8192 16384 0.006489217844 0.016481124234999988
+fused-hidden 5567017 4 2 2 8192 8192 0.0032795910157500004 0.008537274140000002
+fused-hidden 5567017 8 4 2 4096 8192 0.0016120543451250003 0.004430016840000002
+fused-hidden 5567017 16 4 4 4096 4096 0.0008126325705625001 0.0028750083906250003
+update-hidden 5567017 1 1 1 16384 16384 0.01004800216 0.03172206292999999
+update-hidden 5567017 2 2 1 8192 16384 0.00516197313825 0.011798684225000002
+update-hidden 5567017 4 2 2 8192 8192 0.002584559775875 0.009059875547499999
+update-hidden 5567017 8 4 2 4096 8192 0.0012314411040625 0.0047967525762500005
+update-hidden 5567017 16 4 4 4096 4096 0.0006250659586874999 0.002841883913750001

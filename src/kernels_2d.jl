@@ -234,6 +234,53 @@ end
     return
 end
 
+# One pressure iteration in a single pass: residual (as residual_fused_2d!), preconditioned
+# residual, search vector, and the pressure update of the next iteration, written into the
+# second buffer P2 (the stencil reads the neighbours of P). ZP is only stored on request.
+@parallel_indices (ix, iy) function pressure_iteration_2d!(
+    P2,
+    DP,
+    ZP,
+    P,
+    Vx,
+    Vy,
+    omega_x,
+    omega_y,
+    QP,
+    delta_t,
+    dx,
+    dy,
+    alpha,
+    beta,
+    save_ZP,
+)
+    @inbounds begin
+        qx_w =
+            omega_x[ix, iy] *
+            (Vx[ix+1, iy+1] - delta_t * (P[ix+1, iy+1] - P[ix, iy+1]) / dx)
+        qx_e =
+            omega_x[ix+1, iy] *
+            (Vx[ix+2, iy+1] - delta_t * (P[ix+2, iy+1] - P[ix+1, iy+1]) / dx)
+        qy_s =
+            omega_y[ix, iy] *
+            (Vy[ix+1, iy+1] - delta_t * (P[ix+1, iy+1] - P[ix+1, iy]) / dy)
+        qy_n =
+            omega_y[ix, iy+1] *
+            (Vy[ix+1, iy+2] - delta_t * (P[ix+1, iy+2] - P[ix+1, iy+1]) / dy)
+
+        RP_c = -((qx_e - qx_w) / dx + (qy_n - qy_s) / dy)
+        ZP_c = QP[ix, iy] * RP_c / delta_t
+        DP_c = DP[ix, iy] * beta + ZP_c
+
+        if save_ZP
+            ZP[ix, iy] = ZP_c
+        end
+        DP[ix, iy] = DP_c
+        P2[ix+1, iy+1] = P[ix+1, iy+1] + alpha * DP_c
+    end
+    return
+end
+
 # save the preconditioned residual
 @parallel_indices (ix, iy) function save_residual_2d!(ZP0, ZP)
     @inbounds ZP0[ix, iy] = ZP[ix, iy]

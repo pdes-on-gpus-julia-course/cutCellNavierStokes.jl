@@ -2,9 +2,9 @@
 #
 #     julia --project=. scripts/plot_slides.jl
 #
-# writes results/slides_cpu_gpu.png (b0, b1, b19), slides_one_gpu.png (b19, b20, b21),
-# slides_weak.png (b8, b15, b23), slides_strong.png (b18, b22), slides_cpu.png (b0, b1) and
-# slides_weak_8192.png (b10, b16) and slides_weak_first.png (b2), and prints the numbers
+# writes results/slides_cpu_gpu.png (b0, b1, b28), slides_one_gpu.png (b28, b29, b21),
+# slides_weak.png (b30), slides_strong.png (b18, b22, b27), slides_cpu.png (b0, b1),
+# slides_weak_8192.png (b10, b16) and slides_weak_first.png (b30), and prints the numbers
 # shown in the figures. Uses the readers of scripts/plot_benchmark.jl.
 using CairoMakie
 using Printf
@@ -17,6 +17,7 @@ const C_WAIT = COLORS[5]
 const C_NOWAIT = COLORS[1]
 const C_DIRECT = COLORS[3]
 const C_FUSED = COLORS[6]
+const C_UPDATE = COLORS[4]
 const C_OLD = colorant"gray45"
 
 const SLIDE_THEME = Theme(
@@ -111,22 +112,27 @@ find_run(runs, s) =
 # ---------------------------------------------------------------- data
 
 function load_gpu_stages()
-    b19 = read_benchmark(joinpath(BENCHDIR, "b19_cuda_stages_large_daint_gh200.txt"))
-    b20 = read_benchmark(joinpath(BENCHDIR, "b20_cuda_stages_large_long_daint_gh200.txt"))
+    sweep = read_benchmark(joinpath(BENCHDIR, "b28_cuda_four_stages_daint_gh200.txt"))
+    long = read_benchmark(joinpath(BENCHDIR, "b29_cuda_four_stages_long_daint_gh200.txt"))
     stages = Dict{String,Any}()
-    for (key, s) in
-        ("wait" => "wait for every kernel", "nowait" => "no waits", "fused" => "fused")
-        # "no waits" also matches the fused label, so exclude it there
+    for (key, s) in (
+        "wait" => "wait for every kernel",
+        "nowait" => "no waits",
+        "fused" => "fused kernels",
+        "update" => "fused iteration",
+    )
+        # "no waits" also matches the fused labels, so exclude them there
+        fused(r) = occursin("fused", r.label)
         pick(runs) = findfirst(
-            r -> occursin(s, r.label) && (key == "fused") == occursin("fused", r.label),
+            r -> occursin(s, r.label) && (key in ("wait", "nowait")) != fused(r),
             runs,
         )
-        i, j = pick(b19), pick(b20)
+        i, j = pick(sweep), pick(long)
         i === nothing && continue
-        rows = rows_by_grid(b19[i])
-        # the longer b20 differences replace b19 where both have the grid
-        j === nothing || merge!(rows, rows_by_grid(b20[j]))
-        stages[key] = (; rows, long = j === nothing ? Dict() : rows_by_grid(b20[j]))
+        rows = rows_by_grid(sweep[i])
+        # the longer differences of b29 replace b28 where both have the grid
+        j === nothing || merge!(rows, rows_by_grid(long[j]))
+        stages[key] = (; rows, long = j === nothing ? Dict() : rows_by_grid(long[j]))
     end
     return stages
 end
@@ -207,7 +213,8 @@ function fig_one_gpu()
     names = [
         ("wait", "wait for every kernel", C_WAIT, :circle),
         ("nowait", "no waits", C_NOWAIT, :rect),
-        ("fused", "no waits + fused kernel", C_FUSED, :diamond),
+        ("fused", "+ fused residual kernel", C_FUSED, :diamond),
+        ("update", "+ whole iteration in one kernel", C_UPDATE, :utriangle),
     ]
     names = filter(n -> haskey(st, n[1]), names)
     grids = half_grids((st[n[1]].rows for n in names)...)
@@ -265,7 +272,7 @@ function fig_one_gpu()
             100 * st[last_stage].rows[g].T_eff / T_peak,
         )
     end
-    # the best measured point: the fused kernel on a square grid of the long runs (b20),
+    # the best measured point: the last stage on a square grid of the long runs (b29),
     # drawn as an extra marker at its number of cells, with its share of the peak
     long = st[last_stage].long
     if !isempty(long)
@@ -277,7 +284,7 @@ function fig_one_gpu()
             [te];
             marker = :star5,
             markersize = 26,
-            color = C_FUSED,
+            color = names[end][3],
             strokecolor = :black,
             strokewidth = 1.5,
         )
@@ -293,7 +300,7 @@ function fig_one_gpu()
             ),
             align = (:right, :bottom),
             offset = (40, 16),
-            color = C_FUSED,
+            color = names[end][3],
             font = :bold,
             fontsize = 24,
         )
@@ -312,44 +319,31 @@ function fig_one_gpu()
     end
     slide_save(joinpath(RESULTS, "slides_one_gpu.png"), fig)
 
-    # speed-ups per size
-    println("speed-ups (b19, replaced by b20 where it has the grid)")
-    @printf(
-        "%11s %9s %9s %9s %9s %9s\n",
-        "grid",
-        "t_wait",
-        "t_nowait",
-        "t_fused",
-        "wait->no",
-        "no->fused"
-    )
+    # times and speed-ups per size
+    keys4 = [n[1] for n in names]
     function table(grids, get)
+        @printf("%11s", "grid")
+        foreach(k -> @printf(" %9s", "t_" * k), keys4)
+        foreach(
+            i -> @printf(" %9s", keys4[i-1][1:2] * "->" * keys4[i][1:2]),
+            2:length(keys4),
+        )
+        println("   T_eff/T_peak of the last")
         for g in grids
-            all(k -> haskey(get(k), g), ("wait", "nowait", "fused")) || continue
-            w, n, f = (get(k)[g].t_it for k in ("wait", "nowait", "fused"))
-            @printf(
-                "%11s %9.4f %9.4f %9.4f %9.2f %9.2f\n",
-                grid_label(g...),
-                w,
-                n,
-                f,
-                w / n,
-                n / f
-            )
+            all(k -> haskey(get(k), g), keys4) || continue
+            t = [get(k)[g].t_it for k in keys4]
+            @printf("%11s", grid_label(g...))
+            foreach(x -> @printf(" %9.4f", x), t)
+            foreach(i -> @printf(" %9.2f", t[i-1] / t[i]), 2:length(t))
+            te = get(keys4[end])[g].T_eff
+            @printf("   %.1f GB/s = %.1f %%\n", te, 100 * te / T_peak)
         end
     end
-    if all(haskey(st, k) for k in ("wait", "nowait", "fused"))
-        table(grids, k -> st[k].rows)
-        println("square grids (b20, long differences)")
-        sq = sort(unique(k for (_, v) in st for k in keys(v.long)); by = k -> k[1] * k[2])
-        table(sq, k -> st[k].long)
-        println("fused T_eff / T_peak on the square grids (b20)")
-        for g in sq
-            haskey(st["fused"].long, g) || continue
-            te = st["fused"].long[g].T_eff
-            @printf("  %s: %.1f GB/s = %.1f %%\n", grid_label(g...), te, 100 * te / T_peak)
-        end
-    end
+    println("grids with ny = nx / 2 (b28)")
+    table(grids, k -> st[k].rows)
+    println("square grids (b29, long differences)")
+    sq = sort(unique(k for (_, v) in st for k in keys(v.long)); by = k -> k[1] * k[2])
+    table(sq, k -> st[k].long)
 end
 
 # ---------------------------------------------------------------- figure 3
@@ -364,30 +358,40 @@ function stage_medians(rows, stage, procs)
 end
 
 function fig_weak()
-    b8 = read_stages(joinpath(BENCHDIR, "b8_stages_4096_daint_gh200.txt"))
-    b15 = read_stages(joinpath(BENCHDIR, "b15_stages_4096_steps8_9_daint_gh200.txt"))
-    b23 = read_stages(joinpath(BENCHDIR, "b23_stages_4096_fused_daint_gh200.txt"))
+    # all stages from the jobs with long differences
+    b30 = read_stages(joinpath(BENCHDIR, "b30_stages_4096_long_daint_gh200.txt"))
     procs = [1, 4, 8, 16]
     series = [
         (
             "wait for every kernel, exchange exposed",
-            stage_medians(b8, "sync-exposed", procs),
+            stage_medians(b30, "sync-exposed", procs),
             C_WAIT,
             :circle,
         ),
         (
             "no waits, exchange hidden",
-            stage_medians(b15, "async-hidden", procs),
+            stage_medians(b30, "async-hidden", procs),
             C_NOWAIT,
             :rect,
         ),
         (
             "event waits + direct exchange",
-            stage_medians(b15, "direct-hidden", procs),
+            stage_medians(b30, "direct-hidden", procs),
             C_DIRECT,
             :utriangle,
         ),
-        ("+ fused kernel", stage_medians(b23, "fused-hidden", procs), C_FUSED, :diamond),
+        (
+            "+ fused residual kernel",
+            stage_medians(b30, "fused-hidden", procs),
+            C_FUSED,
+            :diamond,
+        ),
+        (
+            "+ whole iteration in one kernel",
+            stage_medians(b30, "update-hidden", procs),
+            C_UPDATE,
+            :dtriangle,
+        ),
     ]
     series = filter(s -> haskey(s[2], 1) && length(s[2]) > 1, series)
 
@@ -438,9 +442,9 @@ function fig_weak()
     )
     hlines!(axes[1], 1.0; color = :gray, linestyle = :dash, linewidth = 2)
     ylims!(axes[2], 0, 1.15 * maximum(last_t))
-    # total gain of all stages on 16 GPUs, right of the end labels
+    # gain from the first to the last stage on 16 GPUs, right of the end labels
     xlims!(axes[2], 0.8, 16 * 4.4)
-    ratio_mark!(axes[2], 16 * 2.2, minimum(last_t), maximum(last_t); digits = 1)
+    ratio_mark!(axes[2], 16 * 2.2, last_t[end], last_t[1]; digits = 1)
     Legend(fig[2, 1:2], axes[1]; orientation = :horizontal, nbanks = 2)
     slide_save(joinpath(RESULTS, "slides_weak.png"), fig)
 end
@@ -450,7 +454,11 @@ end
 function fig_strong()
     b18 = read_scaling(joinpath(BENCHDIR, "b18_strong_scaling_daint_gh200.txt"))
     b22 = read_stages(joinpath(BENCHDIR, "b22_strong_scaling_final_daint_gh200.txt"))
+    b27 = read_stages(
+        joinpath(BENCHDIR, "b27_strong_scaling_fused_iteration_daint_gh200.txt"),
+    )
     pick(stage, job) = filter(r -> r.stage == stage && r.job == job, b22)
+    pick27(stage) = filter(r -> r.stage == stage, b27)
     series = [
         ("no waits, exchange hidden", b18, C_OLD, :circle),
         (
@@ -459,7 +467,8 @@ function fig_strong()
             C_DIRECT,
             :utriangle,
         ),
-        ("+ fused kernel", pick("fused-hidden", "5562847"), C_FUSED, :diamond),
+        ("+ fused residual kernel", pick27("fused-hidden"), C_FUSED, :diamond),
+        ("+ whole iteration in one kernel", pick27("update-hidden"), C_UPDATE, :dtriangle),
     ]
     series = filter(s -> any(r -> r.procs == 1, s[2]), series)
     procs = [1, 2, 4, 8, 16]
@@ -542,7 +551,7 @@ function fig_strong()
         sep = 0.17,
         logy = true,
     )
-    Legend(fig[2, 1:2], ax1; orientation = :horizontal)
+    Legend(fig[2, 1:2], ax1; orientation = :horizontal, nbanks = 2)
     slide_save(joinpath(RESULTS, "slides_strong.png"), fig)
 end
 
@@ -676,9 +685,11 @@ end
 
 # first weak scaling with ImplicitGlobalGrid, before any optimisation (step 4)
 function fig_weak_first()
-    b2 = read_scaling(joinpath(BENCHDIR, "b2_weak_scaling_daint_gh200.txt"))
-    p = [r.procs for r in b2]
-    t = [1e3 * r.t_it for r in b2]
+    # the code path of step 4 (waits, exchange exposed), from the long differences of b30
+    b30 = read_stages(joinpath(BENCHDIR, "b30_stages_4096_long_daint_gh200.txt"))
+    p = [1, 4, 8, 16]
+    med = stage_medians(b30, "sync-exposed", p)
+    t = [med[n] for n in p]
     eff = t[1] ./ t
 
     fig = Figure(size = (1100, 500), figure_padding = (10, 45, 10, 10))
@@ -707,7 +718,7 @@ function fig_weak_first()
     )
     end_labels!(axes[2], p[end], [t[end]], [@sprintf("%.2f", t[end])], [C_WAIT]; sep = 0)
     hlines!(axes[1], 1.0; color = :gray, linestyle = :dash, linewidth = 2)
-    println("slides_weak_first: t_it [ms] and efficiency (b2)")
+    println("slides_weak_first: t_it [ms] and efficiency (b30, sync-exposed)")
     for i in eachindex(p)
         @printf("%5d %10.4f %8.3f\n", p[i], t[i], eff[i])
     end

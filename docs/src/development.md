@@ -12,6 +12,7 @@
 | `src/potentials_2d.jl`, `src/potentials_3d.jl` | the predefined bodies; the combinators in `potentials_2d.jl` serve both |
 | `src/history_2d.jl` | flow rate and probe velocities recorded during a run |
 | `src/visualisation_2d.jl`, `src/visualisation_3d.jl` | figure and animation (2D), VTK files for ParaView (3D) |
+| `src/halo_2d.jl` | direct halo exchange of the pressure (2D) |
 | `src/parallel.jl` | domain decomposition, global reductions, gathering the fields |
 | `src/backend.jl` | backend selection and kernel launch |
 
