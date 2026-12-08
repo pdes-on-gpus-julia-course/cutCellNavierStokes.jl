@@ -4,7 +4,7 @@
 #
 # writes results/slides_cpu_gpu.png (b0, b1, b19), slides_one_gpu.png (b19, b20, b21),
 # slides_weak.png (b8, b15, b23), slides_strong.png (b18, b22), slides_cpu.png (b0, b1) and
-# slides_weak_8192.png (b10, b16), and prints the numbers
+# slides_weak_8192.png (b10, b16) and slides_weak_first.png (b2), and prints the numbers
 # shown in the figures. Uses the readers of scripts/plot_benchmark.jl.
 using CairoMakie
 using Printf
@@ -672,17 +672,60 @@ function fig_weak_8192()
     slide_save(joinpath(RESULTS, "slides_weak_8192.png"), fig)
 end
 
+# ---------------------------------------------------------------- figure 7
+
+# first weak scaling with ImplicitGlobalGrid, before any optimisation (step 4)
+function fig_weak_first()
+    b2 = read_scaling(joinpath(BENCHDIR, "b2_weak_scaling_daint_gh200.txt"))
+    p = [r.procs for r in b2]
+    t = [1e3 * r.t_it for r in b2]
+    eff = t[1] ./ t
+
+    fig = Figure(size = (1100, 500), figure_padding = (10, 45, 10, 10))
+    axes = [
+        Axis(
+            fig[1, i];
+            xscale = log2,
+            xticks = p,
+            xlabel = "GPUs",
+            ylabel,
+            limits = ((0.8, 16 * 2.3), ylim),
+        ) for (i, (ylabel, ylim)) in enumerate([
+            ("weak-scaling efficiency t(1) / t(N)", (0.5, 1.05)),
+            ("time per pressure iteration [ms]", (0, 1.15 * maximum(t))),
+        ])
+    ]
+    slide_series!(axes[1], p, eff; color = C_WAIT)
+    slide_series!(axes[2], p, t; color = C_WAIT)
+    end_labels!(
+        axes[1],
+        p[end],
+        [eff[end]],
+        [@sprintf("%.2f", eff[end])],
+        [C_WAIT];
+        sep = 0,
+    )
+    end_labels!(axes[2], p[end], [t[end]], [@sprintf("%.2f", t[end])], [C_WAIT]; sep = 0)
+    hlines!(axes[1], 1.0; color = :gray, linestyle = :dash, linewidth = 2)
+    println("slides_weak_first: t_it [ms] and efficiency (b2)")
+    for i in eachindex(p)
+        @printf("%5d %10.4f %8.3f\n", p[i], t[i], eff[i])
+    end
+    slide_save(joinpath(RESULTS, "slides_weak_first.png"), fig)
+end
+
 # ---------------------------------------------------------------- main
 
 function slides_main()
     set_theme!(SLIDE_THEME)
-    which = isempty(ARGS) ? ["1", "2", "3", "4", "5", "6"] : ARGS
+    which = isempty(ARGS) ? ["1", "2", "3", "4", "5", "6", "7"] : ARGS
     "1" in which && fig_cpu_gpu()
     "2" in which && fig_one_gpu()
     "3" in which && fig_weak()
     "4" in which && fig_strong()
     "5" in which && fig_cpu()
     "6" in which && fig_weak_8192()
+    "7" in which && fig_weak_first()
 end
 
 slides_main()
