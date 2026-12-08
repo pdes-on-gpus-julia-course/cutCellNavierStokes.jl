@@ -22,10 +22,10 @@ The benchmarks run the solver with a fixed number of pressure iterations per ste
 
 ## Efficiencies
 
-- **Weak scaling**: every process (or thread) keeps the same amount of work. The efficiency is `t_it(1) / t_it(N)`, ideally 1.
+- **Weak scaling**: every process keeps the same amount of work. The efficiency is `t_it(1) / t_it(N)`, ideally 1.
 - **Strong scaling**: the global grid is fixed. The speedup is `t_it(1) / t_it(N)`, ideally `N`, and the efficiency `t_it(1) / (N · t_it(N))`, ideally 1.
 
-The reference `t_it(1)` is the 1-process (or 1-thread) time of the same variant of the solver. With MPI, the layout of the processes is chosen by `MPI_Dims_create`: 1 × 1, 2 × 1, 2 × 2, 4 × 2 and 4 × 4 for 1, 2, 4, 8 and 16 processes.
+The reference `t_it(1)` is the 1-process time of the same variant of the solver (on the CPU, the 1-thread time on the same grid). With MPI, the layout of the processes is chosen by `MPI_Dims_create`: 1 × 1, 2 × 1, 2 × 2, 4 × 2 and 4 × 4 for 1, 2, 4, 8 and 16 processes.
 
 ## Variants of the solver
 
@@ -42,7 +42,7 @@ The optimisations of the 2D solver can be switched off one by one through keywor
 | `no-fuse` | `fuse_kernels = false` | no fused kernel at all: the face fluxes are written to memory by two kernels and read again by the residual kernel, and the pressure update has its own kernel |
 | `none` | all of the above | no optimisation |
 
-Some switches have no effect in some settings. On one process there is no halo exchange, so only `sync`, `no-fuse-update` and `no-fuse` matter. With the Threads backend, kernels always wait for each other and the exchange is never hidden, so the CPU runs compare only `default`, `igg-halo`, `no-fuse-update` and `no-fuse`. The [GPU scaling](@ref performance-gpu) page explains the optimisations.
+Some switches have no effect in some settings. On one process there is no halo exchange, so only `sync`, `no-fuse-update` and `no-fuse` matter. The CPU runs use one process, and with the Threads backend kernels always wait for each other, so they compare only `default`, `no-fuse-update` and `no-fuse`. The [GPU scaling](@ref performance-gpu) page explains the optimisations.
 
 ## Repeats and noise
 

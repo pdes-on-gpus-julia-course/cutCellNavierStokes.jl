@@ -37,9 +37,9 @@
 # While the campaign runs, the backend of the checkout is that of the current phase: Julia
 # sessions started in it meanwhile use that backend and recompile the package.
 #
-# `--quick` runs a short campaign on one node (small grids, 1 to 4 processes or threads, 1 repeat),
-# which takes some minutes per job, to test the pipeline; its results always go to
-# <rundir>/collected. `--jobs` selects some of the benchmark jobs, e.g.
+# `--quick` runs a short campaign on one node (small grids, 1 to 4 processes or threads,
+# 1 repeat), which takes some minutes per job, to test the pipeline; its results always go
+# to <rundir>/collected. `--jobs` selects some of the benchmark jobs, e.g.
 # --jobs="gpu-weak gpu-strong". `--cpus` is the number of cores per Grace CPU (default 72).
 # `--dry-run` prints the commands without running them.
 #

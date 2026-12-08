@@ -59,7 +59,7 @@ else
     # powers of two up to the cores of one Grace CPU, and all its cores
     THREADS=$(printf '%s\n' 1 2 4 8 16 32 64 128 "$CPUS" | awk -v c="$CPUS" '$1 <= c' | sort -nu | xargs)
     SWEEP="64 128 256 512 1024 2048 4096 8192 16384 4096x4096 8192x8192 16384x16384"
-    CPU_SWEEP="64 128 256 512 1024 2048 4096 8192 4096x4096 8192x8192"
+    CPU_SWEEP="64 128 256 512 1024 2048 4096 8192 4096x4096"
     WEAK=4096x4096
     WEAK_LARGE=8192x8192
     STRONG=16384x16384

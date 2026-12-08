@@ -202,9 +202,13 @@ grid_label((nx, ny)) = "$nx × $ny"
 function plot_cpu_threads(file, sweep, memcopy)
     rows = filter(r -> r.variant == "default", sweep)
     threads = sort(unique(r.threads for r in rows))
-    tcolor(n) = cgrad(:viridis)[(findfirst(==(n), threads)-1)/max(1, length(threads) - 1)]
+    tcolor(n) = cgrad(:viridis)[(findfirst(==(n), threads)-1)/max(1, length(threads)-1)]
     fig = Figure(size = (1450, 520))
-    title_label!(fig, "One Grace CPU: grid sweep at each thread count, $(njobs(rows)) job(s)", 3)
+    title_label!(
+        fig,
+        "One Grace CPU: grid sweep at each thread count, $(njobs(rows)) job(s)",
+        3,
+    )
     xticks = (threads, string.(threads))
     ax_g = Axis(
         fig[1, 1];
@@ -412,7 +416,10 @@ function summary_threads(io, sweep, memcopy)
     sweep === nothing && return
     rows = filter(r -> r.variant == "default", sweep)
     threads = sort(unique(r.threads for r in rows))
-    println(io, "### One Grace CPU: grid sweep at each thread count ($(njobs(rows)) job(s))\n")
+    println(
+        io,
+        "### One Grace CPU: grid sweep at each thread count ($(njobs(rows)) job(s))\n",
+    )
     println(io, "`T_eff` in GB/s of the default solver, medians over the jobs.\n")
     grids = sort(unique((r.nx_l, r.ny_l) for r in rows); by = g -> (g[1] * g[2], g[1]))
     out = map(grids) do g
@@ -420,7 +427,8 @@ function summary_threads(io, sweep, memcopy)
             grid_label(g)
             map(threads) do n
                 rr = filter(r -> r.threads == n && (r.nx_l, r.ny_l) == g, rows)
-                isempty(rr) ? "" : @sprintf("%.1f", a_eff(g...) / median_(r.t_it for r in rr))
+                isempty(rr) ? "" :
+                @sprintf("%.1f", a_eff(g...) / median_(r.t_it for r in rr))
             end
         ]
     end
@@ -495,13 +503,7 @@ function main(args)
     results = option(args, "results", String, joinpath(ROOT, "results"))
     summary = option(args, "summary", String, joinpath(dir, "summary.md"))
     mkpath(results)
-    names = [
-        "cpu-memcopy",
-        "cpu-sweep",
-        "gpu-memcopy",
-        "gpu-sweep",
-        first.(SCALING)...,
-    ]
+    names = ["cpu-memcopy", "cpu-sweep", "gpu-memcopy", "gpu-sweep", first.(SCALING)...]
     data = Dict(n => load(dir, n) for n in names)
     all(isnothing, values(data)) && error("no benchmark data in $dir")
     for n in names
@@ -514,10 +516,8 @@ function main(args)
 
     # the CPU with all its cores (the largest thread count)
     sweeps = [(CPU_NAME, at_max_threads(data["cpu-sweep"])), (GPU_NAME, data["gpu-sweep"])]
-    memcopies = [
-        (CPU_NAME, at_max_threads(data["cpu-memcopy"])),
-        (GPU_NAME, data["gpu-memcopy"]),
-    ]
+    memcopies =
+        [(CPU_NAME, at_max_threads(data["cpu-memcopy"])), (GPU_NAME, data["gpu-memcopy"])]
     any(!isnothing ∘ last, sweeps) &&
         plot_single_device(joinpath(results, "perf_single_device.png"), sweeps, memcopies)
     data["cpu-sweep"] === nothing || plot_cpu_threads(

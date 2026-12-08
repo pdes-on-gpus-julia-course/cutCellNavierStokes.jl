@@ -6,8 +6,8 @@ Almost all of the run time of the solver goes into the pressure solve, so the be
 | :--- | :--- |
 | [Methodology](@ref performance-methodology) | how the solver times itself, `T_eff` and `T_peak`, efficiencies, the variants of the solver, repeats and raw data |
 | [One device](@ref performance-single) | one Grace CPU and one GH200 against the grid size, next to the memory-copy throughput |
-| [CPU scaling](@ref performance-cpu) | strong and weak scaling over the threads of one Grace CPU, and over up to 16 Grace CPUs with MPI |
-| [GPU scaling](@ref performance-gpu) | strong and weak scaling on up to 16 GH200, with and without each optimisation of the solver, and CPU against GPU |
+| [CPU threads](@ref performance-cpu) | the grid sweep of one Grace CPU at 1 to 72 threads, next to the memory-copy throughput |
+| [GPU scaling](@ref performance-gpu) | strong and weak scaling on up to 16 GH200, with and without each optimisation of the solver |
 
 !!! info "Results pending"
     The numbers on these pages come from the next run of `scripts/benchmark_daint.sh`. Its tables are written to [`docs/benchmarks/summary.md`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/summary.md). The figures are named in the text until `results/perf_*.png` exist, since Documenter stops at missing images.

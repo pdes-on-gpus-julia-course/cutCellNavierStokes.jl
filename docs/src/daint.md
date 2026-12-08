@@ -42,9 +42,7 @@ The backend is a preference of the package, fixed when it is precompiled (see [B
 
    | Job | Nodes | Measures | Raw data |
    | :--- | :--- | :--- | :--- |
-   | `cpu-single` | 1 | memory copy and grid sweep on one Grace CPU, 72 threads | `cpu-memcopy`, `cpu-sweep` |
-   | `cpu-threads` | 1 | 1 to 72 threads on one Grace CPU, strong and weak | `cpu-threads-strong`, `cpu-threads-weak` |
-   | `cpu-weak`, `cpu-strong` | 4 | 1 to 16 Grace CPUs, one MPI process with 72 threads each | `cpu-weak`, `cpu-strong` |
+   | `cpu-sweep` | 1 | memory copy and grid sweep on one Grace CPU, at 1 to 72 threads | `cpu-memcopy`, `cpu-sweep` |
    | `gpu-single` | 1 | memory copy and grid sweep on one GH200 | `gpu-memcopy`, `gpu-sweep` |
    | `gpu-weak`, `gpu-weak-large` | 4 | 1 to 16 GH200, 4096 × 4096 and 8192 × 8192 per GPU | `gpu-weak`, `gpu-weak-large` |
    | `gpu-strong`, `gpu-strong-small` | 4 | 1 to 16 GH200, 16384 × 16384 and 4096 × 4096 in total | `gpu-strong`, `gpu-strong-small` |

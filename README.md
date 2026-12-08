@@ -63,13 +63,13 @@ mpiexecjl -n 4 julia --project=. script.jl
 - [Backends and MPI](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/backends/): CPU threads, GPU, several processes
 - [Method](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/method/): equations and numerical scheme
 - [Examples](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/examples/): other bodies, 3D ball and gear, comparison with an exact solution
-- [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/): benchmarks on one Grace CPU and one GH200, weak and strong scaling on up to 16 CPUs and 16 GPUs
+- [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/): benchmarks on one Grace CPU (1 to 72 threads) and one GH200, weak and strong scaling on up to 16 GPUs
 - [Running on a cluster (daint)](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/daint/): setup, job scripts, making the 3D videos
 - [Development](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/development/): tests, formatting, building the documentation
 
 ## Performance in brief
 
-The benchmarks are being remeasured with the solver's own timer. `scripts/benchmark_daint.sh` runs all of them on daint with one command: one Grace CPU and one GH200 against the grid size, strong and weak scaling over the threads of a Grace CPU, and strong and weak scaling on up to 16 Grace CPUs and 16 GH200 GPUs, with every optimisation of the solver switched off in turn. The [performance pages](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/) explain the method and the results.
+The benchmarks are being remeasured with the solver's own timer. `scripts/benchmark_daint.sh` runs all of them on daint with one command: one Grace CPU at 1 to 72 threads and one GH200 against the grid size, and strong and weak scaling on up to 16 GH200 GPUs, with every optimisation of the solver switched off in turn. The [performance pages](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/) explain the method and the results.
 
 ## Milestones
 

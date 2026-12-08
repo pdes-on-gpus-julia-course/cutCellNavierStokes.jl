@@ -35,15 +35,6 @@ A grid of 16384 × 16384 cells, the largest that fits on one GH200 (its fields t
 !!! info "Results pending"
     To be written from the tables "Strong scaling on GH200" in `docs/benchmarks/summary.md`.
 
-## CPU against GPU
-
-The default solver on Grace CPUs (one process with 72 threads per CPU) and on GH200 GPUs (one process per GPU), in weak scaling with 4096 × 4096 cells per device and in strong scaling of a 16384 × 16384 grid.
-
-*Figure (pending): Grace CPUs against GH200 GPUs, `results/perf_cpu_vs_gpu.png`.*
-
-!!! info "Results pending"
-    The ratio of the CPU and GPU times per iteration, node against node.
-
 ## What is left
 
 - **The velocity halos.** The direct and hidden exchange cover only the pressure, which is exchanged in every pressure iteration. The velocities, once per time step, still use `update_halo!`; this shows in `t_out`.
