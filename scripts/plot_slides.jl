@@ -81,6 +81,21 @@ function end_labels!(ax, x, ys, texts, colors; sep, logy = false)
     end
 end
 
+# vertical line between two values of one x with their ratio next to it, "13×"
+function ratio_mark!(ax, x, lo, hi; logy = false, side = :left, digits = 0, suffix = "")
+    lines!(ax, [x, x], [lo, hi]; color = :black, linewidth = 2.5)
+    text!(
+        ax,
+        x,
+        logy ? sqrt(lo * hi) : (lo + hi) / 2;
+        text = Printf.format(Printf.Format("%.$(digits)f×"), hi / lo) * suffix,
+        align = (side, :center),
+        offset = (side == :left ? 10 : -10, 0),
+        font = :bold,
+        fontsize = 26,
+    )
+end
+
 # 4096x2048 -> "4096×2048"
 grid_label(nx, ny) = "$nx×$ny"
 tick_label(nx, ny) = "$nx\n× $ny"
@@ -140,9 +155,9 @@ function fig_cpu_gpu()
     xs = [nx * ny for (nx, ny) in grids]
 
     series = [
-        ("CPU, 1 core", rows_by_grid(cpu1), C_CPU[1], :rect, :dash),
-        ("CPU, 8 threads", rows_by_grid(cpu8), C_CPU[2], :diamond, :dash),
-        ("GPU (GH200)", gpu, C_WAIT, :circle, :solid),
+        ("M1 Pro CPU, 1 core", rows_by_grid(cpu1), C_CPU[1], :rect, :dash),
+        ("M1 Pro CPU, 8 threads", rows_by_grid(cpu8), C_CPU[2], :diamond, :dash),
+        ("GH200 GPU", gpu, C_WAIT, :circle, :solid),
     ]
 
     fig = Figure(size = (1100, 500), figure_padding = (10, 45, 10, 10))
@@ -176,17 +191,7 @@ function fig_cpu_gpu()
     c8, tg = rows_by_grid(cpu8)[g].t_it, gpu[g].t_it
     c1 = rows_by_grid(cpu1)[g].t_it
     x = g[1] * g[2]
-    lines!(axes[1], [x, x], [tg, c8]; color = :black, linewidth = 2.5)
-    text!(
-        axes[1],
-        x,
-        sqrt(tg * c8);
-        text = @sprintf("%.0f×", c8 / tg),
-        align = (:left, :center),
-        offset = (10, 0),
-        font = :bold,
-        fontsize = 26,
-    )
+    ratio_mark!(axes[1], x, tg, c8; logy = true)
     println("slides_cpu_gpu: GPU (wait, unfused) vs CPU at 2048x1024")
     @printf("  t_it [ms]: 1 core %.4f, 8 threads %.4f, GPU %.4f\n", c1, c8, tg)
     @printf("  GPU / 8 threads %.2f, GPU / 1 core %.2f\n", c8 / tg, c1 / tg)
@@ -259,21 +264,49 @@ function fig_one_gpu()
             100 * st[last_stage].rows[g].T_eff / T_peak,
         )
     end
-    # annotate the best plotted point
-    gs = filter(g -> haskey(st[last_stage].rows, g), grids)
-    if !isempty(gs)
-        g = gs[argmax([st[last_stage].rows[g].T_eff for g in gs])]
-        te = st[last_stage].rows[g].T_eff
+    # the best measured point: the fused kernel on a square grid of the long runs (b20),
+    # drawn as an extra marker at its number of cells, with its share of the peak
+    long = st[last_stage].long
+    if !isempty(long)
+        g = argmax(k -> long[k].T_eff, collect(keys(long)))
+        te = long[g].T_eff
+        scatter!(
+            axes[2],
+            [g[1] * g[2]],
+            [te];
+            marker = :star5,
+            markersize = 26,
+            color = C_FUSED,
+            strokecolor = :black,
+            strokewidth = 1.5,
+        )
         text!(
             axes[2],
             g[1] * g[2],
             te;
-            text = @sprintf("%.0f %% of peak", 100 * te / T_peak),
+            text = @sprintf(
+                "%s: %.1f TB/s\n%.0f %% of peak",
+                grid_label(g...),
+                te / 1e3,
+                100 * te / T_peak
+            ),
             align = (:right, :bottom),
-            offset = (30, 12),
+            offset = (40, 16),
             color = C_FUSED,
             font = :bold,
             fontsize = 24,
+        )
+    end
+    # gain of removing the waits on the smallest grid, where the launches dominate
+    if haskey(st, "wait") && haskey(st, "nowait")
+        g = grids[1]
+        ratio_mark!(
+            axes[1],
+            g[1] * g[2],
+            st["nowait"].rows[g].t_it,
+            st["wait"].rows[g].t_it;
+            logy = true,
+            digits = 1,
         )
     end
     slide_save(joinpath(RESULTS, "slides_one_gpu.png"), fig)
@@ -336,24 +369,24 @@ function fig_weak()
     procs = [1, 4, 8, 16]
     series = [
         (
-            "step 4: wait, exchange exposed",
+            "wait for every kernel, exchange exposed",
             stage_medians(b8, "sync-exposed", procs),
             C_WAIT,
             :circle,
         ),
         (
-            "steps 5-6: hidden, no waits",
+            "no waits, exchange hidden",
             stage_medians(b15, "async-hidden", procs),
             C_NOWAIT,
             :rect,
         ),
         (
-            "steps 8-9: events + direct exchange",
+            "event waits + direct exchange",
             stage_medians(b15, "direct-hidden", procs),
             C_DIRECT,
             :utriangle,
         ),
-        ("fused kernels", stage_medians(b23, "fused-hidden", procs), C_FUSED, :diamond),
+        ("+ fused kernel", stage_medians(b23, "fused-hidden", procs), C_FUSED, :diamond),
     ]
     series = filter(s -> haskey(s[2], 1) && length(s[2]) > 1, series)
 
@@ -404,6 +437,9 @@ function fig_weak()
     )
     hlines!(axes[1], 1.0; color = :gray, linestyle = :dash, linewidth = 2)
     ylims!(axes[2], 0, 1.15 * maximum(last_t))
+    # total gain of all stages on 16 GPUs, right of the end labels
+    xlims!(axes[2], 0.8, 16 * 4.4)
+    ratio_mark!(axes[2], 16 * 2.2, minimum(last_t), maximum(last_t); digits = 1)
     Legend(fig[2, 1:2], axes[1]; orientation = :horizontal, nbanks = 2)
     slide_save(joinpath(RESULTS, "slides_weak.png"), fig)
 end
@@ -415,9 +451,9 @@ function fig_strong()
     b22 = read_stages(joinpath(BENCHDIR, "b22_strong_scaling_final_daint_gh200.txt"))
     pick(stage, job) = filter(r -> r.stage == stage && r.job == job, b22)
     series = [
-        ("before steps 8-9", b18, C_OLD, :circle),
-        ("final, unfused", pick("direct-hidden", "5562847"), C_DIRECT, :utriangle),
-        ("final, fused", pick("fused-hidden", "5562847"), C_FUSED, :diamond),
+        ("no waits, exchange hidden", b18, C_OLD, :circle),
+        ("event waits + direct exchange", pick("direct-hidden", "5562847"), C_DIRECT, :utriangle),
+        ("+ fused kernel", pick("fused-hidden", "5562847"), C_FUSED, :diamond),
     ]
     series = filter(s -> any(r -> r.procs == 1, s[2]), series)
     procs = [1, 2, 4, 8, 16]
