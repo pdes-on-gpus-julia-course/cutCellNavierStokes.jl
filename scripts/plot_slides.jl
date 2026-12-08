@@ -3,7 +3,8 @@
 #     julia --project=. scripts/plot_slides.jl
 #
 # writes results/slides_cpu_gpu.png (b0, b1, b19), slides_one_gpu.png (b19, b20, b21),
-# slides_weak.png (b8, b15, b23) and slides_strong.png (b18, b22), and prints the numbers
+# slides_weak.png (b8, b15, b23), slides_strong.png (b18, b22), slides_cpu.png (b0, b1) and
+# slides_weak_8192.png (b10, b16), and prints the numbers
 # shown in the figures. Uses the readers of scripts/plot_benchmark.jl.
 using CairoMakie
 using Printf
@@ -452,7 +453,12 @@ function fig_strong()
     pick(stage, job) = filter(r -> r.stage == stage && r.job == job, b22)
     series = [
         ("no waits, exchange hidden", b18, C_OLD, :circle),
-        ("event waits + direct exchange", pick("direct-hidden", "5562847"), C_DIRECT, :utriangle),
+        (
+            "event waits + direct exchange",
+            pick("direct-hidden", "5562847"),
+            C_DIRECT,
+            :utriangle,
+        ),
         ("+ fused kernel", pick("fused-hidden", "5562847"), C_FUSED, :diamond),
     ]
     series = filter(s -> any(r -> r.procs == 1, s[2]), series)
@@ -540,15 +546,143 @@ function fig_strong()
     slide_save(joinpath(RESULTS, "slides_strong.png"), fig)
 end
 
+# ---------------------------------------------------------------- figure 5
+
+# Threads backend on the Apple M1 Pro: broadcasting baseline and the kernels on 1, 4, 8 threads
+function fig_cpu()
+    b0 = read_benchmark(joinpath(BENCHDIR, "b0_cpu_baseline_apple_m1_pro.txt"))
+    b1 = read_benchmark(joinpath(BENCHDIR, "b1_threads_apple_m1_pro.txt"))
+    pick(l) = rows_by_grid(only(filter(r -> r.label == l, b1)))
+    series = [
+        ("broadcasting, 1 core", rows_by_grid(b0[1]), C_CPU[1], :rect, :dash),
+        ("kernels, 1 thread", pick("1 thread"), C_WAIT, :circle, :solid),
+        ("kernels, 4 threads", pick("4 threads"), C_NOWAIT, :utriangle, :solid),
+        ("kernels, 8 threads", pick("8 threads"), C_FUSED, :diamond, :solid),
+    ]
+    grids = half_grids((s[2] for s in series)...)
+    xs = [nx * ny for (nx, ny) in grids]
+
+    fig = Figure(size = (1100, 500), figure_padding = (10, 45, 10, 10))
+    ticks = (xs, [tick_label(g...) for g in grids])
+    axes = [
+        Axis(
+            fig[1, i];
+            xscale = log2,
+            yscale,
+            xticks = ticks,
+            xlabel = "grid nx × ny",
+            ylabel,
+            limits = ((xs[1] / 1.5, xs[end] * 1.5), nothing),
+        ) for (i, (ylabel, yscale)) in enumerate([
+            ("time per pressure iteration [ms]", log10),
+            ("effective throughput T_eff [GB/s]", identity),
+        ])
+    ]
+    for (label, rows, color, marker, style) in series
+        g = [k for k in grids if haskey(rows, k)]
+        x = [k[1] * k[2] for k in g]
+        slide_series!(axes[1], x, [rows[k].t_it for k in g]; label, color, marker, style)
+        slide_series!(axes[2], x, [rows[k].T_eff for k in g]; color, marker, style)
+    end
+    ylims!(axes[2], 0, nothing)
+    axes[1].yticks = ([0.01, 0.1, 1, 10], ["0.01", "0.1", "1", "10"])
+    axislegend(axes[1]; position = :lt)
+
+    # gain of the kernels on 8 threads over the baseline on the largest grid
+    g = grids[end]
+    lo, hi = series[4][2][g].t_it, series[1][2][g].t_it
+    ratio_mark!(axes[1], g[1] * g[2], lo, hi; logy = true, side = :right, digits = 1)
+    println("slides_cpu: t_it [ms] and T_eff [GB/s] at $(grid_label(g...))")
+    for (label, rows, _, _, _) in series
+        @printf("  %-22s %8.4f %8.1f\n", label, rows[g].t_it, rows[g].T_eff)
+    end
+    slide_save(joinpath(RESULTS, "slides_cpu.png"), fig)
+end
+
+# ---------------------------------------------------------------- figure 6
+
+# weak scaling with the larger block, 8192 x 8192 per GPU
+function fig_weak_8192()
+    b10 = read_stages(joinpath(BENCHDIR, "b10_stages_8192_daint_gh200.txt"))
+    b16 = read_stages(joinpath(BENCHDIR, "b16_stages_8192_steps8_9_daint_gh200.txt"))
+    procs = [1, 4, 16]
+    series = [
+        (
+            "wait for every kernel, exchange exposed",
+            stage_medians(b10, "sync-exposed", procs),
+            C_WAIT,
+            :circle,
+        ),
+        (
+            "no waits, exchange hidden",
+            stage_medians(b16, "async-hidden", procs),
+            C_NOWAIT,
+            :rect,
+        ),
+        (
+            "event waits + direct exchange",
+            stage_medians(b16, "direct-hidden", procs),
+            C_DIRECT,
+            :utriangle,
+        ),
+    ]
+    series = filter(s -> haskey(s[2], 1) && length(s[2]) > 1, series)
+
+    fig = Figure(size = (1100, 580), figure_padding = (10, 45, 10, 10))
+    axes = [
+        Axis(
+            fig[1, i];
+            xscale = log2,
+            xticks = procs,
+            xlabel = "GPUs",
+            ylabel,
+            limits = ((0.8, 16 * 2.3), ylim),
+        ) for (i, (ylabel, ylim)) in enumerate([
+            ("weak-scaling efficiency t(1) / t(N)", (0.5, 1.05)),
+            ("time per pressure iteration [ms]", (0, nothing)),
+        ])
+    ]
+    println("slides_weak_8192: median over the jobs of t_it [ms] and efficiency")
+    last_eff, last_t = Float64[], Float64[]
+    for (label, med, color, marker) in series
+        p = sort(collect(keys(med)))
+        t = [med[k] for k in p]
+        eff = t[1] ./ t
+        for i in eachindex(p)
+            @printf("%-40s %5d %10.4f %8.3f\n", label, p[i], t[i], eff[i])
+        end
+        slide_series!(axes[1], p, eff; label, color, marker)
+        slide_series!(axes[2], p, t; color, marker)
+        push!(last_eff, eff[end])
+        push!(last_t, t[end])
+    end
+    cols = [s[3] for s in series]
+    end_labels!(
+        axes[1],
+        16,
+        last_eff,
+        [@sprintf("%.2f", e) for e in last_eff],
+        cols;
+        sep = 0.045,
+    )
+    end_labels!(axes[2], 16, last_t, [@sprintf("%.2f", t) for t in last_t], cols; sep = 0.3)
+    hlines!(axes[1], 1.0; color = :gray, linestyle = :dash, linewidth = 2)
+    ylims!(axes[2], 0, 1.15 * maximum(last_t))
+    Legend(fig[2, 1:2], axes[1]; orientation = :horizontal, nbanks = 2)
+    slide_save(joinpath(RESULTS, "slides_weak_8192.png"), fig)
+end
+
 # ---------------------------------------------------------------- main
 
 function slides_main()
     set_theme!(SLIDE_THEME)
-    which = isempty(ARGS) ? ["1", "2", "3", "4"] : ARGS
+    which = isempty(ARGS) ? ["1", "2", "3", "4", "5", "6"] : ARGS
     "1" in which && fig_cpu_gpu()
     "2" in which && fig_one_gpu()
     "3" in which && fig_weak()
     "4" in which && fig_strong()
+    "5" in which && fig_cpu()
+    "6" in which && fig_weak_8192()
 end
 
 slides_main()
