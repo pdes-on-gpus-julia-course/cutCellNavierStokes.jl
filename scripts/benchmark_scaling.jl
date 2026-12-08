@@ -42,17 +42,14 @@
 #
 # `--no-hide-comm` runs the solver with `hide_comm = false`: the halo exchange of the
 # pressure then waits for the whole pressure update instead of overlapping with it.
-# `--sync-kernels` waits for every kernel, as the solver did before. `--no-event-wait` waits
+# `--sync-kernels` waits for every kernel. `--no-event-wait` waits
 # for the whole GPU before the hidden pressure update (`event_wait = false`). `--igg-halo`
 # exchanges the pressure halo with update_halo! of ImplicitGlobalGrid (`direct_halo =
 # false`). `--no-fuse` runs the three separate kernels (fluxes and residual) of the pressure
 # iteration instead of the fused residual kernel (`fuse_kernels = false`). `--no-fuse-update`
-# runs the pressure update and the search vector as separate kernels instead of fusing them
-# into the residual kernel (`fuse_update = false`); `--no-fuse` implies it. Together the
+# turns off the kernel that runs a whole pressure iteration (`fuse_update = false`);
+# `--no-fuse` implies it. Together the
 # flags reproduce earlier stages of the solver (scripts/sbatch_daint_stages.sh).
-#
-# This script was called scripts/benchmark_weak_scaling.jl before strong scaling was added;
-# the raw data of steps 4 to 9 on the performance page name it by that name.
 using CutCellNavierStokes
 using LinearAlgebra
 using Printf

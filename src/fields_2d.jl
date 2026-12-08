@@ -81,7 +81,7 @@ end
         Vx2 = @zeros(nx+3, ny+2),
         Vy2 = @zeros(nx+2, ny+3),
         P,
-        P2 = copy(P),
+        P2 = copy(P),  # with valid ghost values before the first swap
         DP = @zeros(nx, ny),
         RP = @zeros(nx, ny),
         ZP = @zeros(nx, ny),

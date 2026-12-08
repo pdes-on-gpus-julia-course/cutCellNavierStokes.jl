@@ -5,7 +5,7 @@
 #     sbatch scripts/sbatch_nsys.sh <stage> [nx_lXny_l]
 #
 # with a stage of scripts/sbatch_daint_stages.sh (keys of STAGES below, update-hidden is the
-# solver default; the old names nohide and hide are sync-exposed and sync-hidden), and an
+# solver default), and an
 # optional block per GPU (default 4096x4096).
 #
 # A first call compiles the solver; the second call, which is recorded, makes NT time steps
@@ -39,8 +39,6 @@ const STAGES = Dict(
     "direct-hidden" => stage(false, true, true, true),
     "fused-hidden" => stage(false, true, true, true, true),
     "update-hidden" => stage(false, true, true, true, true, true),
-    "nohide" => stage(true, false, false, false),
-    "hide" => stage(true, true, false, false),
 )
 length(ARGS) in (1, 2) && haskey(STAGES, ARGS[1]) || error(
     "usage: julia --project=. scripts/profile_nsys.jl <stage> [nx_lXny_l], stages $(keys(STAGES))",
