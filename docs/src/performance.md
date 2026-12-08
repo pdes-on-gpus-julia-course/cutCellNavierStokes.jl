@@ -438,7 +438,7 @@ srun -n N julia --project=. scripts/benchmark_scaling.jl --global [nxXny] [--no-
 
 In a strong-scaling test the global grid stays fixed, so each GPU gets a smaller block as GPUs are added. Ideally `t_it` drops in proportion to the number of GPUs `N`. The speedup is `t_it(1) / t_it(N)`, ideally `N`, and the efficiency is `t_it(1) / (N · t_it(N))`, ideally 1.
 
-The grid is 16384 × 16384, the largest grid of the weak-scaling runs. Its fields take about 36 GB, so it still fits on one GH200. On 1, 2, 4, 8 and 16 GPUs the blocks are 16384 × 16384, 8192 × 16384, 8192 × 8192, 4096 × 8192 and 4096 × 4096. The iteration time shrinks about `N`-fold, so the benchmark raises the iteration counts with `N` to keep the time differences at several seconds. The two final runs use the solver with the direct exchange, hidden, and the unfused (job 5562539, `sbatch scripts/sbatch_daint_strong.sh`) or the fused kernels (job 5562847, a job script that is not in the repository, see the header of [b22](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b22_strong_scaling_final_daint_gh200.txt)).
+The grid is 16384 × 16384, the largest grid of the weak-scaling runs. Its fields take about 36 GB, so it still fits on one GH200. On 1, 2, 4, 8 and 16 GPUs the blocks are 16384 × 16384, 8192 × 16384, 8192 × 8192, 4096 × 8192 and 4096 × 4096. The iteration time shrinks about `N`-fold, so the benchmark raises the iteration counts with `N` to keep the time differences at several seconds. The final runs use the solver with the direct exchange, hidden. Job 5562847 ran the unfused (`--no-fuse`) and the fused kernels back to back for each number of GPUs; job 5562539 (`sbatch scripts/sbatch_daint_strong.sh`, before the fused kernel) is a second unfused run. Both are in [b22](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b22_strong_scaling_final_daint_gh200.txt).
 
 ![Strong scaling on GH200: speedup and efficiency](assets/results/slides_strong.png)
 
@@ -508,7 +508,7 @@ Every raw file in [docs/benchmarks](https://github.com/pdes-on-gpus-julia-course
 | Memory-copy peak | b21 | `sbatch scripts/sbatch_daint.sh memcopy` |
 | 10, weak scaling | b23 | `sbatch scripts/sbatch_daint_stages.sh --stages="direct-hidden fused-hidden"` |
 | 11, first measurement | b18 | `sbatch scripts/sbatch_daint_strong.sh` at commit `4ec87f0` |
-| 11, final | b22 | `sbatch scripts/sbatch_daint_strong.sh` (job 5562539, unfused) and a job script that is not in the repository (job 5562847), see the header |
+| 11, final | b22 | `sbatch scripts/sbatch_daint_strong.sh [--no-fuse]`; job 5562847 ran both variants back to back for each number of GPUs with half the iteration counts, see the header |
 | 3D | b24 | `sbatch scripts/sbatch_daint_bench_3d.sh` |
 
 The steps 10 and 11 results (b19, b20, b23 and job 5562847 of b22) used commit `6523ba5` with changes, b21, b24 and job 5562539 of b22 commit `e3a0310` with changes; b19 and b20 use the `--max-work` option of `scripts/benchmark.jl`. Steps 6 and 7 were measured with commit `646902d`, except b7 (`d594498`, which adds `--n2` and `--nt2` to `scripts/benchmark.jl`) and b11 (`737cd6d`, which adds the block size to the profiling scripts). The solver code is the same in all three. The first measurement of step 5 (b4, b5) used commit `344961d`. Before step 11, `scripts/benchmark_scaling.jl` was called `scripts/benchmark_weak_scaling.jl`, which is the name the raw files of steps 4 to 9 give.
