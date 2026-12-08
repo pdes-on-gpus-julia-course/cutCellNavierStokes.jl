@@ -3,9 +3,11 @@
 # selected for the package (Threads or CUDA, see the documentation).
 #
 #     julia --project=. [--threads=N,0] scripts/benchmark.jl [nx ...] [--sync-kernels]
-#          [--n2=N] [--nt2=N]
+#          [--no-fuse] [--n2=N] [--nt2=N]
 #
 # `--sync-kernels` waits for every kernel, as the solver did before asynchronous launches.
+# `--no-fuse` runs the three separate kernels (fluxes and residual) of the pressure
+# iteration instead of the fused residual kernel (`fuse_kernels = false`).
 # `--n2` and `--nt2` fix the iteration and step counts for all sizes (default: scaled with
 # the grid size, see n2_for). On a GPU the scaled counts are too small: use e.g.
 # --n2=10010 --nt2=5002 so that each timed difference is well above the per-call jitter.
@@ -70,6 +72,7 @@ function timed_run(nx, ny, nt, niter)
         eps_tol = 0.0,
         nchck = niter + 1,
         sync_kernels = SYNC,
+        fuse_kernels = FUSE,
         do_vis = false,
         verbose = false,
     )
@@ -82,6 +85,7 @@ end
 min_time(nx, ny, nt, niter) = minimum(timed_run(nx, ny, nt, niter) for _ = 1:NREP)
 
 const SYNC = "--sync-kernels" in ARGS
+const FUSE = !("--no-fuse" in ARGS)
 function count_arg(name)
     i = findlast(startswith("--$name="), ARGS)
     return i === nothing ? nothing : parse(Int, split(ARGS[i], "=")[2])
@@ -111,7 +115,7 @@ println(provenance())
     BLAS.get_num_threads()
 )
 println("eps_tol = 0, nchck > niter, ndrel = 10, min of $NREP runs per wall time")
-println("sync_kernels = $SYNC")
+println("sync_kernels = $SYNC, fuse_kernels = $FUSE")
 println("t_it:  difference of nt = $NT_P runs with niter = $N1 and niter = n2")
 println("t_out: difference of niter = 0 runs with nt = $NT1 and nt = nt2")
 println("T_eff = A_eff / t_it, A_eff = (2*2 + 3) * nx * ny * 8 B")

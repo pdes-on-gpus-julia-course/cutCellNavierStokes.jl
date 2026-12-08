@@ -43,8 +43,9 @@
 # `--sync-kernels` waits for every kernel, as the solver did before. `--no-event-wait` waits
 # for the whole GPU before the hidden pressure update (`event_wait = false`). `--igg-halo`
 # exchanges the pressure halo with update_halo! of ImplicitGlobalGrid (`direct_halo =
-# false`). Together the flags reproduce earlier stages of the solver
-# (scripts/sbatch_daint_stages.sh).
+# false`). `--no-fuse` runs the three separate kernels (fluxes and residual) of the pressure
+# iteration instead of the fused residual kernel (`fuse_kernels = false`). Together the
+# flags reproduce earlier stages of the solver (scripts/sbatch_daint_stages.sh).
 #
 # This script was called scripts/benchmark_weak_scaling.jl before strong scaling was added;
 # the raw data of steps 4 to 9 on the performance page name it by that name.
@@ -58,6 +59,7 @@ include("benchmark_common.jl")
 function parse_args(args, nprocs)
     sz, n2, nt2, out, strong = nothing, nothing, nothing, nothing, false
     hide_comm, sync_kernels, event_wait, direct_halo = true, false, true, true
+    fuse_kernels = true
     for arg in args
         if arg == "--global"
             strong = true
@@ -69,6 +71,8 @@ function parse_args(args, nprocs)
             event_wait = false
         elseif arg == "--igg-halo"
             direct_halo = false
+        elseif arg == "--no-fuse"
+            fuse_kernels = false
         elseif startswith(arg, "--n2=")
             n2 = parse(Int, arg[6:end])
         elseif startswith(arg, "--nt2=")
@@ -85,15 +89,32 @@ function parse_args(args, nprocs)
     n2 > N1 && (n2 - N1) % 10 == 0 ||
         error("--n2 must be larger than $N1 and n2 - $N1 a multiple of ndrel = 10")
     nt2 > NT1 || error("--nt2 must be larger than $NT1")
-    return sz, n2, nt2, out, strong, hide_comm, sync_kernels, event_wait, direct_halo
+    return sz,
+    n2,
+    nt2,
+    out,
+    strong,
+    hide_comm,
+    sync_kernels,
+    event_wait,
+    direct_halo,
+    fuse_kernels
 end
 
 MPI.Init()
 const comm = MPI.COMM_WORLD
 const me = MPI.Comm_rank(comm)
 const nprocs = MPI.Comm_size(comm)
-const size_arg, n2, nt2, out, strong, hide_comm, sync_kernels, event_wait, direct_halo =
-    parse_args(ARGS, nprocs)
+const size_arg,
+n2,
+nt2,
+out,
+strong,
+hide_comm,
+sync_kernels,
+event_wait,
+direct_halo,
+fuse_kernels = parse_args(ARGS, nprocs)
 const dimx, dimy = MPI.Dims_create(nprocs, (0, 0))
 if strong
     size_arg[1] % dimx == 0 && size_arg[2] % dimy == 0 || error(
@@ -121,6 +142,7 @@ function timed_run(nx, ny, nt, niter)
         sync_kernels,
         event_wait,
         direct_halo,
+        fuse_kernels,
         do_vis = false,
         verbose = false,
     )
@@ -159,7 +181,7 @@ if me == 0
     println(provenance())
     println("eps_tol = 0, nchck > niter, ndrel = 10, min of $NREP runs per wall time")
     println(
-        "hide_comm = $hide_comm, sync_kernels = $sync_kernels, event_wait = $event_wait, direct_halo = $direct_halo",
+        "hide_comm = $hide_comm, sync_kernels = $sync_kernels, event_wait = $event_wait, direct_halo = $direct_halo, fuse_kernels = $fuse_kernels",
     )
     println(
         strong ?

@@ -221,6 +221,7 @@ function solve_pressure!(
     hide_comm,
     event_wait,
     halo,
+    fuse_kernels,
 )
     (; nx, ny, nx_g, dx, dy, me, comm) = grid
     (; Vx, Vy, P, DP, RP, ZP, ZP0, qx, qy) = F
@@ -233,12 +234,27 @@ function solve_pressure!(
         update_pressure_and_halo_2d!(P, DP, alpha, grid, hide, event_wait, halo)
         set_pressure_ghosts_2d!(P, Pin, Pout, grid)
 
-        # fluid fluxes of the corrected velocity, zero through the walls (omega_y = 0)
-        @launch (1:(nx+1), 1:ny) flux_x_2d!(qx, Vx, P, omega_x_d, delta_t, dx)
-        @launch (1:nx, 1:(ny+1)) flux_y_2d!(qy, Vy, P, omega_y_d, delta_t, dy)
+        if fuse_kernels
+            # residual with the fluxes of the corrected velocity computed inline
+            @launch (1:nx, 1:ny) residual_fused_2d!(
+                RP,
+                Vx,
+                Vy,
+                P,
+                omega_x_d,
+                omega_y_d,
+                delta_t,
+                dx,
+                dy,
+            )
+        else
+            # fluid fluxes of the corrected velocity, zero through the walls (omega_y = 0)
+            @launch (1:(nx+1), 1:ny) flux_x_2d!(qx, Vx, P, omega_x_d, delta_t, dx)
+            @launch (1:nx, 1:(ny+1)) flux_y_2d!(qy, Vy, P, omega_y_d, delta_t, dy)
 
-        # compute residual
-        @launch (1:nx, 1:ny) residual_2d!(RP, qx, qy, dx, dy)
+            # compute residual
+            @launch (1:nx, 1:ny) residual_2d!(RP, qx, qy, dx, dy)
+        end
 
         # global check, so that all processes stop together
         if iter == 1 || iter % nchck == 0

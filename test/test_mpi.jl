@@ -209,6 +209,28 @@ end
         end
     end
 
+    # fusing the flux and residual kernels must give identical bits, with and without hiding
+    @testset "fused pressure kernels, layout $dimx × $dimy" for (dimx, dimy) in LAYOUTS
+        case = (; potential = cylinder(0.3, 0.2, 1.5), nx = 160, ny = 40, nt = 5)
+        for hide_comm in (true, false)
+            r_fused = navier_stokes_2d(; case..., quiet..., dimx, dimy, hide_comm)
+            r_plain = navier_stokes_2d(;
+                case...,
+                quiet...,
+                dimx,
+                dimy,
+                hide_comm,
+                fuse_kernels = false,
+            )
+            if me == 0
+                for name in (:Vx, :Vy, :P, :theta)
+                    @test getfield(r_fused, name) == getfield(r_plain, name)
+                end
+                @test r_fused.t == r_plain.t
+            end
+        end
+    end
+
     @testset "regression: full fields" begin
         r = navier_stokes_2d(; REF_CASE_2D...)
         if me == 0

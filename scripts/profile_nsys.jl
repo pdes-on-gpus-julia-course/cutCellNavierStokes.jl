@@ -57,6 +57,7 @@ run(nx, ny, nt) = navier_stokes_2d(;
     sync_kernels,
     event_wait,
     direct_halo,
+    fuse_kernels = false,  # the stages predate the fused residual kernel
     do_vis = false,
     verbose = false,
 )
