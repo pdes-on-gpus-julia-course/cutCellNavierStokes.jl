@@ -1,0 +1,29 @@
+# Memory-copy peak of one GH200 on daint, scripts/benchmark_memcopy.jl (triad and copy
+# kernels), job 5562879, code at commit e3a0310 with changes. T_peak is the triad
+# value on the largest grid:
+#
+#     sbatch scripts/sbatch_daint.sh memcopy
+#
+CutCellNavierStokes memory-copy benchmark, scripts/benchmark_memcopy.jl
+backend: CUDA, device: NVIDIA GH200 120GB
+Julia 1.13.1, unknown, aarch64-linux-gnu
+commit e3a0310d012d+changes, Slurm job 5562879 on nid005710
+ParallelStencil 0.17.2, ImplicitGlobalGrid 0.18.0, CUDA.jl 6.5.1, CUDA runtime 12.9.0
+min of 10 samples of 20 asynchronous launches, one synchronisation per sample
+triad: C2 = C + A (ParallelStencil kernel), T = 3 nx ny 8 B / t
+copy:  copyto!(B, A),                       T = 2 nx ny 8 B / t
+
+    nx     ny   triad [ms]    copy [ms]   triad [GB/s]    copy [GB/s]
+    64     32      0.00441      0.00289          11.15          11.35
+   128     64      0.00425      0.00292          46.23          44.86
+   256    128      0.00464      0.00287         169.50         182.56
+   512    256      0.00443      0.00303         709.54         692.43
+  1024    512      0.00476      0.00353        2643.55        2377.79
+  2048   1024      0.01450      0.00688        3471.44        4876.11
+  4096   2048      0.05936      0.04110        3391.62        3265.92
+  8192   4096      0.22607      0.15261        3562.19        3517.85
+ 16384   8192      0.89263      0.59884        3608.68        3586.09
+  4096   4096      0.11462      0.07829        3512.92        3428.71
+  8192   8192      0.44774      0.30138        3597.20        3562.71
+ 16384  16384      1.78180      1.19361        3615.71        3598.31
+T_peak (largest grid, triad): 3615.71 GB/s

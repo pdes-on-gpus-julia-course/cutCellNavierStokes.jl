@@ -202,6 +202,38 @@ end
     return
 end
 
+# continuity residual with the four face fluxes of the cell computed inline: the same
+# operations as flux_x_2d!, flux_y_2d! and residual_2d!, without the arrays qx and qy
+@parallel_indices (ix, iy) function residual_fused_2d!(
+    RP,
+    Vx,
+    Vy,
+    P,
+    omega_x,
+    omega_y,
+    delta_t,
+    dx,
+    dy,
+)
+    @inbounds begin
+        qx_w =
+            omega_x[ix, iy] *
+            (Vx[ix+1, iy+1] - delta_t * (P[ix+1, iy+1] - P[ix, iy+1]) / dx)
+        qx_e =
+            omega_x[ix+1, iy] *
+            (Vx[ix+2, iy+1] - delta_t * (P[ix+2, iy+1] - P[ix+1, iy+1]) / dx)
+        qy_s =
+            omega_y[ix, iy] *
+            (Vy[ix+1, iy+1] - delta_t * (P[ix+1, iy+1] - P[ix+1, iy]) / dy)
+        qy_n =
+            omega_y[ix, iy+1] *
+            (Vy[ix+1, iy+2] - delta_t * (P[ix+1, iy+2] - P[ix+1, iy+1]) / dy)
+
+        RP[ix, iy] = -((qx_e - qx_w) / dx + (qy_n - qy_s) / dy)
+    end
+    return
+end
+
 # save the preconditioned residual
 @parallel_indices (ix, iy) function save_residual_2d!(ZP0, ZP)
     @inbounds ZP0[ix, iy] = ZP[ix, iy]

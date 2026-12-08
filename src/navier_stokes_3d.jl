@@ -97,24 +97,34 @@ function navier_stokes_3d(;
     verbose = true,
 )
     Pin = Pout + f * lx   # inlet pressure
+
+    # split the grid over the MPI processes (sets up ImplicitGlobalGrid)
     dec = init_decomposition_3d(nx, ny, nz; dimx, dimy, dimz)
 
+    # global switch read by @launch, restored at the end
     sync_before = SYNC_KERNELS[]
     SYNC_KERNELS[] = sync_kernels
 
     try
+        # local grid, face fractions of the body, fields on the device
         grid = make_grid_3d(lx, ly, lz, nx, ny, nz, dec)
         ops = cut_cell_operators_3d(grid, potential)
         F = init_fields_3d(grid, Pin, Pout)
+
+        # optional output: VTK snapshots
         out = do_vis ? init_vis_3d(grid, potential, outdir) : nothing
 
-        beta = 0.8
+        beta = 0.8  # acceleration of the pressure iterations, adapted by solve_pressure!
         t = 0.0
         for it = 1:nt
+            # step size from the current velocities (global, same on all processes)
             delta_t = time_step(F, grid, eta, f)
+
+            # predictor: explicit viscous and advection steps
             diffuse!(F, grid, delta_t, eta)
             advect!(F, grid, delta_t)
 
+            # pressure that makes the velocity divergence free
             beta = solve_pressure!(
                 F,
                 ops,
@@ -130,10 +140,14 @@ function navier_stokes_3d(;
                 verbose,
             )
 
+            # corrector: subtract the pressure gradient
             project!(F, ops, grid, delta_t)
             t += delta_t
+
+            # divergence left after the projection, for the log
             flux_divergence!(F, ops, grid)
 
+            # output
             verbose && print_step(it, t, delta_t, F, grid)
             if do_vis && (it % nvis == 0 || it == nt)
                 record_frame!(out, F, grid, t)
