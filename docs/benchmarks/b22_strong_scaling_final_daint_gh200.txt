@@ -1,0 +1,30 @@
+# Strong scaling of the final solver (steps 8-9, hidden direct exchange), global grid
+# 16384 x 16384, CUDA backend, GH200 on daint, one MPI process per GPU, on 1, 2, 4, 8 and 16
+# GPUs; scripts/benchmark_scaling.jl --global, min of 3 runs per wall time. Two jobs:
+#
+# 5562847: nid[005492,005820,005927,006009], code at commit 6523ba5 with changes,
+#     n2 = 10 + 500 N, nt2 = 2 + 100 N for N GPUs; unfused (--no-fuse, stage direct-hidden)
+#     and fused (default, stage fused-hidden) back to back for each N, raw times in
+#     strong2.5562847.{unfused,fused}.txt; script (not in the repository) srun
+#     scripts/benchmark_scaling.jl --global [--no-fuse] --n2=$((10 + 500 * n))
+#     --nt2=$((2 + 100 * n)) --out=FILE for n in 1 2 4 8 16 on ceil(n/4) nodes.
+# 5562539: nid[006376,006424,006428,006491], code at commit e3a0310 with changes (before
+#     the fused kernels, so unfused), n2 = 10 + 1000 N, nt2 = 2 + 200 N:
+#     sbatch scripts/sbatch_daint_strong.sh
+#
+# Columns: stage job procs dimx dimy nx_l ny_l t_it [s] t_out [s]
+direct-hidden 5562539 1 1 1 16384 16384 0.014028824980000002 0.023809992609999994
+direct-hidden 5562539 2 2 1 8192 16384 0.007005345254375001 0.016627391517499993
+direct-hidden 5562539 4 2 2 8192 8192 0.0035292713181250004 0.00847860093375
+direct-hidden 5562539 8 4 2 4096 8192 0.0017720997839687498 0.004545888064375
+direct-hidden 5562539 16 4 4 4096 4096 0.0009219379267343751 0.002858258290000001
+direct-hidden 5562847 1 1 1 16384 16384 0.013994623304000002 0.017313507699999987
+direct-hidden 5562847 2 2 1 8192 16384 0.007080315829 0.017291148934999993
+direct-hidden 5562847 4 2 2 8192 8192 0.00357480244075 0.00851550267
+direct-hidden 5562847 8 4 2 4096 8192 0.0017825407519374999 0.004453013330000002
+direct-hidden 5562847 16 4 4 4096 4096 0.0009209003821875001 0.002889285150625
+fused-hidden 5562847 1 1 1 16384 16384 0.0129474502765 0.030752627269999985
+fused-hidden 5562847 2 2 1 8192 16384 0.00678470398575 0.01919375928499999
+fused-hidden 5562847 4 2 2 8192 8192 0.0033007225527500006 0.008914912694999999
+fused-hidden 5562847 8 4 2 4096 8192 0.0016140988208125 0.0046091200625
+fused-hidden 5562847 16 4 4 4096 4096 0.0008159938645625001 0.0028477214868750005

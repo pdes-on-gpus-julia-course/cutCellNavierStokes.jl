@@ -687,4 +687,4 @@ function main(args)
     end
 end
 
-main(ARGS)
+abspath(PROGRAM_FILE) == (@__FILE__) && main(ARGS)

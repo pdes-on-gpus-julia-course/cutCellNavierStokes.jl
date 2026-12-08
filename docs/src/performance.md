@@ -15,9 +15,11 @@ Almost all of the run time goes into the pressure solve, so the benchmarks conce
 | 7 | Hiding with larger blocks (8192 × 8192 per GPU) | [`646902d`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/646902d) | efficiency on 16 GPUs 0.92 to 0.95; hiding saves 2 to 3 % | [b10](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b10_stages_8192_daint_gh200.txt), [b11](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b11_nsys_stages_8192_daint_gh200.txt) |
 | 8 | No full GPU wait before the hidden update (CUDA events) | [`c2ea31f`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/c2ea31f) | 16 GPUs: 1.053 → 0.987 ms | [b15](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b15_stages_4096_steps8_9_daint_gh200.txt), [b16](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b16_stages_8192_steps8_9_daint_gh200.txt), [b14](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b14_nsys_stages_steps8_9_daint_gh200.txt) |
 | 9 | Direct halo exchange of the pressure | [`8090ed4`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/8090ed4), [`0b5bfc4`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/0b5bfc4) | exchange 171 → 56 µs; 16 GPUs: 0.987 → 0.942 ms, efficiency 0.83 → 0.94 | [b12](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b12_stages_4096_steps8_9_first_daint_gh200.txt), [b13](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b13_stages_8192_steps8_9_first_daint_gh200.txt), [b14](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b14_nsys_stages_steps8_9_daint_gh200.txt), [b15](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b15_stages_4096_steps8_9_daint_gh200.txt), [b16](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b16_stages_8192_steps8_9_daint_gh200.txt) |
-| 10 | Strong scaling, 16384 × 16384 on 1 to 16 GPUs | [`4ec87f0`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/4ec87f0) (solver as in step 6) | speedup 13.0 on 16 GPUs (efficiency 0.81), at least 0.95 up to 8 | [b18](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b18_strong_scaling_daint_gh200.txt) |
+| 10 | Fused residual kernel (2D) | `6523ba5` with changes, see [b19](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b19_cuda_stages_large_daint_gh200.txt) | 1 GPU: 4096² 0.867 → 0.729 ms, 1.19 ×; 1.29 TB/s = 36 % of the memory-copy peak; 16 GPUs, 4096² per GPU: 0.87 ms per iteration | [b19](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b19_cuda_stages_large_daint_gh200.txt), [b20](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b20_cuda_stages_large_long_daint_gh200.txt), [b21](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b21_memcopy_daint_gh200.txt), [b23](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b23_stages_4096_fused_daint_gh200.txt) |
+| 11 | Strong scaling, 16384 × 16384 on 1 to 16 GPUs | [`4ec87f0`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/4ec87f0) (solver as in step 6), then the final solver | before steps 8 and 9: 13.0 × on 16 GPUs (efficiency 0.81); final solver: 15.9 × (0.99) | [b18](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b18_strong_scaling_daint_gh200.txt), [b22](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b22_strong_scaling_final_daint_gh200.txt) |
+| 3D | Benchmark of the 3D solver, 512 × 256 × 256 | `e3a0310` | time step 1.3 s on 1 GPU, 0.29 s on 8, 0.28 s on 16 | [b24](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b24_bench_3d_daint_gh200.txt) |
 
-Steps 5 to 9 are compared in the same jobs on the same nodes (see [Comparing steps fairly](@ref)). Together, steps 5 and 6 make a pressure iteration on 16 GPUs 9 % faster (1.141 ms to 1.038 ms), and step 6 makes small grids on one GPU 2.5 times faster. Steps 8 and 9 take another 10 % off on 16 GPUs with 4096 × 4096 cells each (1.053 ms to 0.942 ms, measured in the same jobs), and raise the weak-scaling efficiency there from 0.83 to 0.94.
+Steps 5 to 9 are compared in the same jobs on the same nodes (see [Comparing steps fairly](@ref)). Together, steps 5 and 6 make a pressure iteration on 16 GPUs 9 % faster (1.141 ms to 1.038 ms), and step 6 makes small grids on one GPU 2.5 times faster. Steps 8 and 9 take another 10 % off on 16 GPUs with 4096 × 4096 cells each (1.053 ms to 0.942 ms, measured in the same jobs), and raise the weak-scaling efficiency there from 0.83 to 0.94. Step 10 fuses three kernels of the pressure iteration into one, which makes the iteration 1.08 to 1.19 times faster on the large square grids; on one GPU it reaches 1.29 TB/s at 4096 × 4096, 36 % of the memory-copy peak of 3.6 TB/s. With it, a pressure iteration on 16 GPUs with 4096 × 4096 cells each takes 0.87 ms, and a 16384 × 16384 grid runs 15.9 times faster on 16 GPUs than on one (step 11).
 
 ## What is measured
 
@@ -177,6 +179,29 @@ On small grids the pressure iteration was pure waiting: 8 launches, each followe
 
 The 0.084 ms of the waiting version are lower than the 0.12 ms measured in step 3 with the same code. The difference comes from the machine, not the code: in one job the old code itself took 0.109 ms ([b6](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b6_reproduction_check_daint_gh200.txt)), which shows how much timings of this latency-bound case vary between jobs and nodes.
 
+#### Up to 16384 × 16384
+
+The sweep was later extended to 16384 × 16384 and run with three stages in one job: waiting for every kernel (`--sync-kernels --no-fuse`), no waits (`--no-fuse`) and no waits with the fused kernel of step 10 (the default), in [b19](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b19_cuda_stages_large_daint_gh200.txt). The iteration counts are capped by `--max-work` (cells times iterations per timed difference), so that the large grids stay short. For the three largest square grids, [b20](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b20_cuda_stages_large_long_daint_gh200.txt) repeats the run with three times longer differences; its values are used below, as the rows of [b19](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b19_cuda_stages_large_daint_gh200.txt) for these grids differ from them by up to 5 %.
+
+| Grid | `t_it`, wait for every kernel | `t_it`, no waits | `t_it`, no waits + fused (step 10) |
+| :--- | :--- | :--- | :--- |
+| 64 × 32 | 0.097 ms | 0.039 ms | 0.034 ms |
+| 512 × 256 | 0.104 ms | 0.041 ms | 0.034 ms |
+| 1024 × 512 | 0.119 ms | 0.054 ms | 0.042 ms |
+| 2048 × 1024 | 0.197 ms | 0.145 ms | 0.111 ms |
+| 4096 × 2048 | 0.512 ms | 0.469 ms | 0.384 ms |
+| 8192 × 4096 | 1.810 ms | 1.750 ms | 1.514 ms |
+| 16384 × 8192 | 6.99 ms | 7.11 ms | 6.78 ms |
+| 4096 × 4096 (b20) | 0.913 ms | 0.867 ms | 0.729 ms |
+| 8192 × 8192 (b20) | 3.455 ms | 3.444 ms | 2.934 ms |
+| 16384 × 16384 (b20) | 13.90 ms | 13.85 ms | 12.88 ms |
+
+The gain of removing the waits depends on the grid. It is 2.5 times on the smallest grids (0.097 to 0.039 ms), 2.2 times at 1024 × 512 (a noisy cell, see below), and shrinks to about 1.05 times at 4096 × 4096 (0.913 to 0.867 ms). At 8192 × 8192 and 16384 × 16384 it is not measurable (3.455 against 3.444 ms, 13.90 against 13.85 ms). Two cells of the sweep, 1024 × 512 without waits or fusion and 2048 × 1024 fused, have a `fit` far from 1 in [b19](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b19_cuda_stages_large_daint_gh200.txt) (1.64 and 1.81, an outlier in the per-call cost), so their differences are less reliable than the others. The same holds for the waiting run at 4096 × 4096 of [b20](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b20_cuda_stages_large_long_daint_gh200.txt) (`fit` 1.30); [b19](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b19_cuda_stages_large_daint_gh200.txt) gives 0.926 ms there.
+
+![One GH200: three stages, time per iteration and share of the memory-copy peak](assets/results/slides_one_gpu.png)
+
+The figure shows the grids with ny = nx / 2 of [b19](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b19_cuda_stages_large_daint_gh200.txt) only. Its best point, 8192 × 4096 fused, reaches 34 % of the memory-copy peak; the square grids of [b20](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b20_cuda_stages_large_long_daint_gh200.txt) reach up to 36 % (see [Memory-copy peak](@ref)).
+
 ### Several GPUs
 
 All four combinations of the two optimisations in three jobs, block 4096 × 4096 per GPU ([b8](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b8_stages_4096_daint_gh200.txt)). The points are medians over the jobs, the bars go from the fastest to the slowest job. The two no-wait runs on one GPU execute identical code (hiding is off on one process) and differ by 1 %, which gives an idea of the noise.
@@ -334,46 +359,133 @@ Wall-clock times, medians of three jobs, the earlier stages measured in the same
 - **Hiding a fast exchange gains little.** Exposed, the direct exchange is at most 5 % slower than hidden (on 8 GPUs) and with 8192 × 8192 cells not slower at all, so hiding now matters mainly when the exchange is slow.
 
 The first version of step 9 ([b12](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b12_stages_4096_steps8_9_first_daint_gh200.txt), [b13](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b13_stages_8192_steps8_9_first_daint_gh200.txt)) measured in other jobs gives the same picture for the other stages. Its hidden direct exchange was 0.995 ms on 16 GPUs with 4096 × 4096 cells, against 0.969 ms exposed.
-## Step 10: Strong scaling
 
-Code: [`4ec87f0`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/4ec87f0), solver unchanged from step 6, raw data: [b18](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b18_strong_scaling_daint_gh200.txt).
+## Memory-copy peak
+
+Code: `scripts/benchmark_memcopy.jl`, raw data: [b21](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b21_memcopy_daint_gh200.txt).
+
+`T_eff` of the pressure iteration is only meaningful next to the highest memory throughput the GPU reaches. `scripts/benchmark_memcopy.jl` measures it with two kernels over arrays of `Float64`: a triad `C2 = C + A` written as a ParallelStencil kernel (two arrays read, one written) and a device copy `copyto!(B, A)` (one read, one written). Both are launched asynchronously, 20 launches per sample, the time is the minimum over 10 samples.
 
 ```
-srun -n N julia --project=. scripts/benchmark_scaling.jl --global [nxXny] [--n2=N] [--nt2=N] [--out=FILE]
+sbatch scripts/sbatch_daint.sh memcopy
+```
+
+| Grid | Triad | Copy |
+| :--- | :--- | :--- |
+| 8192 × 8192 | 3597 GB/s | 3563 GB/s |
+| 16384 × 8192 | 3609 GB/s | 3586 GB/s |
+| 16384 × 16384 | 3616 GB/s | 3598 GB/s |
+
+The values rise with the grid size and level off above 3.5 TB/s. So `T_peak` = 3.6 TB/s, the triad value on 16384 × 16384 (3615.71 GB/s). The copy reaches 4876 GB/s at 2048 × 1024, but that is not a peak: the arrays of this size fit into the L2 cache of the GPU (50 MB) and never reach the memory.
+
+Against this peak, with the values of [b20](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b20_cuda_stages_large_long_daint_gh200.txt):
+
+| Grid | `T_eff`, no waits | Share of `T_peak` | `T_eff`, fused (step 10) | Share of `T_peak` |
+| :--- | :--- | :--- | :--- | :--- |
+| 4096 × 4096 | 1084 GB/s | 30 % | 1290 GB/s | 36 % |
+| 8192 × 8192 | 1091 GB/s | 30 % | 1281 GB/s | 35 % |
+| 16384 × 16384 | 1085 GB/s | 30 % | 1167 GB/s | 32 % |
+
+`T_eff` counts only the 7 arrays that a pressure iteration has to read or write at the very least (see [What is measured](@ref)), so these shares are a lower bound of the memory traffic the solver really achieves. The solver stays below the peak most likely because it touches more arrays than `A_eff` counts: the two face-fraction arrays `omega_x` and `omega_y` are read again by the flux kernels, the residual `RP` is written and read several times, and an iteration launches several kernels that each read and write full arrays. We have not measured the real traffic, for example with Nsight Compute.
+
+## Step 10: Fused residual kernel
+
+Code: commit `6523ba5` with changes (`residual_fused_2d!` in `src/kernels_2d.jl`, `fuse_kernels` in `src/steps_2d.jl`). Raw data: one GPU [b19](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b19_cuda_stages_large_daint_gh200.txt), [b20](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b20_cuda_stages_large_long_daint_gh200.txt); weak scaling [b23](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b23_stages_4096_fused_daint_gh200.txt); strong scaling [b22](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b22_strong_scaling_final_daint_gh200.txt).
+
+The continuity residual of a pressure iteration took three kernels: `flux_x!` and `flux_y!` write the fluxes through the faces of the corrected velocity to the arrays `qx` and `qy`, and `residual!` reads them again to form the divergence. `residual_fused_2d!` merges the three. Each cell recomputes the four fluxes of its faces from `Vx`, `Vy`, `P` and the face fractions and writes `RP` directly. This costs a few more reads and operations per cell, but the two flux arrays are no longer written and read back. The kernel performs the same operations in the same order, so the results are identical bit for bit (the tests check this).
+
+`fuse_kernels = true` is the default. `fuse_kernels = false` (`--no-fuse` in the benchmark scripts) runs the three kernels as before. The fused kernel exists in 2D only.
+
+### One GPU
+
+Values of [b20](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b20_cuda_stages_large_long_daint_gh200.txt) for the large grids and of [b19](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b19_cuda_stages_large_daint_gh200.txt) for the small ones, both in the table of step 6:
+
+| Grid | `t_it`, separate kernels | `t_it`, fused | Speed-up |
+| :--- | :--- | :--- | :--- |
+| 64 × 32 to 512 × 256 | 0.038 to 0.041 ms | 0.034 ms | 1.12 to 1.18 × |
+| 4096 × 4096 | 0.867 ms | 0.729 ms | 1.19 × |
+| 8192 × 8192 | 3.444 ms | 2.934 ms | 1.17 × |
+| 16384 × 16384 | 13.85 ms | 12.88 ms | 1.08 × |
+
+On small grids the iteration is limited by the launch latency, so fusing saves a part of the launches (0.039 to 0.034 ms). On large grids the saved memory traffic counts. The gain is the smallest at 16384 × 16384; there the fused kernel reaches 1.17 TB/s against 1.29 TB/s at 4096 × 4096. We have not looked into why. The shares of the memory-copy peak are in [Memory-copy peak](@ref).
+
+### Weak scaling
+
+The last two stages in one job, block 4096 × 4096 per GPU, [b23](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b23_stages_4096_fused_daint_gh200.txt) (`sbatch scripts/sbatch_daint_stages.sh --stages="direct-hidden fused-hidden"`, one job, so the two stages are directly comparable):
+
+| GPUs | Direct, hidden (step 9) | Fused, hidden | Efficiency, step 9 | Efficiency, fused |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | 0.878 ms | 0.790 ms | 1.00 | 1.00 |
+| 4 | 0.962 ms | 0.848 ms | 0.91 | 0.93 |
+| 8 | 1.001 ms | 0.896 ms | 0.88 | 0.88 |
+| 16 | 0.962 ms | 0.873 ms | 0.91 | 0.90 |
+
+![Weak scaling of the optimisation stages, block 4096 × 4096 per GPU](assets/results/slides_weak.png)
+
+The figure shows the stages as medians of the jobs of [b8](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b8_stages_4096_daint_gh200.txt), [b15](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b15_stages_4096_steps8_9_daint_gh200.txt) and [b23](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b23_stages_4096_fused_daint_gh200.txt).
+
+The fused solver takes 0.87 ms per iteration on 16 GPUs, the lowest of all stages: the unfused step 4 took 1.141 ms and step 6 1.038 ms ([b8](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b8_stages_4096_daint_gh200.txt); the figure takes step 6 from b15, 1.053 ms), step 9 0.942 ms ([b15](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b15_stages_4096_steps8_9_daint_gh200.txt)). The efficiency on 16 GPUs is 0.90, relative to its own, faster 1-GPU time. It is not higher than that of step 9 because the kernel got faster by 0.09 to 0.11 ms, while the cost of the halo exchange stayed the same, so it is a larger share of the iteration. The step 9 value in this job (0.962 ms) is 2 % above the 0.942 ms of [b15](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b15_stages_4096_steps8_9_daint_gh200.txt), which is within the spread between jobs.
+
+Hiding, and the other communication steps, matter less with larger blocks. With 8192 × 8192 cells per GPU the efficiency on 16 GPUs is already about 0.92 with the exchange exposed and 0.93 to 0.95 with it hidden (step 7). The larger block does most of the work, and hiding adds 2 to 3 % on top.
+
+## Step 11: Strong scaling
+
+Code: [`4ec87f0`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/commit/4ec87f0) for the first measurement (solver as in step 6), raw data: [b18](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b18_strong_scaling_daint_gh200.txt); final solver: [b22](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b22_strong_scaling_final_daint_gh200.txt).
+
+```
+srun -n N julia --project=. scripts/benchmark_scaling.jl --global [nxXny] [--no-fuse] [--n2=N] [--nt2=N] [--out=FILE]
 ```
 
 In a strong-scaling test the global grid stays fixed, so each GPU gets a smaller block as GPUs are added. Ideally `t_it` drops in proportion to the number of GPUs `N`. The speedup is `t_it(1) / t_it(N)`, ideally `N`, and the efficiency is `t_it(1) / (N · t_it(N))`, ideally 1.
 
-The grid is 16384 × 16384, the largest grid of the weak-scaling runs. Its fields take about 36 GB, so it still fits on one GH200. On 1, 2, 4, 8 and 16 GPUs the blocks are 16384 × 16384, 8192 × 16384, 8192 × 8192, 4096 × 8192 and 4096 × 4096. So the 16-GPU run has the same block and layout as the 16-GPU point of the weak-scaling runs and should agree with it. The iteration time shrinks about `N`-fold, so the benchmark raises the iteration counts with `N` (`n2 = 10 + 1000 N`, `nt2 = 2 + 200 N`) to keep the time differences at several seconds. All runs use the final solver (no waits, exchange hidden) and come from one job.
+The grid is 16384 × 16384, the largest grid of the weak-scaling runs. Its fields take about 36 GB, so it still fits on one GH200. On 1, 2, 4, 8 and 16 GPUs the blocks are 16384 × 16384, 8192 × 16384, 8192 × 8192, 4096 × 8192 and 4096 × 4096. The iteration time shrinks about `N`-fold, so the benchmark raises the iteration counts with `N` to keep the time differences at several seconds. The two final runs use the solver with the direct exchange, hidden, and the unfused (job 5562539, `sbatch scripts/sbatch_daint_strong.sh`) or the fused kernels (job 5562847, a job script that is not in the repository, see the header of [b22](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b22_strong_scaling_final_daint_gh200.txt)).
 
-![Strong scaling on GH200: time per pressure iteration and per time step](assets/results/strong_scaling_time.png)
+![Strong scaling on GH200: speedup and efficiency](assets/results/slides_strong.png)
 
-![Strong scaling on GH200: speedup, efficiency and throughput per GPU](assets/results/strong_scaling_efficiency.png)
-
-| GPUs | Block per GPU | `t_it` | Speedup | Efficiency | `T_eff` per GPU | `t_out` | Speedup of `t_out` |
+| GPUs | Block per GPU | `t_it`, unfused | Speedup | Efficiency | `t_it`, fused | Speedup | Efficiency |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | 16384 × 16384 | 13.93 ms | 1.00 | 1.00 | 1079 GB/s | 25.05 ms | 1.00 |
-| 2 | 8192 × 16384 | 7.08 ms | 1.97 | 0.98 | 1062 GB/s | 15.85 ms | 1.58 |
-| 4 | 8192 × 8192 | 3.60 ms | 3.87 | 0.97 | 1044 GB/s | 8.64 ms | 2.90 |
-| 8 | 4096 × 8192 | 1.82 ms | 7.63 | 0.95 | 1030 GB/s | 4.40 ms | 5.70 |
-| 16 | 4096 × 4096 | 1.07 ms | 12.99 | 0.81 | 876 GB/s | 2.82 ms | 8.89 |
+| 1 | 16384 × 16384 | 13.99 ms | 1.00 | 1.00 | 12.95 ms | 1.00 | 1.00 |
+| 2 | 8192 × 16384 | 7.080 ms | 1.98 | 0.99 | 6.785 ms | 1.91 | 0.95 |
+| 4 | 8192 × 8192 | 3.575 ms | 3.91 | 0.98 | 3.301 ms | 3.92 | 0.98 |
+| 8 | 4096 × 8192 | 1.783 ms | 7.85 | 0.98 | 1.614 ms | 8.02 | 1.00 |
+| 16 | 4096 × 4096 | 0.921 ms | 15.2 | 0.95 | 0.816 ms | 15.9 | 0.99 |
 
-- **The pressure iteration scales almost ideally up to 8 GPUs.** Its efficiency stays at 0.95 or above, and each GPU keeps more than 1000 GB/s. Every multi-GPU run is only 80 to 120 µs slower than the ideal `t_it(1) / N`. With blocks of 4096 × 8192 or larger, the inner update takes long enough to hide most of the exchange (step 7), so only this small remainder is left over.
-- **On 16 GPUs the efficiency drops to 0.81.** The iteration is 200 µs slower than the ideal 0.87 ms. The block is now 4096 × 4096, the size at which step 5 found the inner update (about 120 µs) too short to hide the exchange (about 160 µs). The exchange stays about the same size, the work per GPU keeps shrinking, so this remainder becomes a fifth of the iteration. Even smaller blocks per GPU would scale worse still.
-- **The 16-GPU run agrees with weak scaling.** It has the same block and layout as the 16-GPU point of step 6, and takes 1.072 ms against 1.038 ms there. The 4-GPU run (3.60 ms) is likewise close to the 4-GPU point of step 7 with the same 8192 × 8192 block (3.65 ms). The two measurements come from different jobs, and these 1 to 3 % are within the spread between jobs.
-- **The rest of the step scales worse.** `t_out` has an efficiency of only 0.79 on 2 GPUs and 0.56 on 16. Outside the pressure loop, the halo exchange of the velocities is never hidden, so its full cost is added to every step while the work per GPU shrinks. `t_out` also comes from only 200 to 3200 time steps in a single job, so it is less reliable than `t_it`.
+- **The final solver scales almost ideally up to 16 GPUs.** The fused version is 15.9 times faster on 16 GPUs than on one (efficiency 0.99), the unfused one 15.2 times (0.95). Both columns are from job 5562847, as in the figure. The earlier unfused job 5562539 gives 0.922 ms on 16 GPUs and a speedup of 15.2 as well.
+- **Differences of a few percent are noise.** The fused 2-GPU point (0.95) and the fused 8-GPU point (1.00) are within the run-to-run noise of a few percent, as the unfused 2-GPU point shows: 0.99 here, 1.00 in job 5562539. The data do not show superlinear scaling.
+- **The first measurement was before steps 8 and 9.** It gave a speedup of 13.0 on 16 GPUs (efficiency 0.81, 1.07 ms against 13.93 ms on one GPU) ([b18](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b18_strong_scaling_daint_gh200.txt)). Steps 8 and 9 remove most of the cost of the exchange at 4096 × 4096 per GPU (step 9).
+- **The 16-GPU runs are a bit faster than weak scaling.** The same block and layout take 0.816 ms (fused) and 0.921 ms (unfused) here, against 0.873 and 0.962 ms in [b23](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b23_stages_4096_fused_daint_gh200.txt); the two come from different jobs and iteration counts.
 
-As the pressure iteration dominates the run time, a whole 16384 × 16384 run is about 13 times faster on 16 GPUs than on one. Up to 8 GPUs, i.e. down to about 34 million cells per GPU, adding GPUs is almost free; below that, the halo exchange takes over.
+As the pressure iteration dominates the run time, a whole 16384 × 16384 run is about 16 times faster on 16 GPUs than on one. The time outside the pressure loop (`t_out`) scales worse, as the halo exchange of the velocities is not hidden. Its raw values are in the last column of the file.
+
+## 3D
+
+Code: `e3a0310`, raw data: [b24](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b24_bench_3d_daint_gh200.txt).
+
+```
+sbatch scripts/sbatch_daint_bench_3d.sh
+```
+
+The 3D solver was measured once, with `scripts/benchmark_3d.jl`, on the grid of the videos, 512 × 256 × 256 cells with the ball. `T_eff` uses `A_eff = (2·2 + 1 + 3) · n · 8` bytes, with `n` cells per process: the pressure and the search direction read and written, the right-hand side and the three face-fraction arrays read. The time per time step `t_step` is measured with the default tolerance. Every step needed 512 pressure iterations, because convergence is only checked every `nx` iterations.
+
+| GPUs | Layout, block | `t_it` | `T_eff` per GPU | `t_step` | Speedup of `t_step` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | 1 × 1 × 1, 512 × 256 × 256 | 2.43 ms | 882 GB/s | 1.3 s | 1.00 |
+| 8 | 2 × 2 × 2, 256 × 128 × 128 | 0.579 ms | 463 GB/s | 0.29 s | 4.4 |
+| 16 | 4 × 2 × 2, 128 × 128 × 128 | 0.494 ms | 272 GB/s | 0.28 s | 4.7 |
+
+Strong scaling in 3D is far from the 2D result. The 3D solver exchanges halos with `update_halo!` in every pressure iteration, without hiding them and without the fused kernel, and the blocks are small. The time per iteration falls only 4.2 times on 8 GPUs and 4.9 times on 16, and the time step 4.4 and 4.7 times.
+
+The uncertainty is visible in the consistency check of the output: `iters · t_it + t_out` against the measured `t_step` agrees within 4 % on 1 and 8 GPUs (ratios 0.96 and 1.02) and within 8 % on 16 (0.92), so `t_step` is quoted to two digits. The runs on several GPUs also have a spread of up to 8 % between the repetitions (16 GPUs).
 
 ## What is left
 
-- **The velocity halos.** Steps 8 and 9 cover only the pressure in 2D, which is exchanged in every pressure iteration. The velocities (once per time step) and the 3D solver still use `update_halo!`.
-- **Kernel fusion.** `flux_x!`, `flux_y!` and `residual!` read and write the same arrays one after the other. Fusing them would cut memory traffic in every pressure iteration, on one GPU and on many.
+- **The 3D solver.** Port the 2D steps to it: hidden halo exchange, kernels without waits and event waits, the direct halo exchange and the fused residual kernel. The 3D solver now exchanges halos with `update_halo!` in every pressure iteration without hiding them, and strong scaling is poor (see [3D](@ref)).
+- **The velocity halos.** Steps 8 and 9 cover only the pressure in 2D, which is exchanged in every pressure iteration. The velocities (once per time step) still use `update_halo!`.
 - **Block size.** With 8192 × 8192 cells a GPU holds about 9 GB of fields in its 96 GB, so even larger blocks are possible. They would scale still better, but each iteration would take longer, so they only pay off for problems that large.
 
 ## Reproducing the results
 
-Every raw file in [docs/benchmarks](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/tree/main/docs/benchmarks) names in its header the command, the code and the job that produced it. To run a step again, check out its commit, set the backend (see [Running on a cluster (daint)](@ref)) and submit the command from the repository root. Steps 4 to 9 can also be run with the current code, using the flags of [Comparing steps fairly](@ref).
+Every raw file in [docs/benchmarks](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/tree/main/docs/benchmarks) names in its header the command, the code and the job that produced it. To run a step again, check out its commit, set the backend (see [Running on a cluster (daint)](@ref)) and submit the command from the repository root. Steps 4 to 10 can also be run with the current code, using the flags of [Comparing steps fairly](@ref).
 
 | Step | Raw data | Command |
 | :--- | :--- | :--- |
@@ -391,6 +503,12 @@ Every raw file in [docs/benchmarks](https://github.com/pdes-on-gpus-julia-course
 | 8 and 9, timeline | b14 | `sbatch scripts/sbatch_nsys.sh <stage> [8192x8192]` at commits `893dcc1` and `0b5bfc4` (see the header) |
 | 8 and 9 | b15, b16 | as b12, b13 at commit `0b5bfc4` |
 | 8, first attempts | b17 | uncommitted code, 4 GPUs, see the header |
-| 10 | b18 | `sbatch scripts/sbatch_daint_strong.sh` at commit `4ec87f0` |
+| 6 and 10, one GPU, up to 16384 × 16384 | b19 | `sbatch scripts/sbatch_daint.sh benchmark-stages 64 128 256 512 1024 2048 4096 8192 16384 4096x4096 8192x8192 16384x16384 --n2=10010 --nt2=5002 --max-work=4e11` at commit `6523ba5` with changes |
+| 6 and 10, long differences | b20 | `sbatch scripts/sbatch_daint.sh benchmark-stages 4096x4096 8192x8192 16384x16384 --n2=10010 --nt2=5002 --max-work=1.2e12` |
+| Memory-copy peak | b21 | `sbatch scripts/sbatch_daint.sh memcopy` |
+| 10, weak scaling | b23 | `sbatch scripts/sbatch_daint_stages.sh --stages="direct-hidden fused-hidden"` |
+| 11, first measurement | b18 | `sbatch scripts/sbatch_daint_strong.sh` at commit `4ec87f0` |
+| 11, final | b22 | `sbatch scripts/sbatch_daint_strong.sh` (job 5562539, unfused) and a job script that is not in the repository (job 5562847), see the header |
+| 3D | b24 | `sbatch scripts/sbatch_daint_bench_3d.sh` |
 
-Steps 6 and 7 were measured with commit `646902d`, except b7 (`d594498`, which adds `--n2` and `--nt2` to `scripts/benchmark.jl`) and b11 (`737cd6d`, which adds the block size to the profiling scripts). The solver code is the same in all three. The first measurement of step 5 (b4, b5) used commit `344961d`. Before step 10, `scripts/benchmark_scaling.jl` was called `scripts/benchmark_weak_scaling.jl`, which is the name the raw files of steps 4 to 9 give.
+The steps 10 and 11 results (b19, b20, b23 and job 5562847 of b22) used commit `6523ba5` with changes, b21, b24 and job 5562539 of b22 commit `e3a0310` with changes; b19 and b20 use the `--max-work` option of `scripts/benchmark.jl`. Steps 6 and 7 were measured with commit `646902d`, except b7 (`d594498`, which adds `--n2` and `--nt2` to `scripts/benchmark.jl`) and b11 (`737cd6d`, which adds the block size to the profiling scripts). The solver code is the same in all three. The first measurement of step 5 (b4, b5) used commit `344961d`. Before step 11, `scripts/benchmark_scaling.jl` was called `scripts/benchmark_weak_scaling.jl`, which is the name the raw files of steps 4 to 9 give.

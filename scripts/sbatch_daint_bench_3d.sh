@@ -3,7 +3,7 @@
 #SBATCH --job-name="cutcell-bench-3d"
 #SBATCH --output=cutcell.%j.o
 #SBATCH --error=cutcell.%j.e
-#SBATCH --time=02:00:00
+#SBATCH --time=01:30:00
 #SBATCH --nodes=4
 #SBATCH --ntasks-per-node=4
 #SBATCH --gpus-per-task=1
@@ -14,8 +14,13 @@
 # of the flow past a ball on the grid of the 3D videos, 512 x 256 x 256 cells. Submitted
 # from the repository root:
 #
-#     sbatch scripts/sbatch_daint_bench_3d.sh [nxXnyXnz] [--n2=N] [--k=K] [--no-steps]
-#          [--procs="1 8 16"] [--outdir=DIR]
+#     sbatch scripts/sbatch_daint_bench_3d.sh [nxXnyXnz] [--n2=N] [--k=K] [--nt2=N]
+#          [--no-steps] [--no-check] [--procs="1 8 16"] [--outdir=DIR]
+#
+# Time limit: every timed difference is 25 to 30 s long, with 3 repetitions of the runs
+# (t_it, t_out, t_step and its direct check), about 12 to 15 min per process count, about
+# 45 min for 1, 8 and 16 processes with the Julia start-up and compilation; 1.5 h is the
+# limit. Reduce --procs, or pass --no-check, for a shorter job.
 #
 # The arguments other than --procs are passed to `scripts/benchmark_3d.jl` (see there). The
 # backend is the one set in LocalPreferences.toml (CUDA, see "Running on daint" in the
@@ -37,6 +42,7 @@ for a in "$@"; do
     esac
 done
 
+mkdir -p "$outdir"
 out="$outdir/bench_3d.${SLURM_JOB_ID}.txt"
 for n in $procs; do
     nodes=$(((n + 3) / 4))

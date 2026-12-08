@@ -2,18 +2,21 @@
 # measured as in the course "Solving PDEs in parallel on GPUs with Julia": a triad
 # C2 = C + A over nx x ny Float64 arrays (two arrays read, one written, 3 nx ny 8 B per
 # launch) as a ParallelStencil kernel, compared with a plain device copy `copyto!(B, A)`
-# (one array read, one written, 2 nx ny 8 B).
+# (one array read, one written, 2 nx ny 8 B). Both are launched asynchronously, so that
+# launches are pipelined.
 #
 #     julia --project=. scripts/benchmark_memcopy.jl [nx ...] [--nrep=N] [--nsamples=N]
 #
 # Without arguments the sizes of scripts/benchmark.jl are run (ny = nx / 2 from 64 to
 # 16384, then 4096x4096, 8192x8192 and 16384x16384); sizes are given as `nx` (ny = nx / 2)
 # or `nx`x`ny`. Each sample times `nrep` launches (default 20) after warm-up, with a
-# synchronisation before and after; the time per kernel is the minimum over `nsamples`
-# samples (default 10), T = bytes / time. The last lines give the maximum of both and the
-# values on the largest grid. Grids whose arrays fit in the cache of the device (on a GH200
-# the 50 MB L2 holds the arrays up to about 2048 x 1024) show a higher T than the memory;
-# T_peak is the value on the large grids, the upper bound of T_eff of scripts/benchmark.jl.
+# synchronisation before the sample and one at its end (the triad is launched with
+# `@parallel_async`, the copy is asynchronous); the time per kernel is the minimum over
+# `nsamples` samples (default 10), T = bytes / time. On small grids both are
+# launch-latency-bound. The copy up to 2048x1024 can run above the HBM bandwidth because
+# the arrays fit in the L2 cache of the GPU (50 MB on a GH200), so T_peak is read off the
+# largest grid: the last line gives the triad throughput there, the upper bound of T_eff of
+# scripts/benchmark.jl.
 #
 # The script runs in Main, so it sets up ParallelStencil itself, for the backend the
 # package was configured with.
@@ -76,7 +79,9 @@ println("CutCellNavierStokes memory-copy benchmark, scripts/benchmark_memcopy.jl
 println("backend: ", CutCellNavierStokes.backend_info())
 @printf("Julia %s, %s, %s\n", VERSION, Sys.cpu_info()[1].model, Sys.MACHINE)
 println(provenance())
-println("min of $NSAMPLES samples of $NREP_K launches, synchronised, after warm-up")
+println(
+    "min of $NSAMPLES samples of $NREP_K asynchronous launches, one synchronisation per sample",
+)
 println("triad: C2 = C + A (ParallelStencil kernel), T = 3 nx ny 8 B / t")
 println("copy:  copyto!(B, A),                       T = 2 nx ny 8 B / t")
 println()
@@ -89,21 +94,18 @@ println()
     "triad [GB/s]",
     "copy [GB/s]"
 )
-best_triad, best_copy = 0.0, 0.0
-last_triad, last_copy = 0.0, 0.0
+last_triad = 0.0
 for (nx, ny) in sizes
     C2 = @zeros(nx, ny)
     C = @ones(nx, ny)
     A = @ones(nx, ny)
     B = @zeros(nx, ny)
 
-    t_triad = min_time(() -> @parallel triad!(C2, C, A))
+    t_triad = min_time(() -> @parallel_async triad!(C2, C, A))
     t_copy = min_time(() -> copyto!(B, A))
     T_triad = 3 * nx * ny * sizeof(Float64) / t_triad / 1e9
     T_copy = 2 * nx * ny * sizeof(Float64) / t_copy / 1e9
-    global best_triad = max(best_triad, T_triad)
-    global best_copy = max(best_copy, T_copy)
-    global last_triad, last_copy = T_triad, T_copy
+    global last_triad = T_triad
 
     @printf(
         "%6d %6d %12.5f %12.5f %14.2f %14.2f\n",
@@ -118,11 +120,4 @@ for (nx, ny) in sizes
     GC.gc()
     BACKEND == "CUDA" && CUDA.reclaim()
 end
-@printf("maximum:       triad %.2f GB/s, copy %.2f GB/s\n", best_triad, best_copy)
-@printf(
-    "last (%dx%d): triad %.2f GB/s, copy %.2f GB/s\n",
-    sizes[end][1],
-    sizes[end][2],
-    last_triad,
-    last_copy
-)
+@printf("T_peak (largest grid, triad): %.2f GB/s\n", last_triad)
