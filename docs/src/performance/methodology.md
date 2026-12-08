@@ -14,7 +14,7 @@ The timing follows the course "Solving PDEs in parallel on GPUs with Julia": the
 A_\mathrm{eff} = (2 \cdot 2 + 3) \cdot n_x n_y \cdot 8~\mathrm{B}
 ```
 
-for the `nx × ny` cells of one device. The kernels access more than that, so `T_eff` is a lower bound of the real memory traffic. It is compared with `T_peak`, the throughput of a memory copy `B = A` written as a ParallelStencil kernel, `T_peak = 2 · nx ny · 8 B / t`, timed with BenchmarkTools on the largest grid (`scripts/benchmark_memcopy.jl`).
+for the `nx × ny` cells of one device. The kernels access more than that, so `T_eff` is a lower bound of the real memory traffic. It is compared with `T_peak`, the throughput of a memory copy `B = A` written as a ParallelStencil kernel, `T_peak = 2 · nx ny · 8 B / t`, timed the same way as the solver (warm-up launches, then the mean over about one second of launches) on the largest grid (`scripts/benchmark_memcopy.jl`).
 
 ## Fixed iteration counts
 
