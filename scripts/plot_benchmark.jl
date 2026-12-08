@@ -5,10 +5,10 @@
 #
 # Without arguments the committed results in docs/benchmarks are plotted into results/:
 # benchmark_cpu_baseline.png (b0), benchmark_threads.png (b1, with the baseline as a
-# reference), benchmark_gh200.png (b3, with the baseline and the 8-thread run of b1 as
+# reference), benchmark_gh200.png (b28, with the baseline and the 8-thread run of b1 as
 # references), weak_scaling_time.png and weak_scaling_efficiency.png (b2),
 # benchmark_gh200_async.png (b7), stages_4096.png (b8), stages_8192.png (b10),
-# stages_4096_steps8_9.png (b15), stages_8192_steps8_9.png (b16) and
+# stages_4096_steps8_9.png (b15), stages_8192_steps8_9.png (b16), stages_4096_long.png (b30) and
 # strong_scaling_time.png and strong_scaling_efficiency.png (b18).
 #
 # With arguments the FILEs are plotted into PNG. Two kinds of files are recognised:
@@ -621,8 +621,10 @@ function main(args)
             reference = b0,
             title = "Threads backend, " * benchmark_title(b1, nothing),
         )
-        b3 = read_benchmark(joinpath(BENCHDIR, "b3_cuda_daint_gh200.txt"))
-        print_benchmark("b3", b3)
+        # step 3 (waits for every kernel) from the long differences of b28; b3 itself had
+        # differences too short for the GPU
+        b3 = read_benchmark(joinpath(BENCHDIR, "b28_cuda_four_stages_daint_gh200.txt"))[1:1]
+        print_benchmark("b28", b3)
         # references on the CPU: the baseline and the fastest Threads run at large grids
         m1(r) = (; r..., label = r.label * " (" * r.hw * ")")
         threads8 = only(filter(r -> r.label == "8 threads", b1))
@@ -634,12 +636,13 @@ function main(args)
         )
         b2 = read_scaling(joinpath(BENCHDIR, "b2_weak_scaling_daint_gh200.txt"))
         plot_weak_scaling(joinpath(RESULTS, "weak_scaling"), b2; title = "GH200 on daint")
-        # optimisation stages (b7, b8, b10, b15, b16)
+        # optimisation stages (b7, b8, b10, b15, b16, b30)
         for (b, png) in (
             ("b8_stages_4096_daint_gh200.txt", "stages_4096.png"),
             ("b10_stages_8192_daint_gh200.txt", "stages_8192.png"),
             ("b15_stages_4096_steps8_9_daint_gh200.txt", "stages_4096_steps8_9.png"),
             ("b16_stages_8192_steps8_9_daint_gh200.txt", "stages_8192_steps8_9.png"),
+            ("b30_stages_4096_long_daint_gh200.txt", "stages_4096_long.png"),
         )
             f = joinpath(BENCHDIR, b)
             isfile(f) && plot_stages(
