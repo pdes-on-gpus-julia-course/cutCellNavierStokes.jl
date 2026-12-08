@@ -11,7 +11,20 @@
 
 `CutCellNavierStokes.jl` simulates incompressible flow past rigid bodies in a 2D channel or a 3D duct. It runs on CPU threads, on one Nvidia GPU, or on many GPUs with MPI, from the same code.
 
-![Flow past a cylinder: velocity magnitude, vorticity and pressure](results/navier_stokes_2d.gif)
+<table>
+  <tr>
+    <th>Cylinder</th>
+    <th>Rectangle</th>
+    <th>Triangle</th>
+  </tr>
+  <tr>
+    <td><img alt="Flow past a cylinder" src="results/navier_stokes_2d.gif"></td>
+    <td><img alt="Flow past a rectangle" src="results/navier_stokes_2d_rectangle.gif"></td>
+    <td><img alt="Flow past a triangle" src="results/navier_stokes_2d_triangle.gif"></td>
+  </tr>
+</table>
+
+The same solver with three bodies. In each column, from top to bottom: velocity magnitude, vorticity and pressure.
 
 ![Flow past a gear in 3D: streamtubes seeded on a slice](results/navier_stokes_3d_gear.gif)
 
