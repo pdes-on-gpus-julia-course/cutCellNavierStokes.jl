@@ -200,7 +200,7 @@ The gain of removing the waits depends on the grid. It is 2.5 times on the small
 
 ![One GH200: three stages, time per iteration and share of the memory-copy peak](assets/results/slides_one_gpu.png)
 
-The figure shows the grids with ny = nx / 2 of [b19](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b19_cuda_stages_large_daint_gh200.txt) only. Its best point, 8192 × 4096 fused, reaches 34 % of the memory-copy peak; the square grids of [b20](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b20_cuda_stages_large_long_daint_gh200.txt) reach up to 36 % (see [Memory-copy peak](@ref)).
+The figure shows the grids with ny = nx / 2 of [b19](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b19_cuda_stages_large_daint_gh200.txt) as curves; their best point, 8192 × 4096 fused, reaches 34 % of the memory-copy peak. The star is the best measured point, the fused kernel at 4096 × 4096 from [b20](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/b20_cuda_stages_large_long_daint_gh200.txt), drawn at its number of cells: 1.29 TB/s, 36 % of the peak (see [Memory-copy peak](@ref)). The line on the left marks the gain of removing the waits on the smallest grid.
 
 ### Several GPUs
 
