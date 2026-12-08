@@ -15,11 +15,10 @@
 # jobs run first and the GPU jobs after them:
 #
 # 1. `prep-cpu` sets the backend to Threads in LocalPreferences.toml, instantiates and
-#    precompiles. Then the CPU jobs run, each `--repeats` times (default 3), as separate
-#    jobs, so that the spread between jobs and nodes shows in the results:
+#    precompiles. Then the CPU job runs `--repeats` times (default 3), as separate jobs, so
+#    that the spread between jobs and nodes shows in the results:
 #
-#        cpu-single, cpu-threads    1 node: one Grace CPU
-#        cpu-weak, cpu-strong       4 nodes: up to 16 Grace CPUs, one MPI process each
+#        cpu-sweep                  1 node: one Grace CPU, grid sweep at 1 to 72 threads
 #
 # 2. When all CPU jobs have ended, `prep-gpu` sets the backend to CUDA and precompiles.
 #    Then the GPU jobs run, again each `--repeats` times:
@@ -38,7 +37,7 @@
 # While the campaign runs, the backend of the checkout is that of the current phase: Julia
 # sessions started in it meanwhile use that backend and recompile the package.
 #
-# `--quick` runs a short campaign on one node (small grids, 1 to 4 processes, 1 repeat),
+# `--quick` runs a short campaign on one node (small grids, 1 to 4 processes or threads, 1 repeat),
 # which takes some minutes per job, to test the pipeline; its results always go to
 # <rundir>/collected. `--jobs` selects some of the benchmark jobs, e.g.
 # --jobs="gpu-weak gpu-strong". `--cpus` is the number of cores per Grace CPU (default 72).
@@ -51,7 +50,7 @@
 set -euo pipefail
 shopt -s inherit_errexit # a failing command in $(...) stops the script too
 
-ALL_JOBS="cpu-single cpu-threads cpu-weak cpu-strong gpu-single gpu-weak gpu-weak-large gpu-strong gpu-strong-small"
+ALL_JOBS="cpu-sweep gpu-single gpu-weak gpu-weak-large gpu-strong gpu-strong-small"
 
 quick=0
 repeats=
@@ -141,7 +140,6 @@ submit() {
 # nodes and time limit of each job
 limit() { if [[ $quick == 1 ]]; then echo 00:30:00; else echo "$1"; fi; }
 CPU_NODE=(--ntasks-per-node=1 --cpus-per-task="$cpus")
-CPU_NODES=(--ntasks-per-node=4 --cpus-per-task="$cpus")
 GPU_NODES=(--ntasks-per-node=4 --gpus-per-task=1)
 
 # the preferences of before the campaign, restored by collect
@@ -170,9 +168,7 @@ submit_phase() {
     for r in $(seq "$repeats"); do
         for j in "${selected[@]}"; do
             case "$j" in
-            cpu-single) opts=(--nodes=1 "${CPU_NODE[@]}" --time="$(limit 01:30:00)") ;;
-            cpu-threads) opts=(--nodes=1 "${CPU_NODE[@]}" --time="$(limit 03:00:00)") ;;
-            cpu-weak | cpu-strong) opts=(--nodes="$big_nodes" "${CPU_NODES[@]}" --time="$(limit 03:00:00)") ;;
+            cpu-sweep) opts=(--nodes=1 "${CPU_NODE[@]}" --time="$(limit 02:30:00)") ;;
             gpu-single) opts=(--nodes=1 --ntasks-per-node=1 --gpus-per-task=1 --time="$(limit 01:30:00)") ;;
             *) opts=(--nodes="$big_nodes" "${GPU_NODES[@]}" --time="$(limit 02:30:00)") ;;
             esac

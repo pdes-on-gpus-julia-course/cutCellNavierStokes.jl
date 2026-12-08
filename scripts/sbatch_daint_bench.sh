@@ -16,13 +16,9 @@
 #     prep-cpu          set the backend to Threads (LocalPreferences.toml of the repository),
 #                       instantiate and precompile
 #     prep-gpu          the same with the CUDA backend
-#     cpu-single        one Grace CPU, all its cores: memory copy (cpu-memcopy) and grid
-#                       sweep (cpu-sweep)
-#     cpu-threads       one Grace CPU, 1 to 72 threads: strong scaling on a fixed grid
-#                       (cpu-threads-strong), weak scaling with a fixed band of rows per
-#                       thread (cpu-threads-weak)
-#     cpu-weak          MPI, one process per Grace CPU, 1 to 16: weak scaling (cpu-weak)
-#     cpu-strong        the same, strong scaling (cpu-strong)
+#     cpu-sweep         one Grace CPU, 1 to 72 threads: memory copy (cpu-memcopy) and grid
+#                       sweep (cpu-sweep) at each thread count; the variants of the solver
+#                       only with all cores
 #     gpu-single        one GH200: memory copy (gpu-memcopy) and grid sweep (gpu-sweep)
 #     gpu-weak          MPI, one process per GPU, 1 to 16: weak scaling, 4096x4096 per GPU
 #     gpu-weak-large    the same with 8192x8192 per GPU
@@ -53,22 +49,17 @@ if [[ $QUICK == 1 ]]; then
     THREADS="1 2 4"
     SWEEP="64 128 256 512x512"
     CPU_SWEEP="$SWEEP"
-    CPU_STRONG=512x512   # cpu-threads-strong, global grid
-    CPU_WEAK_NX=512      # cpu-threads-weak, grid CPU_WEAK_NX x (CPU_WEAK_NY * threads)
-    CPU_WEAK_NY=64
-    WEAK=256x256         # cpu-weak, gpu-weak: block per process
+    WEAK=256x256         # gpu-weak: block per process
     WEAK_LARGE=512x512   # gpu-weak-large
-    STRONG=512x512       # cpu-strong, gpu-strong: global grid
+    STRONG=512x512       # gpu-strong: global grid
     STRONG_SMALL=256x256 # gpu-strong-small
     TIMING=(--nt=2 --time=0.5)
 else
     PROCS="1 2 4 8 16"
-    THREADS="1 2 4 8 16 32 64 $CPUS"
+    # powers of two up to the cores of one Grace CPU, and all its cores
+    THREADS=$(printf '%s\n' 1 2 4 8 16 32 64 128 "$CPUS" | awk -v c="$CPUS" '$1 <= c' | sort -nu | xargs)
     SWEEP="64 128 256 512 1024 2048 4096 8192 16384 4096x4096 8192x8192 16384x16384"
     CPU_SWEEP="64 128 256 512 1024 2048 4096 8192 4096x4096 8192x8192"
-    CPU_STRONG=4096x4096
-    CPU_WEAK_NX=4096
-    CPU_WEAK_NY=512
     WEAK=4096x4096
     WEAK_LARGE=8192x8192
     STRONG=16384x16384
@@ -76,13 +67,12 @@ else
     TIMING=()
 fi
 
-# variants of the solver (VARIANTS in scripts/benchmark_common.jl). With the Threads
-# backend, sync_kernels, hide_comm and event_wait have no effect, so the CPU runs only the
-# variants that change something there.
+# variants of the solver (VARIANTS in scripts/benchmark_common.jl). One process has no halo
+# exchange, and with the Threads backend sync_kernels has no effect either, so the CPU runs
+# only the fusion variants (with the largest thread count; the others run the default).
 GPU_VARIANTS=default,sync,no-hide,no-event,igg-halo,no-fuse-update,no-fuse,none
-GPU_SINGLE_VARIANTS=default,sync,no-fuse-update,no-fuse,none # one GPU: no halo exchange
-CPU_VARIANTS=default,igg-halo,no-fuse-update,no-fuse
-CPU_SINGLE_VARIANTS=default,no-fuse-update,no-fuse
+GPU_SINGLE_VARIANTS=default,sync,no-fuse-update,no-fuse,none
+CPU_VARIANTS=default,no-fuse-update,no-fuse
 
 # --------------------------------------------------------------------- helpers
 
@@ -133,36 +123,17 @@ prep-cpu | prep-gpu)
     check_backend "$backend"
     ;;
 
-cpu-single)
-    check_backend Threads
-    # shellcheck disable=SC2086
-    jl "$CPU_ONE" --threads="$CPUS",0 scripts/benchmark_memcopy.jl $CPU_SWEEP \
-        --out="$data/cpu-memcopy.$id.txt"
-    # shellcheck disable=SC2086
-    jl "$CPU_ONE" --threads="$CPUS",0 scripts/benchmark.jl $CPU_SWEEP "${TIMING[@]}" \
-        --variants=$CPU_SINGLE_VARIANTS --out="$data/cpu-sweep.$id.txt"
-    ;;
-
-cpu-threads)
+cpu-sweep)
     check_backend Threads
     for n in $THREADS; do
         echo "===== $n threads"
-        jl "$CPU_ONE" --threads="$n",0 scripts/benchmark.jl "$CPU_STRONG" "${TIMING[@]}" \
-            --out="$data/cpu-threads-strong.$id.txt"
-        jl "$CPU_ONE" --threads="$n",0 scripts/benchmark.jl \
-            "${CPU_WEAK_NX}x$((CPU_WEAK_NY * n))" "${TIMING[@]}" \
-            --out="$data/cpu-threads-weak.$id.txt"
-    done
-    ;;
-
-cpu-weak | cpu-strong)
-    check_backend Threads
-    if [[ $job == cpu-weak ]]; then size=("$WEAK"); else size=(--global "$STRONG"); fi
-    for n in $PROCS; do
-        echo "===== $n processes"
-        jl "--nodes=$(nodes_for "$n") --ntasks=$n --cpus-per-task=$CPUS --cpu-bind=cores" \
-            --threads="$CPUS",0 scripts/benchmark_scaling.jl "${size[@]}" \
-            "${TIMING[@]}" --variants=$CPU_VARIANTS --out="$data/$job.$id.txt"
+        if ((n == ${THREADS##* })); then variants=$CPU_VARIANTS; else variants=default; fi
+        # shellcheck disable=SC2086
+        jl "$CPU_ONE" --threads="$n",0 scripts/benchmark_memcopy.jl $CPU_SWEEP \
+            --out="$data/cpu-memcopy.$id.txt"
+        # shellcheck disable=SC2086
+        jl "$CPU_ONE" --threads="$n",0 scripts/benchmark.jl $CPU_SWEEP "${TIMING[@]}" \
+            --variants=$variants --out="$data/cpu-sweep.$id.txt"
     done
     ;;
 
@@ -196,8 +167,7 @@ collect)
     out=${OUT:?OUT must name the destination}
     mkdir -p "$out/docs/benchmarks" "$out/results"
     shopt -s nullglob
-    for exp in cpu-memcopy cpu-sweep cpu-threads-strong cpu-threads-weak cpu-weak cpu-strong \
-        gpu-memcopy gpu-sweep gpu-weak gpu-weak-large gpu-strong gpu-strong-small; do
+    for exp in cpu-memcopy cpu-sweep gpu-memcopy gpu-sweep gpu-weak gpu-weak-large gpu-strong gpu-strong-small; do
         files=("$data/$exp".*.txt)
         if ((${#files[@]} == 0)); then
             echo "no data for $exp"
