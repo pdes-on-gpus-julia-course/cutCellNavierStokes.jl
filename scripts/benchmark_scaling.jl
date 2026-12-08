@@ -2,8 +2,10 @@
 #
 #     srun -n N julia --project=. scripts/benchmark_scaling.jl [nx_lXny_l] [--n2=N]
 #          [--nt2=N] [--out=FILE] [--no-hide-comm] [--sync-kernels] [--no-event-wait] [--igg-halo]
+#          [--no-fuse]
 #     srun -n N julia --project=. scripts/benchmark_scaling.jl --global [nxXny] [--n2=N]
 #          [--nt2=N] [--out=FILE] [--no-hide-comm] [--sync-kernels] [--no-event-wait] [--igg-halo]
+#          [--no-fuse]
 #     mpiexecjl -n N julia --project=. scripts/benchmark_scaling.jl 256x256 --n2=110
 #
 # Weak scaling (default): a fixed block of cells per MPI process (and device), the global
@@ -89,7 +91,26 @@ function parse_args(args, nprocs)
     n2 > N1 && (n2 - N1) % 10 == 0 ||
         error("--n2 must be larger than $N1 and n2 - $N1 a multiple of ndrel = 10")
     nt2 > NT1 || error("--nt2 must be larger than $NT1")
-    return sz,
+    return (;
+        size_arg = sz,
+        n2,
+        nt2,
+        out,
+        strong,
+        hide_comm,
+        sync_kernels,
+        event_wait,
+        direct_halo,
+        fuse_kernels,
+    )
+end
+
+MPI.Init()
+const comm = MPI.COMM_WORLD
+const me = MPI.Comm_rank(comm)
+const nprocs = MPI.Comm_size(comm)
+const (;
+    size_arg,
     n2,
     nt2,
     out,
@@ -98,23 +119,8 @@ function parse_args(args, nprocs)
     sync_kernels,
     event_wait,
     direct_halo,
-    fuse_kernels
-end
-
-MPI.Init()
-const comm = MPI.COMM_WORLD
-const me = MPI.Comm_rank(comm)
-const nprocs = MPI.Comm_size(comm)
-const size_arg,
-n2,
-nt2,
-out,
-strong,
-hide_comm,
-sync_kernels,
-event_wait,
-direct_halo,
-fuse_kernels = parse_args(ARGS, nprocs)
+    fuse_kernels,
+) = parse_args(ARGS, nprocs)
 const dimx, dimy = MPI.Dims_create(nprocs, (0, 0))
 if strong
     size_arg[1] % dimx == 0 && size_arg[2] % dimy == 0 || error(

@@ -229,6 +229,22 @@ end
                 @test r_fused.t == r_plain.t
             end
         end
+        # the unfused legacy path of the earlier stages of the performance page
+        r_fused = navier_stokes_2d(; case..., quiet..., dimx, dimy)
+        r_legacy = navier_stokes_2d(;
+            case...,
+            quiet...,
+            dimx,
+            dimy,
+            fuse_kernels = false,
+            direct_halo = false,
+            event_wait = false,
+        )
+        if me == 0
+            for name in (:Vx, :Vy, :P, :theta)
+                @test getfield(r_fused, name) == getfield(r_legacy, name)
+            end
+        end
     end
 
     @testset "regression: full fields" begin
