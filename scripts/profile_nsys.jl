@@ -21,8 +21,14 @@ include("benchmark_common.jl")
 const NT, NITER = 2, 30
 
 # keyword values of each stage, in the order of the optimisation steps
-stage(sync_kernels, hide_comm, event_wait, direct_halo, fuse_kernels = false, fuse_update = false) =
-    (; sync_kernels, hide_comm, event_wait, direct_halo, fuse_kernels, fuse_update)
+stage(
+    sync_kernels,
+    hide_comm,
+    event_wait,
+    direct_halo,
+    fuse_kernels = false,
+    fuse_update = false,
+) = (; sync_kernels, hide_comm, event_wait, direct_halo, fuse_kernels, fuse_update)
 const STAGES = Dict(
     "sync-exposed" => stage(true, false, false, false),
     "sync-hidden" => stage(true, true, false, false),
