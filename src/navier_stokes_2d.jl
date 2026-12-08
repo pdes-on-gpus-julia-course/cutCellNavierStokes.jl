@@ -40,15 +40,20 @@ Parallelisation:
   several processes and blocks wider than 32 × 4 cells; no effect with Threads.
 - `event_wait = true`: with `hide_comm`, order the overlapping streams with CUDA events
   instead of a full wait for the GPU before each pressure update. Same results; `false`
-  uses `@hide_communication` and reproduces earlier timings.
+  uses `@hide_communication`, for benchmarking.
 - `direct_halo = true`: exchange the pressure halo with one message per side, all sides at
   once, instead of `update_halo!` of ImplicitGlobalGrid. Same results. On the GPU only
   with CUDA-aware MPI (`IGG_CUDAAWARE_MPI=1`), otherwise `update_halo!` is used.
 - `fuse_kernels = true`: compute the residual of the pressure iteration in one kernel that
   forms the face fluxes inline, instead of writing them to `qx` and `qy` first. Same
   results, less memory traffic; `false` runs the three separate kernels.
+- `fuse_update = true`: run a whole pressure iteration (residual, search vector and the
+  pressure update of the next iteration) in one kernel, with a second pressure buffer. Used
+  in the iterations without convergence check or update of the damping. Same results, less
+  memory traffic; `false` runs the separate kernels in every iteration, and so does
+  `fuse_kernels = false`.
 - `sync_kernels = false`: wait for every kernel before launching the next. Same results,
-  slower on the GPU; kept to reproduce earlier timings. No effect with Threads.
+  slower on the GPU; for benchmarking. No effect with Threads.
 
 Output:
 - `do_vis = true`: record an animation of velocity magnitude, vorticity and pressure.
@@ -105,6 +110,7 @@ function navier_stokes_2d(;
     event_wait = true,
     direct_halo = true,
     fuse_kernels = true,
+    fuse_update = true,
     # output
     do_vis = true,
     verbose = true,
@@ -161,6 +167,7 @@ function navier_stokes_2d(;
                 event_wait,
                 halo,
                 fuse_kernels,
+                fuse_update = fuse_update && fuse_kernels,
             )
 
             # corrector: subtract the pressure gradient

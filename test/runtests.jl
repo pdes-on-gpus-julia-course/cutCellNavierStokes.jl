@@ -3,6 +3,7 @@ using Test
 using DelimitedFiles
 
 include("reference_case.jl")
+include("helpers.jl")
 println("CutCellNavierStokes tests, backend: ", CutCellNavierStokes.backend_info())
 
 # small cases without visualisation

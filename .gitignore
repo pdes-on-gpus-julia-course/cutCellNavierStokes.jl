@@ -48,8 +48,13 @@ weak_scaling.*.txt
 *.nsys-rep
 *.sqlite
 
-# raw times of scripts/sbatch_daint_stages.sh
+# raw times of the scaling and 3D benchmark jobs
 stages.*/
+strong_scaling.*.txt
+bench_3d.*
 
 # core dumps of crashed processes
 core_*
+
+# Python bytecode of the scripts
+__pycache__/
