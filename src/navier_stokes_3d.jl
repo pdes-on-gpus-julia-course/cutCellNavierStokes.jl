@@ -49,7 +49,7 @@ Output:
 
 # Returns
 
-A named tuple `(; Vx, Vy, Vz, P, theta, omega_x, omega_y, omega_z, xc, yc, zc, xv, yv, zv, t, perf)`:
+A named tuple `(; Vx, Vy, Vz, P, theta, omega_x, omega_y, omega_z, xc, yc, zc, xv, yv, zv, t)`:
 - `Vx` `(nx+1, ny, nz)`, `Vy` `(nx, ny+1, nz)`, `Vz` `(nx, ny, nz+1)`: velocities on the
   cell faces.
 - `P` `(nx, ny, nz)`: pressure in the cell centres.
@@ -58,10 +58,6 @@ A named tuple `(; Vx, Vy, Vz, P, theta, omega_x, omega_y, omega_z, xc, yc, zc, x
   and `Vz`.
 - `xc`, `yc`, `zc`, `xv`, `yv`, `zv`: coordinates of the cell centres and cell corners.
 - `t`: the simulated time.
-- `perf`: timings of the time loop, as in [`navier_stokes_2d`](@ref), with
-  `A_eff = (2·2 + 1 + 3) · nx_l · ny_l · nz_l · 8` bytes of the local block (the pressure and
-  the search direction read and written, the right-hand side and the three face fractions
-  read). The mean wall time of a timed step is `t_loop / nt_timed`.
 
 The arrays are plain `Array`s on the host, whatever the backend (see
 [`CutCellNavierStokes.set_backend`](@ref)).
@@ -120,10 +116,7 @@ function navier_stokes_3d(;
 
         beta = 0.8  # acceleration of the pressure iterations, adapted by solve_pressure!
         t = 0.0
-        timer = LoopTimer()  # wall times after the warm-up step, see timing.jl
         for it = 1:nt
-            start_step!(timer, it)
-
             # step size from the current velocities (global, same on all processes)
             delta_t = time_step(F, grid, eta, f)
 
@@ -131,9 +124,8 @@ function navier_stokes_3d(;
             diffuse!(F, grid, delta_t, eta)
             advect!(F, grid, delta_t)
 
-            # pressure that makes the velocity divergence free (timed)
-            t0 = pressure_tic(it)
-            beta, iters = solve_pressure!(
+            # pressure that makes the velocity divergence free
+            beta = solve_pressure!(
                 F,
                 ops,
                 grid,
@@ -147,7 +139,6 @@ function navier_stokes_3d(;
                 ndrel,
                 verbose,
             )
-            pressure_toc!(timer, it, t0, iters)
 
             # corrector: subtract the pressure gradient
             project!(F, ops, grid, delta_t)
@@ -162,9 +153,6 @@ function navier_stokes_3d(;
                 record_frame!(out, F, grid, t)
             end
         end
-        stop_timer!(timer)
-        perf = performance(timer, a_eff_3d(grid.nx, grid.ny, grid.nz), grid.comm)
-        verbose && print_performance(perf, grid.me)
 
         # global inner values as plain host arrays on process 0, without the ghost values
         Vx, Vy, Vz, P = gather_fields(F, grid)
@@ -192,7 +180,6 @@ function navier_stokes_3d(;
             yv = yv_g,
             zv = zv_g,
             t,
-            perf,
         )
     finally
         SYNC_KERNELS[] = sync_before

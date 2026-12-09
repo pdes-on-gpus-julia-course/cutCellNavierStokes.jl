@@ -320,8 +320,7 @@ function pressure_iteration_and_halo_2d!(
 end
 
 # Pressure Poisson equation with cut cells (Batty et al., 2007), preconditioned accelerated
-# pseudo-transient iterations. Returns the updated `beta` for the next time step and the
-# number of iterations run (the converged iteration included).
+# pseudo-transient iterations. Returns the updated `beta` for the next time step.
 function solve_pressure!(
     F::Fields2D,
     ops,
@@ -350,10 +349,7 @@ function solve_pressure!(
     # pressure update is then skipped
     updated = false
 
-    iters = 0
     for iter = 1:niter
-        iters = iter
-
         # update P, then halo and inlet/outlet ghost values
         alpha = 0.99 * (1 + beta)
         if !updated
@@ -441,7 +437,7 @@ function solve_pressure!(
         @launch (1:nx, 1:ny) update_search_2d!(DP, ZP, beta)
     end
 
-    return beta, iters
+    return beta
 end
 
 # velocity correction, zero velocity in the body and on the walls

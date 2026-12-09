@@ -1,557 +1,698 @@
-# Figures and tables of the 2D benchmarks, from the raw data of scripts/benchmark_daint.sh:
+# Plots the benchmark results shown in the documentation, from the raw output of the benchmarks:
 #
-#     julia --project=. scripts/plot_benchmark.jl [--data=DIR] [--results=DIR] [--summary=FILE]
+#     julia --project=. scripts/plot_benchmark.jl
+#     julia --project=. scripts/plot_benchmark.jl FILE... --out=PNG [--title=TEXT] [--strong]
 #
-# reads the experiments in DIR (default docs/benchmarks), as <experiment>.txt (the merged
-# file of all jobs) or <experiment>.<jobid>.txt (the raw file of one job, as in
-# <rundir>/data), and writes to --results (default results/)
+# Without arguments the committed results in docs/benchmarks are plotted into results/:
+# benchmark_cpu_baseline.png (b0), benchmark_threads.png (b1, with the baseline as a
+# reference), benchmark_gh200.png (b28, with the baseline and the 8-thread run of b1 as
+# references), weak_scaling_time.png and weak_scaling_efficiency.png (b2),
+# benchmark_gh200_async.png (b7), stages_4096.png (b8), stages_8192.png (b10),
+# stages_4096_steps8_9.png (b15), stages_8192_steps8_9.png (b16), stages_4096_long.png (b30) and
+# strong_scaling_time.png and strong_scaling_efficiency.png (b18).
 #
-#     perf_single_device.png     t_it and T_eff against the grid size, CPU (all its cores)
-#                                and GPU, with the memory-copy throughput (cpu-/gpu-sweep,
-#                                cpu-/gpu-memcopy)
-#     perf_cpu_threads.png       the grid sweep of one Grace CPU at each thread count:
-#                                T_eff against the grid size, speedup and T_eff against
-#                                the threads (cpu-sweep, cpu-memcopy)
-#     perf_<experiment>.png      t_it and efficiency against the number of processes, one
-#                                series per variant (gpu-weak, gpu-weak-large, gpu-strong,
-#                                gpu-strong-small)
+# With arguments the FILEs are plotted into PNG. Two kinds of files are recognised:
 #
-# and the tables of all numbers, in Markdown, to --summary (default
-# docs/benchmarks/summary.md). Missing experiments are skipped.
+# - the output of scripts/benchmark.jl (one device), e.g. cutcell.<jobid>.o of
+#   `sbatch scripts/sbatch_daint.sh benchmark`; several runs may follow each other in one
+#   file. Every run becomes one series, labelled from its header (backend, thread count),
+#   in one figure with t_it, T_eff and t_out against the grid size.
+# - the raw times of scripts/benchmark_scaling.jl written with `--out=FILE`, e.g.
+#   weak_scaling.<jobid>.txt of scripts/sbatch_daint_weak.sh: one line per run,
+#   procs dimx dimy nx_l ny_l t_it t_out (seconds), `#` lines are comments. All runs must
+#   have the same block, and a 1-process run is the reference of the weak-scaling
+#   efficiencies t_it(1) / t_it(N) and t_out(1) / t_out(N). Two figures are written,
+#   PNG with the suffixes _time and _efficiency.
+# - with `--strong`, the same raw times of a strong-scaling run
+#   (`scripts/benchmark_scaling.jl --global`, e.g. strong_scaling.<jobid>.txt of
+#   scripts/sbatch_daint_strong.sh): all runs must have the same global grid
+#   dimx * nx_l by dimy * ny_l, and a 1-process run is the reference of the speedup
+#   t(1) / t(N) and the efficiency t(1) / (N t(N)). Again two figures, _time and
+#   _efficiency.
 #
-# Every number is the median over the jobs (repeats) that measured it; the bars in the
-# figures go from the fastest to the slowest job. Efficiencies use the median 1-process (or
-# 1-thread) time of the same variant: weak scaling t(1) / t(N), strong scaling
-# t(1) / (N t(N)), speedup t(1) / t(N). T_eff = A_eff / t_it with A_eff = (2*2 + 3) * cells
-# * 8 B per device (process); T_peak is the memory-copy throughput of the largest grid. The
-# CPU data hold several thread counts: the comparison with the GPU uses the largest.
+# `--title` sets the hardware part of the titles; by default it is taken from the output of
+# scripts/benchmark.jl, and left out for weak and strong scaling (the raw times do not
+# name it).
 using CairoMakie
 using Printf
 
 include("benchmark_common.jl")
 
 const ROOT = joinpath(@__DIR__, "..")
+const BENCHDIR = joinpath(ROOT, "docs", "benchmarks")
+const RESULTS = joinpath(ROOT, "results")
 const COLORS = Makie.wong_colors()
-const MARKERS = [:circle, :rect, :diamond, :utriangle, :dtriangle, :star5, :xcross, :cross]
-const C_CPU = COLORS[6]
-const CPU_NAME, GPU_NAME = "Grace CPU", "GH200"
+const MARKERS = [:circle, :rect, :diamond, :utriangle, :dtriangle, :star5, :xcross]
 
-const SCALING = [
-    ("gpu-weak", :weak, "Weak scaling on GH200"),
-    ("gpu-weak-large", :weak, "Weak scaling on GH200, large blocks"),
-    ("gpu-strong", :strong, "Strong scaling on GH200"),
-    ("gpu-strong-small", :strong, "Strong scaling on GH200, small grid"),
-]
-
-# one colour per variant; `none` in gray (the palette has 7 colours for 8 variants)
-function variant_color(v)
-    v == "none" && return colorant"gray45"
-    i = something(findfirst(==(v), VARIANT_ORDER), 1)
-    return COLORS[mod1(i, length(COLORS))]
-end
-variant_marker(v) = MARKERS[something(findfirst(==(v), VARIANT_ORDER), 1)]
-by_variant_order(vs) =
-    sort(unique(vs); by = v -> something(findfirst(==(v), VARIANT_ORDER), 99))
-
-# ---------------------------------------------------------------- data
-
-# raw files of `exp` in `dir`: the merged file, or else the files of the single jobs
-function experiment_files(dir, exp)
-    isdir(dir) || return String[]
-    merged = joinpath(dir, "$exp.txt")
-    isfile(merged) && return [merged]
-    re = Regex("^" * replace(exp, "-" => "\\-") * "\\.[^.]+\\.txt\$")
-    return [joinpath(dir, f) for f in sort(readdir(dir)) if occursin(re, f)]
-end
-
-load(dir, exp) = (f = experiment_files(dir, exp); isempty(f) ? nothing : read_records(f...))
-
-function median_(x)
-    y = sort(collect(x))
-    n = length(y)
-    return isodd(n) ? y[(n+1)÷2] : (y[n÷2] + y[n÷2+1]) / 2
-end
-
-# median, minimum and maximum of field `f` over rows, grouped by `key(row)`; sorted by key
-function summarise(rows, key, f = :t_it)
-    groups = Dict{Any,Vector{Float64}}()
-    for r in rows
-        push!(get!(groups, key(r), Float64[]), getfield(r, f))
-    end
-    return sort(
-        [
-            (; key = k, med = median_(v), lo = minimum(v), hi = maximum(v), n = length(v))
-            for (k, v) in groups
-        ];
-        by = s -> s.key,
-    )
-end
-
-njobs(rows) = length(unique(r.job for r in rows))
-cells(r) = r.nx_l * r.ny_l
-teff(r) = a_eff(r.nx_l, r.ny_l) / r.t_it
-spread(s) = (s.hi - s.lo) / s.med
-
-# the rows of the largest thread count (all rows on the GPU)
-function at_max_threads(rows)
-    rows === nothing && return nothing
-    n = maximum(r -> r.threads, rows)
-    return filter(r -> r.threads == n, rows)
-end
-
-# memory-copy throughput (GB/s) of the largest grid, median over the jobs; with the largest
-# thread count
-function t_peak(memcopy)
-    memcopy === nothing && return nothing
-    memcopy = at_max_threads(memcopy)
-    big = maximum(r -> r.nx * r.ny, memcopy)
-    rows = filter(r -> r.nx * r.ny == big, memcopy)
-    return median_(2 * r.nx * r.ny * 8 / r.t_copy / 1e9 for r in rows)
-end
-
-# ---------------------------------------------------------------- figure helpers
+# ---------------------------------------------------------------- shared helpers
 
 function series!(ax, x, y; label, color, marker = :circle, linestyle = :solid)
-    scatterlines!(ax, x, y; label, color, marker, markersize = 11, linewidth = 2, linestyle)
+    scatterlines!(ax, x, y; label, color, marker, markersize = 12, linewidth = 2, linestyle)
 end
+
+ideal!(ax, y) = hlines!(ax, y; color = :gray, linestyle = :dash, label = "ideal")
 
 function save_figure(file, fig)
-    save(file, fig; px_per_unit = 2)
-    println("wrote ", file)
+    mkpath(dirname(file))
+    save(file, fig)
+    println("wrote ", normpath(file))
 end
 
-function title_label!(fig, text, ncols)
-    Label(fig[0, 1:ncols], text; fontsize = 18, font = :bold)
+numeric_fields(line) = (f = split(line); (f, all(s -> tryparse(Float64, s) !== nothing, f)))
+
+# a raw-times file of the weak-scaling benchmark: every non-comment line has 7 numbers
+function is_weak_scaling_file(file)
+    lines = [strip(l) for l in readlines(file)]
+    lines = [l for l in lines if !isempty(l) && !startswith(l, "#")]
+    return !isempty(lines) && all(lines) do l
+        f, isnum = numeric_fields(l)
+        length(f) == 7 && isnum
+    end
 end
 
-# ---------------------------------------------------------------- single device
+# ---------------------------------------------------------------- scripts/benchmark.jl
 
-function plot_single_device(file, sweeps, memcopies)
-    fig = Figure(size = (1150, 500))
-    title_label!(fig, "One device: pressure iteration against the grid size", 2)
-    ax_t = Axis(
-        fig[1, 1];
-        xscale = log10,
-        yscale = log10,
-        xlabel = "cells",
-        ylabel = "t_it [ms]",
-        title = "time per pressure iteration",
-    )
-    ax_T = Axis(
-        fig[1, 2];
-        xscale = log10,
-        yscale = log10,
-        xlabel = "cells",
-        ylabel = "T_eff [GB/s]",
-        title = "effective memory throughput",
-    )
-    for (device, rows) in sweeps
-        rows === nothing && continue
-        linestyle = device == CPU_NAME ? :dash : :solid
-        threads = only(unique(r.threads for r in rows))
-        name = device == CPU_NAME ? "$device ($threads threads)" : device
-        for v in by_variant_order(r.variant for r in rows)
-            vr = filter(r -> r.variant == v, rows)
-            st = summarise(vr, cells)
-            x = [s.key for s in st]
-            label = "$name, $(VARIANT_LABELS[v])"
-            color, marker = variant_color(v), variant_marker(v)
-            rangebars!(ax_t, x, 1e3 .* [s.lo for s in st], 1e3 .* [s.hi for s in st]; color)
-            series!(ax_t, x, 1e3 .* [s.med for s in st]; label, color, marker, linestyle)
-            series!(
-                ax_T,
-                x,
-                [a_eff_cells(s.key) / s.med for s in st];
-                label,
-                color,
-                marker,
-                linestyle,
+# label part of the kernel launch mode
+function kernel_label(sync, fuse, update = false)
+    !sync && fuse && update && return ", no waits, fused iteration"
+    sync && !fuse && return ", wait for every kernel"
+    !sync && !fuse && return ", no waits"
+    !sync && fuse && return ", no waits, fused kernels"
+    return ", wait for every kernel, fused kernels"
+end
+
+# runs in the output of scripts/benchmark.jl: label, hardware and rows (nx, ny, t_it [ms],
+# T_eff [GB/s], t_out [ms])
+function read_benchmark(file)
+    runs = []
+    run = nothing
+    in_table = false
+    for line in readlines(file)
+        l = strip(line)
+        if startswith(l, "CutCellNavierStokes") && occursin("baseline", l)
+            run = (; label = Ref("broadcasting baseline, 1 core"), hw = Ref(""), rows = [])
+            push!(runs, run)
+            in_table = false
+        elseif startswith(l, "CutCellNavierStokes") && occursin("benchmark", l)
+            run = (; label = Ref(""), hw = Ref(""), rows = [])
+            push!(runs, run)
+            in_table = false
+        elseif run === nothing
+            continue
+        elseif startswith(l, "backend:")
+            run.label[] = strip(l[9:end])
+            if occursin("device:", l)
+                # e.g. "CUDA, device: NVIDIA GH200 120GB, 1 MPI processes"
+                backend, device = strip.(split(run.label[], ", device:"; limit = 2))
+                run.label[] = backend
+                run.hw[] = replace(device, r",\s*\d+ MPI process(es)?$" => "")
+            end
+        elseif startswith(l, "Julia threads:") && startswith(run.label[], "Threads")
+            m = match(r"Julia threads: (\d+) \(\+ (\d+) interactive\)", l)
+            if m !== nothing
+                n, k = m.captures
+                run.label[] =
+                    "$n thread" *
+                    (n == "1" ? "" : "s") *
+                    (k == "0" ? "" : " + $k interactive")
+            end
+        elseif (m = match(r"^sync_kernels = (true|false)", l)) !== nothing
+            sync = m[1] == "true"
+            fuse = match(r"fuse_kernels = (true|false)", l)
+            fuse = fuse !== nothing && fuse[1] == "true"  # old files: unfused
+            update = match(r"fuse_update = (true|false)", l)
+            update = update !== nothing && update[1] == "true"  # old files: no
+            run.label[] *= kernel_label(sync, fuse, update)
+        elseif startswith(l, "Julia ") && isempty(run.hw[])
+            parts = split(l, ", ")
+            length(parts) >= 3 && (run.hw[] = parts[2])
+        elseif startswith(l, "nx") && occursin("t_it", l)
+            in_table = true
+        elseif in_table
+            f, isnum = numeric_fields(l)
+            if length(f) == 10 && isnum
+                v = parse.(Float64, f)
+                push!(
+                    run.rows,
+                    (;
+                        nx = Int(v[1]),
+                        ny = Int(v[2]),
+                        t_it = v[5],
+                        T_eff = v[6],
+                        t_out = v[7],
+                    ),
+                )
+            else
+                in_table = false
+            end
+        end
+    end
+    runs = [
+        (; label = r.label[], hw = r.hw[], rows = r.rows) for r in runs if !isempty(r.rows)
+    ]
+    isempty(runs) && error("$file: no results of scripts/benchmark.jl found")
+    return runs
+end
+
+function print_benchmark(file, runs)
+    for r in runs
+        println("$(r.label) ($(r.hw)) from $file")
+        @printf(
+            "%11s %10s %12s %11s\n",
+            "nx x ny",
+            "t_it [ms]",
+            "T_eff [GB/s]",
+            "t_out [ms]"
+        )
+        for x in r.rows
+            @printf(
+                "%11s %10.4f %12.2f %11.4f\n",
+                "$(x.nx)x$(x.ny)",
+                x.t_it,
+                x.T_eff,
+                x.t_out
             )
         end
     end
-    for (device, mc) in memcopies
-        mc === nothing && continue
-        st = summarise(mc, r -> r.nx * r.ny, :t_copy)
-        lines!(
-            ax_T,
-            [s.key for s in st],
-            [2 * s.key * 8 / s.med / 1e9 for s in st];
-            color = device == CPU_NAME ? :gray60 : :gray30,
-            linestyle = :dot,
-            linewidth = 2.5,
-            label = "$device, memory copy",
+end
+
+# t_it, T_eff and t_out against the grid size, one series per run; `reference` runs are
+# drawn gray and dashed, each with its own marker
+function plot_benchmark(outfile, runs; title, reference = [])
+    sizes = sort(
+        unique((x.nx, x.ny) for r in vcat(runs, reference) for x in r.rows);
+        by = s -> s[1] * s[2],
+    )
+    xs = [nx * ny for (nx, ny) in sizes]
+    xlabels = ["$nx\n× $ny" for (nx, ny) in sizes]
+    xlim = (xs[1] / 1.6, xs[end] * 1.6)
+
+    fig = Figure(size = (1300, 470))
+    Label(fig[0, 1:3], title; fontsize = 18, font = :bold)
+    axes = [
+        Axis(
+            fig[1, i];
+            xscale = log2,
+            xticks = (xs, xlabels),
+            xlabel = "grid nx × ny",
+            ylabel,
+            yscale,
+            title = t,
+            limits = (xlim, nothing),
+        ) for (i, (ylabel, yscale, t)) in enumerate([
+            ("t_it [ms]", log10, "time per pressure iteration"),
+            ("T_eff [GB/s]", identity, "effective memory throughput"),
+            ("t_out [ms]", log10, "time per step, outside the iterations"),
+        ])
+    ]
+    fields = (:t_it, :T_eff, :t_out)
+    for (i, r) in enumerate(reference), (ax, f) in zip(axes, fields)
+        series!(
+            ax,
+            [x.nx * x.ny for x in r.rows],
+            [getfield(x, f) for x in r.rows];
+            label = r.label,
+            color = :gray,
+            marker = MARKERS[mod1(i, length(MARKERS))],
+            linestyle = :dash,
         )
     end
-    Legend(fig[2, 1:2], ax_T; orientation = :horizontal, nbanks = 3, framevisible = false)
-    save_figure(file, fig)
+    for (i, r) in enumerate(runs), (ax, f) in zip(axes, fields)
+        series!(
+            ax,
+            [x.nx * x.ny for x in r.rows],
+            [getfield(x, f) for x in r.rows];
+            label = r.label,
+            color = COLORS[mod1(i, length(COLORS))],
+            marker = MARKERS[mod1(i, length(MARKERS))],
+        )
+    end
+    ylims!(axes[2], 0, nothing)
+    Legend(fig[2, 1:3], axes[1]; orientation = :horizontal, framevisible = false)
+    save_figure(outfile, fig)
 end
 
-a_eff_cells(n) = (2 * 2 + 3) * n * sizeof(Float64) / 1e9
-
-# ---------------------------------------------------------------- threads of one CPU
-
-# a few grids spread over the sweep (by cells), the largest included
-function spread_grids(rows, n = 4)
-    gs = sort(unique((r.nx_l, r.ny_l) for r in rows); by = g -> (g[1] * g[2], g[1]))
-    idx = unique(round.(Int, range(1, length(gs); length = min(n, length(gs)))))
-    return gs[idx]
+# hardware named in the runs, for the default title
+function benchmark_title(runs, title)
+    title !== nothing && return title
+    hw = unique(filter(!isempty, [r.hw for r in runs]))
+    return isempty(hw) ? "Benchmark" : join(hw, ", ")
 end
 
-grid_label((nx, ny)) = "$nx × $ny"
+# ---------------------------------------------------------------- weak scaling
 
-function plot_cpu_threads(file, sweep, memcopy)
-    rows = filter(r -> r.variant == "default", sweep)
-    threads = sort(unique(r.threads for r in rows))
-    tcolor(n) = cgrad(:viridis)[(findfirst(==(n), threads)-1)/max(1, length(threads)-1)]
-    fig = Figure(size = (1450, 520))
-    title_label!(
-        fig,
-        "One Grace CPU: grid sweep at each thread count, $(njobs(rows)) job(s)",
-        3,
+# raw times of scripts/benchmark_scaling.jl, weak or strong scaling
+function read_scaling(file)
+    runs = []
+    for line in readlines(file)
+        l = strip(line)
+        (isempty(l) || startswith(l, "#")) && continue
+        f = split(l)
+        procs, dimx, dimy, nx_l, ny_l = parse.(Int, f[1:5])
+        t_it, t_out = parse.(Float64, f[6:7])
+        push!(runs, (; procs, dimx, dimy, nx_l, ny_l, t_it, t_out))
+    end
+    return runs
+end
+
+function plot_weak_scaling(outbase, runs; title)
+    length(unique((r.nx_l, r.ny_l) for r in runs)) == 1 ||
+        error("runs with different blocks")
+    runs = sort(runs; by = r -> r.procs)
+    i1 = findfirst(r -> r.procs == 1, runs)
+    i1 === nothing && error("no 1-process run, the reference of the efficiencies")
+    ref = runs[i1]
+    nx_l, ny_l = ref.nx_l, ref.ny_l
+
+    procs = [r.procs for r in runs]
+    t_it = [1e3 * r.t_it for r in runs]
+    t_out = [1e3 * r.t_out for r in runs]
+    eff_it = [ref.t_it / r.t_it for r in runs]
+    eff_out = [ref.t_out / r.t_out for r in runs]
+    T_eff = [a_eff(nx_l, ny_l) / r.t_it for r in runs]
+
+    println("weak scaling, block $(nx_l)x$(ny_l) per process")
+    @printf(
+        "%6s %6s %10s %15s %11s %9s %9s\n",
+        "procs",
+        "layout",
+        "t_it [ms]",
+        "T_eff [GB/s]/GPU",
+        "t_out [ms]",
+        "eff_it",
+        "eff_out"
     )
-    xticks = (threads, string.(threads))
-    ax_g = Axis(
-        fig[1, 1];
-        xscale = log10,
-        yscale = log10,
-        xlabel = "cells",
-        ylabel = "T_eff [GB/s]",
+    for (i, r) in enumerate(runs)
+        @printf(
+            "%6d %6s %10.4f %15.2f %11.4f %9.3f %9.3f\n",
+            r.procs,
+            "$(r.dimx)x$(r.dimy)",
+            t_it[i],
+            T_eff[i],
+            t_out[i],
+            eff_it[i],
+            eff_out[i]
+        )
+    end
+
+    # x axis: number of processes (log2), labelled with the layout of the first run of each
+    xs = unique(procs)
+    first_run(n) = runs[findfirst(r -> r.procs == n, runs)]
+    xlabels = ["$n\n($(first_run(n).dimx) × $(first_run(n).dimy))" for n in xs]
+    xlim = (xs[1] / 1.4, xs[end] * 1.4)
+    head =
+        "Weak scaling, " *
+        (title === nothing ? "" : "$title, ") *
+        "block $nx_l × $ny_l per GPU"
+    gpu_axis(pos; ylabel, title) = Axis(
+        pos;
+        xscale = log2,
+        xticks = (xs, xlabels),
+        xlabel = "GPUs (layout)",
+        ylabel,
+        title,
+        limits = (xlim, nothing),
+    )
+
+    # times per pressure iteration and per time step outside the pressure iterations
+    fig = Figure(size = (1000, 420))
+    Label(fig[0, 1:2], head; fontsize = 18, font = :bold)
+    ax1 = gpu_axis(fig[1, 1]; ylabel = "t_it [ms]", title = "per pressure iteration")
+    ideal!(ax1, t_it[1])
+    series!(ax1, procs, t_it; label = "measured", color = COLORS[1])
+    ylims!(ax1, 0, 1.15 * maximum(t_it))
+    axislegend(ax1; position = :rb)
+    ax2 = gpu_axis(
+        fig[1, 2];
+        ylabel = "t_out [ms]",
+        title = "per time step, outside the iterations",
+    )
+    ideal!(ax2, t_out[1])
+    series!(ax2, procs, t_out; label = "measured", color = COLORS[2], marker = :rect)
+    ylims!(ax2, 0, 1.15 * maximum(t_out))
+    axislegend(ax2; position = :rb)
+    save_figure(outbase * "_time.png", fig)
+
+    # efficiencies and effective memory throughput per GPU
+    fig = Figure(size = (1000, 420))
+    Label(fig[0, 1:2], head; fontsize = 18, font = :bold)
+    ax1 = gpu_axis(fig[1, 1]; ylabel = "t(1) / t(N)", title = "weak-scaling efficiency")
+    ideal!(ax1, 1.0)
+    series!(ax1, procs, eff_it; label = "t_it", color = COLORS[1])
+    series!(ax1, procs, eff_out; label = "t_out", color = COLORS[2], marker = :rect)
+    ylims!(ax1, 0, 1.1)
+    axislegend(ax1; position = :lb)
+    ax2 = gpu_axis(
+        fig[1, 2];
+        ylabel = "T_eff [GB/s] per GPU",
         title = "effective memory throughput",
     )
-    ax_s = Axis(
+    ideal!(ax2, T_eff[1])
+    series!(ax2, procs, T_eff; label = "measured", color = COLORS[3], marker = :diamond)
+    ylims!(ax2, 0, 1.15 * maximum(T_eff))
+    axislegend(ax2; position = :rb)
+    save_figure(outbase * "_efficiency.png", fig)
+end
+
+# ---------------------------------------------------------------- strong scaling
+
+function plot_strong_scaling(outbase, runs; title)
+    grids = unique((r.dimx * r.nx_l, r.dimy * r.ny_l) for r in runs)
+    length(grids) == 1 || error("runs with different global grids: $grids")
+    nx, ny = only(grids)
+    runs = sort(runs; by = r -> r.procs)
+    i1 = findfirst(r -> r.procs == 1, runs)
+    i1 === nothing && error("no 1-process run, the reference of the speedups")
+    ref = runs[i1]
+
+    procs = [r.procs for r in runs]
+    t_it = [1e3 * r.t_it for r in runs]
+    t_out = [1e3 * r.t_out for r in runs]
+    sp_it = [ref.t_it / r.t_it for r in runs]
+    sp_out = [ref.t_out / r.t_out for r in runs]
+    eff_it = sp_it ./ procs
+    eff_out = sp_out ./ procs
+    T_eff = [a_eff(r.nx_l, r.ny_l) / r.t_it for r in runs]
+
+    println("strong scaling, global grid $(nx)x$(ny)")
+    @printf(
+        "%6s %6s %11s %10s %15s %11s %8s %8s %8s %8s\n",
+        "procs",
+        "layout",
+        "block",
+        "t_it [ms]",
+        "T_eff [GB/s]/GPU",
+        "t_out [ms]",
+        "sp_it",
+        "eff_it",
+        "sp_out",
+        "eff_out"
+    )
+    for (i, r) in enumerate(runs)
+        @printf(
+            "%6d %6s %11s %10.4f %15.2f %11.4f %8.2f %8.3f %8.2f %8.3f\n",
+            r.procs,
+            "$(r.dimx)x$(r.dimy)",
+            "$(r.nx_l)x$(r.ny_l)",
+            t_it[i],
+            T_eff[i],
+            t_out[i],
+            sp_it[i],
+            eff_it[i],
+            sp_out[i],
+            eff_out[i]
+        )
+    end
+
+    # x axis: number of processes (log2), labelled with the block of the first run of each
+    xs = unique(procs)
+    first_run(n) = runs[findfirst(r -> r.procs == n, runs)]
+    xlabels = ["$n\n$(first_run(n).nx_l)\n× $(first_run(n).ny_l)" for n in xs]
+    xlim = (xs[1] / 1.4, xs[end] * 1.4)
+    head =
+        "Strong scaling, " * (title === nothing ? "" : "$title, ") * "global grid $nx × $ny"
+    gpu_axis(pos; ylabel, title, yscale = identity) = Axis(
+        pos;
+        xscale = log2,
+        yscale,
+        xticks = (xs, xlabels),
+        xlabel = "GPUs (block per GPU)",
+        ylabel,
+        title,
+        limits = (xlim, nothing),
+    )
+    ideal_line!(ax, y) =
+        lines!(ax, xs, y; color = :gray, linestyle = :dash, label = "ideal")
+
+    # times per pressure iteration and per time step outside the pressure iterations
+    fig = Figure(size = (1000, 470))
+    Label(fig[0, 1:2], head; fontsize = 18, font = :bold)
+    ax1 = gpu_axis(
+        fig[1, 1];
+        ylabel = "t_it [ms]",
+        title = "per pressure iteration",
+        yscale = log10,
+    )
+    ideal_line!(ax1, t_it[i1] ./ xs)
+    series!(ax1, procs, t_it; label = "measured", color = COLORS[1])
+    axislegend(ax1; position = :lb)
+    ax2 = gpu_axis(
         fig[1, 2];
-        xscale = log2,
-        yscale = log2,
-        xticks,
-        yticks = xticks,
-        xlabel = "threads",
-        ylabel = "t_it(1) / t_it(N)",
-        title = "speedup",
+        ylabel = "t_out [ms]",
+        title = "per time step, outside the iterations",
+        yscale = log10,
     )
-    ax_T = Axis(
+    ideal_line!(ax2, t_out[i1] ./ xs)
+    series!(ax2, procs, t_out; label = "measured", color = COLORS[2], marker = :rect)
+    axislegend(ax2; position = :lb)
+    save_figure(outbase * "_time.png", fig)
+
+    # speedup, efficiency and effective memory throughput per GPU
+    fig = Figure(size = (1400, 470))
+    Label(fig[0, 1:3], head; fontsize = 18, font = :bold)
+    ax1 = gpu_axis(fig[1, 1]; ylabel = "t(1) / t(N)", title = "speedup", yscale = log2)
+    ax1.yticks = xs
+    ideal_line!(ax1, Float64.(xs))
+    series!(ax1, procs, sp_it; label = "t_it", color = COLORS[1])
+    series!(ax1, procs, sp_out; label = "t_out", color = COLORS[2], marker = :rect)
+    axislegend(ax1; position = :lt)
+    ax2 =
+        gpu_axis(fig[1, 2]; ylabel = "t(1) / (N t(N))", title = "strong-scaling efficiency")
+    ideal!(ax2, 1.0)
+    series!(ax2, procs, eff_it; label = "t_it", color = COLORS[1])
+    series!(ax2, procs, eff_out; label = "t_out", color = COLORS[2], marker = :rect)
+    ylims!(ax2, 0, 1.1 * max(1.0, maximum(eff_it), maximum(eff_out)))
+    axislegend(ax2; position = :lb)
+    ax3 = gpu_axis(
         fig[1, 3];
-        xscale = log2,
-        xticks,
-        xlabel = "threads",
-        ylabel = "T [GB/s]",
-        title = "largest grid: T_eff and memory copy",
+        ylabel = "T_eff [GB/s] per GPU",
+        title = "effective memory throughput",
     )
-    for n in threads
-        st = summarise(filter(r -> r.threads == n, rows), cells)
-        series!(
-            ax_g,
-            [s.key for s in st],
-            [a_eff_cells(s.key) / s.med for s in st];
-            label = "$n",
-            color = tcolor(n),
-        )
-    end
-    Legend(fig[2, 1], ax_g, "threads"; orientation = :horizontal, framevisible = false)
-    for (k, g) in enumerate(spread_grids(rows))
-        st = summarise(filter(r -> (r.nx_l, r.ny_l) == g, rows), r -> r.threads)
-        any(s -> s.key == 1, st) || continue
-        ref = only(s.med for s in st if s.key == 1)
-        series!(
-            ax_s,
-            [s.key for s in st],
-            [ref / s.med for s in st];
-            label = grid_label(g),
-            color = COLORS[k],
-            marker = MARKERS[k],
-        )
-    end
-    lines!(ax_s, threads, threads; color = :gray, linestyle = :dash, label = "ideal")
-    Legend(fig[2, 2], ax_s; orientation = :horizontal, framevisible = false)
-    big = last(spread_grids(rows))
-    st = summarise(filter(r -> (r.nx_l, r.ny_l) == big, rows), r -> r.threads)
-    series!(
-        ax_T,
-        [s.key for s in st],
-        [a_eff(big...) / s.med for s in st];
-        label = "T_eff, $(grid_label(big))",
-        color = C_CPU,
-    )
-    if memcopy !== nothing
-        mbig = maximum(r -> r.nx * r.ny, memcopy)
-        mrows = filter(r -> r.nx * r.ny == mbig, memcopy)
-        st = summarise(mrows, r -> r.threads, :t_copy)
-        series!(
-            ax_T,
-            [s.key for s in st],
-            [2 * mbig * 8 / s.med / 1e9 for s in st];
-            label = "memory copy, $(mrows[1].nx) × $(mrows[1].ny)",
-            color = :gray30,
-            linestyle = :dot,
-        )
-    end
-    ylims!(ax_T, 0, nothing)
-    Legend(fig[2, 3], ax_T; orientation = :horizontal, framevisible = false)
-    save_figure(file, fig)
+    ideal!(ax3, T_eff[i1])
+    series!(ax3, procs, T_eff; label = "measured", color = COLORS[3], marker = :diamond)
+    ylims!(ax3, 0, 1.15 * maximum(T_eff))
+    axislegend(ax3; position = :lb)
+    save_figure(outbase * "_efficiency.png", fig)
 end
 
-# ---------------------------------------------------------------- processes
+# ---------------------------------------------------------------- optimisation stages
 
-layout_tick(rows, n) =
-    (r = rows[findfirst(r -> r.procs == n, rows)]; "$n\n($(r.dimx) × $(r.dimy))")
-
-function scaling_subtitle(rows, kind)
-    r = rows[1]
-    kind == :weak && return "block $(r.nx_l) × $(r.ny_l) per process"
-    return "global grid $(r.dimx * r.nx_l) × $(r.dimy * r.ny_l)"
-end
-
-# efficiency of the summaries `st` (by procs) against their 1-process median
-efficiency(st, kind) = (
-    ref = only(s.med for s in st if s.key == 1);
-    [kind == :weak ? ref / s.med : ref / (s.key * s.med) for s in st]
+# in the order of the optimisation steps (scripts/sbatch_daint_stages.sh)
+const STAGES = [
+    "sync-exposed",
+    "sync-hidden",
+    "async-exposed",
+    "async-hidden",
+    "event-hidden",
+    "direct-exposed",
+    "direct-hidden",
+    "fused-hidden",
+    "update-hidden",
+]
+const STAGE_LABELS = Dict(
+    "sync-exposed" => "wait for every kernel, exchange exposed",
+    "sync-hidden" => "wait for every kernel, exchange hidden",
+    "async-exposed" => "no waits, exchange exposed",
+    "async-hidden" => "no waits, exchange hidden",
+    "event-hidden" => "no waits, hidden, events (step 8)",
+    "direct-exposed" => "direct exchange, exposed (step 9)",
+    "direct-hidden" => "direct exchange, hidden (step 9)",
+    "fused-hidden" => "fused kernels (step 10)",
+    "update-hidden" => "fused iteration (step 12)",
 )
 
-function plot_scaling(file, rows, kind, title)
-    xs = sort(unique(r.procs for r in rows))
-    device = "GPUs"
-    fig = Figure(size = (1150, 520))
-    title_label!(fig, "$title, $(scaling_subtitle(rows, kind)), $(njobs(rows)) job(s)", 2)
-    xticks = (xs, [layout_tick(rows, n) for n in xs])
-    lim = ((xs[1] / 1.4, xs[end] * 1.4), nothing)
-    ax_t = Axis(
-        fig[1, 1];
-        xscale = log2,
-        yscale = kind == :strong ? log10 : identity,
-        xticks,
-        limits = lim,
-        xlabel = device,
-        ylabel = "t_it [ms]",
-        title = "time per pressure iteration",
-    )
-    ax_e = Axis(
-        fig[1, 2];
-        xscale = log2,
-        xticks,
-        limits = lim,
-        xlabel = device,
-        ylabel = kind == :weak ? "t_it(1) / t_it(N)" : "t_it(1) / (N t_it(N))",
-        title = "$kind-scaling efficiency",
-    )
-    for v in by_variant_order(r.variant for r in rows)
-        st = summarise(filter(r -> r.variant == v, rows), r -> r.procs)
-        any(s -> s.key == 1, st) || continue
-        x = [s.key for s in st]
-        color, marker, label = variant_color(v), variant_marker(v), VARIANT_LABELS[v]
-        rangebars!(
-            ax_t,
-            x,
-            1e3 .* [s.lo for s in st],
-            1e3 .* [s.hi for s in st];
-            color,
-            whiskerwidth = 8,
-        )
-        series!(ax_t, x, 1e3 .* [s.med for s in st]; label, color, marker)
-        series!(ax_e, x, efficiency(st, kind); label, color, marker)
-        if kind == :strong && v == "default"
-            ref = 1e3 * only(s.med for s in st if s.key == 1)
-            lines!(ax_t, xs, ref ./ xs; color = :gray, linestyle = :dash, label = "ideal")
-        end
-    end
-    kind == :weak && ylims!(ax_t, 0, nothing)
-    hlines!(ax_e, 1.0; color = :gray, linestyle = :dash)
-    ylims!(ax_e, 0, 1.15)
-    Legend(fig[2, 1:2], ax_t; orientation = :horizontal, nbanks = 3, framevisible = false)
-    save_figure(file, fig)
-end
-
-# ---------------------------------------------------------------- tables
-
-fmt_ms(t) =
-    t >= 1e-2 ? @sprintf("%.2f", 1e3t) :
-    t >= 1e-3 ? @sprintf("%.3f", 1e3t) : @sprintf("%.4f", 1e3t)
-
-function table(io, header, rows)
-    println(io, "| ", join(header, " | "), " |")
-    println(io, "| ", join(fill(":---", length(header)), " | "), " |")
-    foreach(r -> println(io, "| ", join(r, " | "), " |"), rows)
-    println(io)
-end
-
-function summary_sweep(io, device, rows, memcopy)
-    rows === nothing && return
-    vs = by_variant_order(r.variant for r in rows)
-    println(
-        io,
-        "### $device: grid sweep ($(njobs(rows)) job(s), $(only(unique(r.threads for r in rows))) thread(s))\n",
-    )
-    println(io, "`t_it` in ms, `T_eff` in GB/s, medians over the jobs.\n")
-    grids = sort(unique((r.nx_l, r.ny_l) for r in rows); by = g -> (g[1] * g[2], g[1]))
-    out = map(grids) do (nx, ny)
-        cellsv = Any["$nx × $ny"]
-        for v in vs
-            rr = filter(r -> r.variant == v && (r.nx_l, r.ny_l) == (nx, ny), rows)
-            if isempty(rr)
-                push!(cellsv, "", "")
-            else
-                t = median_(r.t_it for r in rr)
-                push!(cellsv, fmt_ms(t), @sprintf("%.0f", a_eff(nx, ny) / t))
-            end
-        end
-        cellsv
-    end
-    table(io, vcat(["grid"], [["`t_it` $v", "`T_eff` $v"] for v in vs]...), out)
-    if memcopy !== nothing
-        st = summarise(memcopy, r -> (r.nx * r.ny, r.nx, r.ny), :t_copy)
-        println(io, "Memory copy `B = A`, `T = 2 · cells · 8 B / t`:\n")
-        table(
-            io,
-            ["grid", "copy [GB/s]"],
-            [
-                [
-                    "$(s.key[2]) × $(s.key[3])",
-                    @sprintf("%.0f", 2 * s.key[1] * 8 / s.med / 1e9),
-                ] for s in st
-            ],
-        )
-        @printf(io, "`T_peak` (largest grid): %.0f GB/s\n\n", t_peak(memcopy))
-    end
-end
-
-function summary_threads(io, sweep, memcopy)
-    sweep === nothing && return
-    rows = filter(r -> r.variant == "default", sweep)
-    threads = sort(unique(r.threads for r in rows))
-    println(
-        io,
-        "### One Grace CPU: grid sweep at each thread count ($(njobs(rows)) job(s))\n",
-    )
-    println(io, "`T_eff` in GB/s of the default solver, medians over the jobs.\n")
-    grids = sort(unique((r.nx_l, r.ny_l) for r in rows); by = g -> (g[1] * g[2], g[1]))
-    out = map(grids) do g
-        Any[
-            grid_label(g)
-            map(threads) do n
-                rr = filter(r -> r.threads == n && (r.nx_l, r.ny_l) == g, rows)
-                isempty(rr) ? "" :
-                @sprintf("%.1f", a_eff(g...) / median_(r.t_it for r in rr))
-            end
-        ]
-    end
-    if memcopy !== nothing
-        mbig = maximum(r -> r.nx * r.ny, memcopy)
-        mrows = filter(r -> r.nx * r.ny == mbig, memcopy)
+# raw times of scripts/sbatch_daint_stages.sh collected in one file, one line per run:
+# stage job procs dimx dimy nx_l ny_l t_it t_out (seconds)
+function read_stages(file)
+    rows = []
+    for line in readlines(file)
+        l = strip(line)
+        (isempty(l) || startswith(l, "#")) && continue
+        f = split(l)
+        procs, dimx, dimy, nx_l, ny_l = parse.(Int, f[3:7])
+        t_it, t_out = parse.(Float64, f[8:9])
         push!(
-            out,
-            Any[
-                "memory copy, $(mrows[1].nx) × $(mrows[1].ny)"
-                map(threads) do n
-                    rr = filter(r -> r.threads == n, mrows)
-                    isempty(rr) ? "" :
-                    @sprintf("%.1f", 2 * mbig * 8 / median_(r.t_copy for r in rr) / 1e9)
-                end
-            ],
+            rows,
+            (; stage = f[1], job = f[2], procs, dimx, dimy, nx_l, ny_l, t_it, t_out),
         )
     end
-    table(io, vcat(["grid \\ threads"], string.(threads)), out)
+    return rows
 end
 
-function summary_scaling(io, title, rows, kind)
-    rows === nothing && return
-    println(io, "### $title, $(scaling_subtitle(rows, kind)) ($(njobs(rows)) job(s))\n")
-    vs = by_variant_order(r.variant for r in rows)
+median_(x) = (y = sort(x); n = length(y); isodd(n) ? y[(n+1)÷2] : (y[n÷2] + y[n÷2+1]) / 2)
+
+# t_it and its weak-scaling efficiency per stage: median over the jobs, bars from the
+# fastest to the slowest job
+function plot_stages(outfile, rows; title)
+    nx_l, ny_l = only(unique((r.nx_l, r.ny_l) for r in rows))
     xs = sort(unique(r.procs for r in rows))
-    sts = Dict(v => summarise(filter(r -> r.variant == v, rows), r -> r.procs) for v in vs)
-    effs = Dict(v => efficiency(sts[v], kind) for v in vs)
-    println(
-        io,
-        "`t_it` in ms (median over the jobs) and $kind-scaling efficiency in parentheses; spread = (slowest − fastest) / median, largest over the variants.\n",
+    layout(n) =
+        (r = rows[findfirst(r -> r.procs == n, rows)]; "$n\n($(r.dimx) × $(r.dimy))")
+    njobs = length(unique(r.job for r in rows))
+    fig = Figure(size = (1100, 470))
+    Label(
+        fig[0, 1:2],
+        "$title, block $nx_l × $ny_l per GPU, $njobs job(s)";
+        fontsize = 18,
+        font = :bold,
     )
-    out = map(xs) do n
-        r = rows[findfirst(r -> r.procs == n, rows)]
-        row = Any[n, "$(r.dimx) × $(r.dimy)", "$(r.nx_l) × $(r.ny_l)"]
-        sp = 0.0
-        for v in vs
-            i = findfirst(s -> s.key == n, sts[v])
-            if i === nothing
-                push!(row, "")
-            else
-                s = sts[v][i]
-                sp = max(sp, spread(s))
-                push!(row, @sprintf("%s (%.2f)", fmt_ms(s.med), effs[v][i]))
-            end
+    ax = [
+        Axis(
+            fig[1, i];
+            xscale = log2,
+            xticks = (xs, layout.(xs)),
+            xlabel = "GPUs (layout)",
+            ylabel,
+            title = t,
+            limits = ((xs[1] / 1.4, xs[end] * 1.4), nothing),
+        ) for (i, (ylabel, t)) in enumerate([
+            ("t_it [ms]", "time per pressure iteration"),
+            ("t_it(1) / t_it(N)", "weak-scaling efficiency"),
+        ])
+    ]
+    println("stages, block $(nx_l)x$(ny_l), median (min, max) over $njobs job(s)")
+    @printf("%-15s %6s %24s %8s\n", "stage", "procs", "t_it [ms]", "eff")
+    for (k, stage) in enumerate(STAGES)
+        sr = filter(r -> r.stage == stage, rows)
+        isempty(sr) && continue
+        ref = median_([r.t_it for r in sr if r.procs == 1])
+        n, med, lo, hi, eff = Int[], Float64[], Float64[], Float64[], Float64[]
+        for p in xs
+            t = [1e3 * r.t_it for r in sr if r.procs == p]
+            isempty(t) && continue
+            push!(n, p)
+            push!(med, median_(t))
+            push!(lo, minimum(t))
+            push!(hi, maximum(t))
+            push!(eff, 1e3 * ref / med[end])
+            @printf(
+                "%-15s %6d %10.4f (%.4f, %.4f) %8.3f\n",
+                stage,
+                p,
+                med[end],
+                lo[end],
+                hi[end],
+                eff[end]
+            )
         end
-        push!(row, @sprintf("%.1f %%", 100sp))
+        color, marker = COLORS[mod1(k, length(COLORS))], MARKERS[mod1(k, length(MARKERS))]
+        rangebars!(ax[1], n, lo, hi; color, whiskerwidth = 8)
+        series!(ax[1], n, med; label = STAGE_LABELS[stage], color, marker)
+        series!(ax[2], n, eff; label = STAGE_LABELS[stage], color, marker)
     end
-    table(io, vcat(["procs", "layout", "block"], vs, ["spread"]), out)
-    if "default" in vs && length(vs) > 1
-        println(
-            io,
-            "Time of each variant relative to the default, `t_it(variant) / t_it(default)`:\n",
-        )
-        d = Dict(s.key => s.med for s in sts["default"])
-        out = map(xs) do n
-            rel = map(filter(!=("default"), vs)) do v
-                i = findfirst(s -> s.key == n, sts[v])
-                i === nothing ? "" : @sprintf("%.3f", sts[v][i].med / d[n])
-            end
-            Any[n; rel]
-        end
-        table(io, vcat(["procs"], filter(!=("default"), vs)), out)
-    end
+    ylims!(ax[1], 0, nothing)
+    hlines!(ax[2], 1.0; color = :gray, linestyle = :dash)
+    ylims!(ax[2], 0, 1.1)
+    Legend(fig[2, 1:2], ax[1]; orientation = :horizontal, nbanks = 2, framevisible = false)
+    save_figure(outfile, fig)
 end
 
 # ---------------------------------------------------------------- main
 
 function main(args)
-    check_options(args, (), ("data", "results", "summary"))
-    dir = option(args, "data", String, joinpath(ROOT, "docs", "benchmarks"))
-    results = option(args, "results", String, joinpath(ROOT, "results"))
-    summary = option(args, "summary", String, joinpath(dir, "summary.md"))
-    mkpath(results)
-    names = ["cpu-memcopy", "cpu-sweep", "gpu-memcopy", "gpu-sweep", first.(SCALING)...]
-    data = Dict(n => load(dir, n) for n in names)
-    all(isnothing, values(data)) && error("no benchmark data in $dir")
-    for n in names
-        d = data[n]
-        println(
-            rpad(n, 18),
-            d === nothing ? "no data" : "$(length(d)) measurements, $(njobs(d)) job(s)",
-        )
-    end
-
-    # the CPU with all its cores (the largest thread count)
-    sweeps = [(CPU_NAME, at_max_threads(data["cpu-sweep"])), (GPU_NAME, data["gpu-sweep"])]
-    memcopies =
-        [(CPU_NAME, at_max_threads(data["cpu-memcopy"])), (GPU_NAME, data["gpu-memcopy"])]
-    any(!isnothing ∘ last, sweeps) &&
-        plot_single_device(joinpath(results, "perf_single_device.png"), sweeps, memcopies)
-    data["cpu-sweep"] === nothing || plot_cpu_threads(
-        joinpath(results, "perf_cpu_threads.png"),
-        data["cpu-sweep"],
-        data["cpu-memcopy"],
-    )
-    for (exp, kind, title) in SCALING
-        data[exp] === nothing ||
-            plot_scaling(joinpath(results, "perf_$exp.png"), data[exp], kind, title)
-    end
-
-    open(summary, "w") do io
-        println(io, "# Benchmark tables\n")
-        println(
-            io,
-            "Written by `scripts/plot_benchmark.jl` from the raw data in this directory.\n",
-        )
-        println(io, "## One device\n")
-        summary_sweep(
-            io,
-            CPU_NAME,
-            at_max_threads(data["cpu-sweep"]),
-            at_max_threads(data["cpu-memcopy"]),
-        )
-        summary_sweep(io, GPU_NAME, data["gpu-sweep"], data["gpu-memcopy"])
-        println(io, "## Threads of one CPU\n")
-        summary_threads(io, data["cpu-sweep"], data["cpu-memcopy"])
-        println(io, "## GPU scaling\n")
-        for (exp, kind, title) in SCALING
-            summary_scaling(io, title, data[exp], kind)
+    files, out, title, strong = String[], nothing, nothing, false
+    for arg in args
+        if arg == "--strong"
+            strong = true
+        elseif startswith(arg, "--out=")
+            out = arg[7:end]
+        elseif startswith(arg, "--title=")
+            title = arg[9:end]
+        else
+            push!(files, arg)
         end
     end
-    println("wrote ", summary)
+
+    if isempty(files)
+        out === nothing && title === nothing && !strong ||
+            error("--out and --title need FILEs, see the header of this script")
+        b0 = read_benchmark(joinpath(BENCHDIR, "b0_cpu_baseline_apple_m1_pro.txt"))
+        b1 = read_benchmark(joinpath(BENCHDIR, "b1_threads_apple_m1_pro.txt"))
+        print_benchmark("b0", b0)
+        print_benchmark("b1", b1)
+        plot_benchmark(
+            joinpath(RESULTS, "benchmark_cpu_baseline.png"),
+            b0;
+            title = "CPU baseline, " * benchmark_title(b0, nothing),
+        )
+        plot_benchmark(
+            joinpath(RESULTS, "benchmark_threads.png"),
+            b1;
+            reference = b0,
+            title = "Threads backend, " * benchmark_title(b1, nothing),
+        )
+        # step 3 (waits for every kernel) from the long differences of b28; b3 itself had
+        # differences too short for the GPU
+        b3 = read_benchmark(joinpath(BENCHDIR, "b28_cuda_four_stages_daint_gh200.txt"))[1:1]
+        print_benchmark("b28", b3)
+        # references on the CPU: the baseline and the fastest Threads run at large grids
+        m1(r) = (; r..., label = r.label * " (" * r.hw * ")")
+        threads8 = only(filter(r -> r.label == "8 threads", b1))
+        plot_benchmark(
+            joinpath(RESULTS, "benchmark_gh200.png"),
+            b3;
+            reference = m1.([b0[1], threads8]),
+            title = "CUDA backend, " * benchmark_title(b3, nothing),
+        )
+        b2 = read_scaling(joinpath(BENCHDIR, "b2_weak_scaling_daint_gh200.txt"))
+        plot_weak_scaling(joinpath(RESULTS, "weak_scaling"), b2; title = "GH200 on daint")
+        # optimisation stages (b7, b8, b10, b15, b16, b30)
+        for (b, png) in (
+            ("b8_stages_4096_daint_gh200.txt", "stages_4096.png"),
+            ("b10_stages_8192_daint_gh200.txt", "stages_8192.png"),
+            ("b15_stages_4096_steps8_9_daint_gh200.txt", "stages_4096_steps8_9.png"),
+            ("b16_stages_8192_steps8_9_daint_gh200.txt", "stages_8192_steps8_9.png"),
+            ("b30_stages_4096_long_daint_gh200.txt", "stages_4096_long.png"),
+        )
+            f = joinpath(BENCHDIR, b)
+            isfile(f) && plot_stages(
+                joinpath(RESULTS, png),
+                read_stages(f);
+                title = "GH200 on daint",
+            )
+        end
+        f = joinpath(BENCHDIR, "b18_strong_scaling_daint_gh200.txt")
+        isfile(f) && plot_strong_scaling(
+            joinpath(RESULTS, "strong_scaling"),
+            read_scaling(f);
+            title = "GH200 on daint",
+        )
+        f = joinpath(BENCHDIR, "b7_cuda_sync_async_daint_gh200.txt")
+        if isfile(f)
+            b7 = read_benchmark(f)
+            print_benchmark("b7", b7)
+            plot_benchmark(
+                joinpath(RESULTS, "benchmark_gh200_async.png"),
+                b7;
+                title = "CUDA backend, kernel launches, " * benchmark_title(b7, nothing),
+            )
+        end
+        return
+    end
+
+    out === nothing && error("--out=PNG is needed with FILEs")
+    weak = is_weak_scaling_file.(files)
+    all(weak) ||
+        !any(weak) ||
+        error("cannot mix weak-scaling raw times and benchmark output")
+    strong &&
+        !all(weak) &&
+        error("--strong needs raw times of scripts/benchmark_scaling.jl")
+    if strong
+        runs = reduce(vcat, read_scaling.(files))
+        plot_strong_scaling(replace(out, r"\.png$" => ""), runs; title)
+    elseif all(weak)
+        runs = reduce(vcat, read_scaling.(files))
+        plot_weak_scaling(replace(out, r"\.png$" => ""), runs; title)
+    else
+        runs = []
+        for f in files
+            r = read_benchmark(f)
+            print_benchmark(f, r)
+            append!(runs, r)
+        end
+        plot_benchmark(out, runs; title = benchmark_title(runs, title))
+    end
 end
 
-main(ARGS)
+abspath(PROGRAM_FILE) == (@__FILE__) && main(ARGS)

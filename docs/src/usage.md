@@ -45,7 +45,6 @@ r = navier_stokes_2d(; nx = 128, ny = 64, nt = 500, do_vis = false, verbose = fa
 | `xv`, `yv` | `nx+1`, `ny+1` | coordinates of the cell corners (the grid lines) |
 | `t` | scalar | simulated time |
 | `history` | see below | time series at the probes, `nothing` without probes |
-| `perf` | named tuple | timings of the time loop after the first (warm-up) step: `t_it`, the wall time per pressure iteration, `T_eff`, the effective memory throughput per device, `t_out`, the time per step outside the pressure iterations, and the counts and totals they come from; see [Performance](@ref) |
 
 The arrays are ordinary `Array`s on the host, also when the solver ran on a GPU.
 
@@ -115,6 +114,6 @@ The differences to 2D:
 
 - **Bodies** are functions `potential(x, y, z)` with the same sign convention. [`ball`](@ref) and [`gear`](@ref) are predefined. [`body_union`](@ref), [`body_intersection`](@ref), [`complement`](@ref) and [`no_body`](@ref) work in 3D as well.
 - **Output** is not an animation. Every `nvis` steps (default 100) a frame of VTK files is written to `outdir` (default `results/navier_stokes_3d`), with the pressure `P`, the cell-centred velocity `V` and the potential `phi`. Open `navier_stokes_3d.pvd` in ParaView; the body is the contour `phi = 0`. [Running on a cluster (daint)](@ref) shows how to make a video from it.
-- **Returned fields** are `Vx`, `Vy`, `Vz`, `P`, `theta`, the face fractions `omega_x`, `omega_y`, `omega_z`, the coordinates, `t` and `perf`. There is no time series and no `hide_comm` option.
+- **Returned fields** are `Vx`, `Vy`, `Vz`, `P`, `theta`, the face fractions `omega_x`, `omega_y`, `omega_z`, the coordinates and `t`. There is no time series and no `hide_comm` option.
 
 A 3D run is much more expensive than a 2D one: the default grid has 64 times as many cells as the default 2D grid. For anything beyond a test, run it on a GPU.

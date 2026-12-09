@@ -222,7 +222,7 @@ end
                 @test r_fused.t == r_plain.t
             end
         end
-        # the path without fused kernels (variant no-fuse of the benchmarks)
+        # the unfused legacy path of the earlier stages of the performance page
         r_fused = navier_stokes_2d(; case..., quiet..., dimx, dimy)
         r_legacy = navier_stokes_2d(;
             case...,
@@ -293,18 +293,6 @@ end
                 @test h.Vx[end, k] ≈ (r.Vx[i, j] + r.Vx[i+1, j]) / 2
                 @test h.Vy[end, k] ≈ (r.Vy[i, j] + r.Vy[i, j+1]) / 2
             end
-        end
-    end
-
-    # timer: A_eff of the local block, the same iteration count on every process
-    @testset "timer, layout $dimx × $dimy" for (dimx, dimy) in LAYOUTS
-        nx, ny, nt, niter = 32, 16, 3, 20
-        fixed = (; niter, eps_tol = 0.0, nchck = niter + 1)
-        r = navier_stokes_2d(; nx, ny, nt, fixed..., dimx, dimy, quiet...)
-        if me == 0
-            @test r.perf.niter_timed == (nt - 1) * niter
-            @test r.perf.A_eff ≈ (2 * 2 + 3) * (nx ÷ dimx) * (ny ÷ dimy) * 8 / 1e9
-            @test r.perf.t_it > 0
         end
     end
 

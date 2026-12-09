@@ -29,7 +29,7 @@ Start Julia with the number of threads and with zero interactive threads:
 julia --project=. --threads=8,0
 ```
 
-The `,0` matters. With plain `--threads=8`, Julia 1.12 adds an interactive thread and runs your script on it. Every kernel then has to wake the worker threads first, which makes each launch several times slower.
+The `,0` matters. With plain `--threads=8`, Julia 1.12 adds an interactive thread and runs your script on it. Every kernel then has to wake the worker threads first, which makes each launch several times slower (see [Performance](@ref)).
 
 With the Threads backend the package also sets BLAS to a single thread when it is loaded, for the whole Julia session. The BLAS threads otherwise compete with the kernel threads: on an Apple M1 Pro the default case ran 2 to 17 times slower with the default 8 OpenBLAS threads.
 

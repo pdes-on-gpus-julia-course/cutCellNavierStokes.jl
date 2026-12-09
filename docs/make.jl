@@ -46,11 +46,7 @@ makedocs(;
         ],
         "Theory" => ["Method" => "method.md", "Onset of vortex shedding" => "shedding.md"],
         "HPC" => [
-            "Performance" => [
-                "Overview" => "performance/index.md",
-                "One device" => "performance/single_device.md",
-                "Multi-GPU scaling" => "performance/gpu.md",
-            ],
+            "Performance" => "performance.md",
             "Running on a cluster (daint)" => "daint.md",
         ],
         "Reference" => ["API reference" => "api.md", "Development" => "development.md"],

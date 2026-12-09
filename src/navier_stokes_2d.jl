@@ -65,7 +65,7 @@ Output:
 
 # Returns
 
-A named tuple `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t, history, perf)`:
+A named tuple `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t, history)`:
 - `Vx` `(nx+1, ny)`, `Vy` `(nx, ny+1)`: velocities on the cell faces.
 - `P` `(nx, ny)`: pressure in the cell centres.
 - `theta` `(nx, ny)`: divergence of the fluid flux.
@@ -76,16 +76,6 @@ A named tuple `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t, history
   entry per time step: the time `t`, the flow rate `Q` through the inlet, and the
   velocities `Vx`, `Vy` in the centre of the cell containing each probe, as `nt × nprobes`
   matrices.
-- `perf`: timings of the time loop, measured as in the course "Solving PDEs in parallel on
-  GPUs with Julia". The first time step is a warm-up; from the second on, the device is
-  synchronised before and after each pressure solve. A named tuple with
-  `t_it` (wall time per pressure iteration, s), `T_eff = A_eff / t_it` (effective memory
-  throughput per device, GB/s, with `A_eff = (2·2 + 3) · nx_l · ny_l · 8` bytes of the local
-  block, in `A_eff` in GB), `t_out` (wall time per time step outside the pressure
-  iterations, s, output included), the counts `niter_timed` and `nt_timed` and the totals
-  `t_pressure` and `t_loop` (s). With several processes the totals are the maxima over the
-  processes. `NaN` for `nt = 1`. With `verbose`, the line
-  `Time = …, T_eff = … GB/s (niter = …)` is printed at the end.
 
 The arrays are plain `Array`s on the host, whatever the backend (see
 [`CutCellNavierStokes.set_backend`](@ref)).
@@ -151,10 +141,7 @@ function navier_stokes_2d(;
 
         beta = 0.8  # acceleration of the pressure iterations, adapted by solve_pressure!
         t = 0.0
-        timer = LoopTimer()  # wall times after the warm-up step, see timing.jl
         for it = 1:nt
-            start_step!(timer, it)
-
             # step size from the current velocities (global, same on all processes)
             delta_t = time_step(F, grid, eta, f)
 
@@ -162,9 +149,8 @@ function navier_stokes_2d(;
             diffuse!(F, grid, delta_t, eta)
             advect!(F, grid, delta_t)
 
-            # pressure that makes the velocity divergence free (timed)
-            t0 = pressure_tic(it)
-            beta, iters = solve_pressure!(
+            # pressure that makes the velocity divergence free
+            beta = solve_pressure!(
                 F,
                 ops,
                 grid,
@@ -183,7 +169,6 @@ function navier_stokes_2d(;
                 fuse_kernels,
                 fuse_update = fuse_update && fuse_kernels,
             )
-            pressure_toc!(timer, it, t0, iters)
 
             # corrector: subtract the pressure gradient
             project!(F, ops, grid, delta_t)
@@ -199,9 +184,6 @@ function navier_stokes_2d(;
                 record_frame!(vis, F, grid)
             end
         end
-        stop_timer!(timer)
-        perf = performance(timer, a_eff_2d(grid.nx, grid.ny), grid.comm)
-        verbose && print_performance(perf, grid.me)
 
         do_vis && grid.me == 0 && save_animation(vis, outfile)
 
@@ -215,7 +197,7 @@ function navier_stokes_2d(;
         xc, yc, xv, yv = grid.xc_g, grid.yc_g, grid.xv_g, grid.yv_g
         history = hist === nothing ? nothing : (; hist.t, hist.Q, hist.Vx, hist.Vy)
 
-        return (; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t, history, perf)
+        return (; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t, history)
     finally
         SYNC_KERNELS[] = sync_before
         finalize_decomposition()

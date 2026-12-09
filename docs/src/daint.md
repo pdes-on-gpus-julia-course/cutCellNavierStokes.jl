@@ -14,61 +14,46 @@ julia --project=. -e 'using CutCellNavierStokes; CutCellNavierStokes.set_backend
 
 `CutCellNavierStokes.set_backend("Threads")` switches back to the CPU.
 
-## Tests
+## Tests and benchmark on one GPU
 
 From the repository root:
 
 ```
 sbatch scripts/sbatch_daint.sh test
+sbatch scripts/sbatch_daint.sh benchmark [nx ...]
 ```
 
-The output goes to `cutcell.<jobid>.o`. Its first lines name the backend and the device, which is a quick way to confirm the job really ran on the GPU. The MPI test runs separately, see [The MPI test](@ref).
+The output goes to `cutcell.<jobid>.o`. Its first lines name the backend and the device, which is a quick way to confirm the job really ran on the GPU.
 
-## [Benchmarks](@id daint-benchmarks)
-
-All benchmarks of the [Performance](@ref) pages are submitted with one command on a login node, from the repository root:
+## Weak scaling on up to 16 GPUs
 
 ```
-scripts/benchmark_daint.sh [--quick] [--repeats=N] [--jobs="..."] [--account=A] [--rundir=DIR] [--no-copy] [--dry-run]
+sbatch scripts/sbatch_daint_weak.sh [nx_lXny_l] [--n2=N] [--nt2=N]
 ```
 
-The jobs run in this checkout, in the project of the repository, and read the code when they start, not when they are submitted, so leave the checkout alone until they have finished. Every result records the commit it ran with, marked `+changes` if tracked files were modified, so commit before submitting.
+This runs the weak-scaling benchmark on 1, 4, 8 and 16 GPUs in one job, on up to 4 nodes with one MPI process per GPU. The results are printed to `cutcell.<jobid>.o` and the raw times are written to `weak_scaling.<jobid>.txt`, which `scripts/plot_benchmark.jl` can plot.
 
-The backend is a preference of the package, fixed when it is precompiled (see [Backends and MPI](@ref)), so the CPU jobs run first and the GPU jobs after them. The command
-
-1. saves `LocalPreferences.toml` and creates the run directory `bench-runs/<date>-<commit>` (not committed; `--rundir` sets another) for the logs and the raw data;
-2. submits the CPU phase: a job `prep-cpu` that sets the backend to Threads, instantiates and precompiles, then the CPU jobs, each `--repeats` times (default 3) as separate jobs;
-3. submits the GPU phase, to start when all CPU jobs have ended: `prep-gpu` sets the backend to CUDA and precompiles, then the GPU jobs, again each `--repeats` times;
-
-   | Job | Nodes | Measures | Raw data |
-   | :--- | :--- | :--- | :--- |
-   | `cpu-sweep` | 1 | memory copy and grid sweep on one Grace CPU, at 1 to 72 threads | `cpu-memcopy`, `cpu-sweep` |
-   | `gpu-single` | 1 | memory copy and grid sweep on one GH200 | `gpu-memcopy`, `gpu-sweep` |
-   | `gpu-weak`, `gpu-weak-large` | 4 | 1 to 16 GH200, 4096 × 4096 and 8192 × 8192 per GPU | `gpu-weak`, `gpu-weak-large` |
-   | `gpu-strong`, `gpu-strong-small` | 4 | 1 to 16 GH200, 16384 × 16384 and 4096 × 4096 in total | `gpu-strong`, `gpu-strong-small` |
-
-4. submits a job `collect` that starts when all jobs have ended. It merges the raw data of each experiment into `docs/benchmarks/<experiment>.txt` of your repository, plots the figures into `results/`, writes the tables to `docs/benchmarks/summary.md` (`scripts/plot_benchmark.jl`) and restores `LocalPreferences.toml`. Commit the results to publish them. With `--no-copy` they go to `<rundir>/collected` instead.
-
-While the campaign runs, the backend of the checkout is that of the current phase, so a Julia session started in it meanwhile uses that backend. Every benchmark job checks the backend before it starts; if a `prep` job fails, the jobs of its phase are cancelled.
-
-The grid sizes, the variants of the solver and the process and thread counts of every job are at the top of `scripts/sbatch_daint_bench.sh`. `--jobs` submits only some of the benchmark jobs, e.g. `--jobs="gpu-weak gpu-strong"`; `collect` merges whatever is in the run directory. The logs are in `<rundir>/logs/<job>.<jobid>.o`, and `squeue --me` shows the jobs.
-
-`--quick` runs a short version on one node (small grids, 1 to 4 processes or threads, one repeat), whose jobs take a few minutes each. Run it first after changing the benchmark scripts; its results always go to `<rundir>/collected`. `--dry-run` prints the commands without submitting anything.
-
-For a quick look outside the campaign, one GPU:
+To compare the optimisation stages of the solver on the same nodes, run all of them in one job:
 
 ```
-sbatch scripts/sbatch_daint.sh benchmark [nx ...] [--variants=default,sync] [--niter=N] [--nt=N] [--time=S]
-sbatch scripts/sbatch_daint.sh memcopy [nx ...]
+sbatch scripts/sbatch_daint_stages.sh [nx_lXny_l] [--procs="1 4 8 16"] [--stages="..."]
 ```
 
-Several GPUs, from inside an allocation with one task per GPU, with `MPICH_GPU_SUPPORT_ENABLED=1` and `IGG_CUDAAWARE_MPI=1` set as in `scripts/sbatch_daint_bench.sh`:
+Each process count runs the stages back to back, each one step of [Performance](@ref): kernels with and without a wait after each launch (`--sync-kernels`), the halo exchange exposed or hidden (`--no-hide-comm`), a full GPU wait before the hidden update (`--no-event-wait`), ImplicitGlobalGrid's or the direct pressure halo exchange (`--igg-halo`), separate or fused flux and residual kernels (`--no-fuse`; stage `fused-hidden`), and the pressure update fused into the residual kernel or not (`--no-fuse-update`; the last stage, `update-hidden`, is the solver default). The stages and their flags are listed at the top of the script; `--stages` runs only some of them. The raw times go to `stages.<jobid>/<stage>.txt`. On one GPU, `sbatch scripts/sbatch_daint.sh benchmark-stages` runs the size sweep as four stages: waits with separate kernels, no waits with separate kernels (`--no-fuse`), no waits with the fused residual kernel (`--no-fuse-update`), and the default.
+
+## Strong scaling on up to 16 GPUs
 
 ```
-srun -n N julia --project=. scripts/benchmark_scaling.jl [nx_lXny_l | --global nxXny] [--variants=...] [--out=FILE]
+sbatch scripts/sbatch_daint_strong.sh [nxXny] [--n2=N] [--nt2=N] [--procs="1 2 4 8 16"]
 ```
 
-The scaling jobs use GPU-aware MPI, so halo values go from GPU to GPU without a detour through host memory. MPI.jl uses the Cray MPICH of the uenv.
+This runs the strong-scaling benchmark (`scripts/benchmark_scaling.jl --global`) on 1, 2, 4, 8 and 16 GPUs in one job, with one global grid (default 16384 × 16384) split into one block per GPU. The grid must be divisible by the process layout (1 × 1, 2 × 1, 2 × 2, 4 × 2, 4 × 4). By default the iteration counts grow with the number of GPUs, so the measured time differences stay at several seconds. The results are printed to `cutcell.<jobid>.o` and the raw times are written to `strong_scaling.<jobid>.txt`. To plot them:
+
+```
+julia --project=. scripts/plot_benchmark.jl --strong strong_scaling.<jobid>.txt --out=strong_scaling.png
+```
+
+The scaling jobs use GPU-aware MPI, so halo values go from GPU to GPU without a detour through host memory. The script sets `MPICH_GPU_SUPPORT_ENABLED=1` and `IGG_CUDAAWARE_MPI=1` for this, and MPI.jl uses the Cray MPICH of the uenv.
 
 ## High-fidelity 3D videos
 
@@ -114,17 +99,17 @@ The GIFs in `results/` are committed and copied into the documentation by `docs/
 ## Profiling with Nsight Systems
 
 ```
-sbatch scripts/sbatch_nsys.sh <variant> [nx_lXny_l]   # a variant of the solver, e.g. default or no-hide
+sbatch scripts/sbatch_nsys.sh <stage> [nx_lXny_l]   # a stage of sbatch_daint_stages.sh, e.g. direct-hidden
 ```
 
-Each job runs a short case of one variant on 4 GPUs under `nsys` and writes one report per process, `nsys_<variant>.<rank>.nsys-rep`. Open a report in the Nsight Systems GUI to see the timeline, or summarise one pressure iteration on the command line:
+Each job runs a short case of one stage on 4 GPUs under `nsys` and writes one report per process, `nsys_<stage>.<rank>.nsys-rep`. Open a report in the Nsight Systems GUI to see the timeline, or summarise one pressure iteration on the command line:
 
 ```
-nsys export --type sqlite nsys_default.0.nsys-rep
-python3 scripts/nsys_iteration.py nsys_default.0.sqlite
+nsys export --type sqlite nsys_async-hidden.0.nsys-rep
+python3 scripts/nsys_iteration.py nsys_async-hidden.0.sqlite
 ```
 
-[Multi-GPU scaling](@ref performance-gpu) describes what each variant changes.
+[Performance](@ref) discusses the result.
 
 ## The MPI test
 

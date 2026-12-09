@@ -42,15 +42,15 @@ cutcell.*.o
 cutcell.*.e
 cutcell-render.*.o
 cutcell-render.*.e
+weak_scaling.*.txt
 
 # Nsight Systems reports (scripts/sbatch_nsys.sh)
 *.nsys-rep
 *.sqlite
 
-# logs and raw data of scripts/benchmark_daint.sh
-bench-runs/
-
-# raw times of the 3D benchmark job (scripts/sbatch_daint_bench_3d.sh)
+# raw times of the scaling and 3D benchmark jobs
+stages.*/
+strong_scaling.*.txt
 bench_3d.*
 
 # core dumps of crashed processes
