@@ -35,6 +35,23 @@ Parallelisation:
 - `dimx = 0`, `dimy = 0`, `dimz = 0`: number of MPI processes in x, y and z. With `0` the
   layout is chosen by `MPI_Dims_create`. `nx`, `ny` and `nz` must be divisible by `dimx`,
   `dimy` and `dimz`.
+- `hide_comm = true`: on the GPU, overlap the halo exchange of the pressure with the
+  update of the inner cells (ParallelStencil's `@hide_communication`). Only active with
+  several processes and blocks wider than 32 × 4 × 4 cells; no effect with Threads.
+- `event_wait = true`: with `hide_comm`, order the overlapping streams with CUDA events
+  instead of a full wait for the GPU before each pressure update. Same results; `false`
+  uses `@hide_communication`, for benchmarking.
+- `direct_halo = true`: exchange the pressure halo with one message per side, all six sides
+  at once, instead of `update_halo!` of ImplicitGlobalGrid. Same results. On the GPU only
+  with CUDA-aware MPI (`IGG_CUDAAWARE_MPI=1`), otherwise `update_halo!` is used.
+- `fuse_kernels = true`: compute the residual of the pressure iteration in one kernel that
+  forms the face fluxes inline, instead of writing them to `qx`, `qy` and `qz` first. Same
+  results, less memory traffic; `false` runs the four separate kernels.
+- `fuse_update = true`: run a whole pressure iteration (residual, search vector and the
+  pressure update of the next iteration) in one kernel, with a second pressure buffer. Used
+  in the iterations without convergence check or update of the damping. Same results, less
+  memory traffic; `false` runs the separate kernels in every iteration, and so does
+  `fuse_kernels = false`.
 - `sync_kernels = false`: wait for every kernel before launching the next. Same results,
   slower on the GPU; for benchmarking. No effect with Threads.
 
@@ -93,7 +110,12 @@ function navier_stokes_3d(;
     dimx = 0,
     dimy = 0,
     dimz = 0,
+    hide_comm = true,
     sync_kernels = false,
+    event_wait = true,
+    direct_halo = true,
+    fuse_kernels = true,
+    fuse_update = true,
     # output
     do_vis = true,
     nvis = 100,
@@ -114,6 +136,9 @@ function navier_stokes_3d(;
         grid = make_grid_3d(lx, ly, lz, nx, ny, nz, dec)
         ops = cut_cell_operators_3d(grid, potential)
         F = init_fields_3d(grid, Pin, Pout)
+
+        # buffers of the direct pressure halo exchange (nothing: update_halo!)
+        halo = halo_buffers_3d(grid, direct_halo)
 
         # optional output: VTK snapshots
         out = do_vis ? init_vis_3d(grid, potential, outdir) : nothing
@@ -146,6 +171,11 @@ function navier_stokes_3d(;
                 nchck,
                 ndrel,
                 verbose,
+                hide_comm,
+                event_wait,
+                halo,
+                fuse_kernels,
+                fuse_update = fuse_update && fuse_kernels,
             )
             pressure_toc!(timer, it, t0, iters)
 
