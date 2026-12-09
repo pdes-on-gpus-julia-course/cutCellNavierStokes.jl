@@ -12,18 +12,18 @@
 # Nsight Systems timeline of scripts/profile_nsys.jl on 4 GH200 of daint (2 x 2 layout, one
 # MPI process per GPU), submitted from the repository root:
 #
-#     sbatch scripts/sbatch_nsys.sh <stage> [nx_lXny_l]   # e.g. async-hidden, see profile_nsys.jl
+#     sbatch scripts/sbatch_nsys.sh <variant> [nx_lXny_l]   # e.g. default or no-hide, see profile_nsys.jl
 #
-# Writes one report per process, nsys_<stage>[_<block>].<rank>.nsys-rep, in the submission
+# Writes one report per process, nsys_<variant>[_<block>].<rank>.nsys-rep, in the submission
 # directory; nsys records only between CUDA.Profile.start() and CUDA.Profile.stop(). The
 # backend must be CUDA (LocalPreferences.toml). Summary of a report:
 #
-#     nsys stats --report cuda_gpu_kern_sum,mpi_event_sum nsys_async-hidden.0.nsys-rep
+#     nsys stats --report cuda_gpu_kern_sum,mpi_event_sum nsys_default.0.nsys-rep
 #
 # Timeline of one pressure iteration:
 #
-#     nsys export --type sqlite nsys_async-hidden.0.nsys-rep
-#     python3 scripts/nsys_iteration.py nsys_async-hidden.0.sqlite
+#     nsys export --type sqlite nsys_default.0.nsys-rep
+#     python3 scripts/nsys_iteration.py nsys_default.0.sqlite
 
 export MPICH_GPU_SUPPORT_ENABLED=1 # CUDA-aware MPI
 export IGG_CUDAAWARE_MPI=1         # halo exchange of ImplicitGlobalGrid from device memory

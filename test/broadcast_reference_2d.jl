@@ -1,8 +1,7 @@
 # Broadcasting version of the solver (CPU arrays, ghost-cell layout), kept as an independent
-# reference for the ParallelStencil kernels of the package; it is also the code of the CPU
-# baseline benchmark in docs/benchmarks/b0_cpu_baseline_apple_m1_pro.txt. The numerics are
-# those of the package before the kernel port, statement by statement; only the
-# visualisation is left out. The face fractions come from the package (`get_omega_2d`, the same
+# reference for the ParallelStencil kernels of the package; it was also the code of the first
+# CPU baseline benchmark. The numerics are those of the package before the kernel port,
+# statement by statement; only the visualisation is left out. The face fractions come from the package (`get_omega_2d`, the same
 # CPU code for both versions).
 module BroadcastReference2D
 

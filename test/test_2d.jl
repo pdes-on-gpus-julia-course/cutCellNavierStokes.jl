@@ -350,4 +350,37 @@ using .BroadcastReference2D
         r_plain = navier_stokes_2d(; fixed..., fuse_update = false)
         test_same_fields(r_fused, r_plain)
     end
+
+    # timer of the time loop (src/timing.jl): the first step is the warm-up
+    @testset "timer" begin
+        nx, ny, nt, niter = 32, 16, 4, 20
+        fixed = (; niter, eps_tol = 0.0, nchck = niter + 1)
+        (; perf) = navier_stokes_2d(; nx, ny, nt, fixed..., quiet...)
+        @test perf.nt_timed == nt - 1
+        @test perf.niter_timed == (nt - 1) * niter
+        @test perf.t_it > 0 && perf.t_out > 0
+        @test perf.t_it ≈ perf.t_pressure / perf.niter_timed
+        @test perf.A_eff ≈ (2 * 2 + 3) * nx * ny * 8 / 1e9
+        @test perf.T_eff ≈ perf.A_eff / perf.t_it
+        @test perf.t_out ≈ (perf.t_loop - perf.t_pressure) / perf.nt_timed
+
+        # with convergence, every timed step counts its iterations, up to niter = 50 nx
+        p = navier_stokes_2d(; nx, ny, nt = 3, quiet...).perf
+        @test 2 <= p.niter_timed <= 2 * 50nx
+
+        # no timed step
+        p = navier_stokes_2d(; nx, ny, nt = 1, quiet...).perf
+        @test p.niter_timed == p.nt_timed == 0
+        @test isnan(p.t_it) && isnan(p.T_eff) && isnan(p.t_out)
+
+        # the course's summary line with verbose output
+        log = tempname()
+        open(log, "w") do io
+            redirect_stdout(io) do
+                navier_stokes_2d(; nx, ny, nt = 2, fixed..., do_vis = false, verbose = true)
+            end
+        end
+        @test occursin(r"Time = \S+ s, T_eff = \S+ GB/s \(niter = 20\)", read(log, String))
+        rm(log)
+    end
 end

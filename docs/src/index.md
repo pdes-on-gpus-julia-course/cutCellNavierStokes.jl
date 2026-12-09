@@ -71,7 +71,7 @@ navier_stokes_3d(; nt = 1000)
 <p class="ccns-index-label">HPC</p>
 ```
 
-- [Performance](performance.md): benchmarks on CPU and GPU, weak and strong scaling on up to 16 GPUs
+- [Performance](performance/index.md): benchmarks on CPU and GPU, weak and strong scaling on up to 16 GPUs
 - [Running on a cluster (daint)](daint.md): setup and job scripts for the CSCS cluster
 
 ```@raw html

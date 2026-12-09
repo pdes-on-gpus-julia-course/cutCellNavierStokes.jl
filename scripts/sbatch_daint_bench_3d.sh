@@ -14,13 +14,14 @@
 # of the flow past a ball on the grid of the 3D videos, 512 x 256 x 256 cells. Submitted
 # from the repository root:
 #
-#     sbatch scripts/sbatch_daint_bench_3d.sh [nxXnyXnz] [--n2=N] [--k=K] [--nt2=N]
-#          [--no-steps] [--no-check] [--procs="1 8 16"] [--outdir=DIR]
+#     sbatch scripts/sbatch_daint_bench_3d.sh [nxXnyXnz] [--niter=N] [--nt=N] [--time=S]
+#          [--k=K] [--no-steps] [--procs="1 8 16"] [--outdir=DIR]
 #
-# Time limit: every timed difference is 25 to 30 s long, with 3 repetitions of the runs
-# (t_it, t_out, t_step and its direct check), about 12 to 15 min per process count, about
-# 45 min for 1, 8 and 16 processes with the Julia start-up and compilation; 1.5 h is the
-# limit. Reduce --procs, or pass --no-check, for a shorter job.
+# Time limit: per process count, a calibration run, about 20 s of timed pressure iterations
+# (--time) plus the warm-up step, and the real run of 1 + K steps (about 30 s for K = 20 on
+# one GPU), with the set-up of every call (host geometry, gathering of the fields) and the
+# Julia start-up and compilation. 1.5 h leaves a wide margin; pass --no-steps for a
+# shorter job.
 #
 # The arguments other than --procs are passed to `scripts/benchmark_3d.jl` (see there). The
 # backend is the one set in LocalPreferences.toml (CUDA, see "Running on daint" in the
