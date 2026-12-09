@@ -104,6 +104,9 @@ function advect!(F::Fields3D, grid, delta_t)
     return
 end
 
+# pressure Poisson equation, variational immersed boundary (Batty et al., 2007), solved with
+# preconditioned accelerated pseudo-transient iterations. Returns the updated `beta` for the
+# next time step and the number of iterations run.
 function solve_pressure!(
     F::Fields3D,
     ops,
@@ -179,6 +182,8 @@ function solve_pressure!(
     return beta, iters
 end
 
+# velocity correction step, zero velocity inside the body; the wall faces of Vy and Vz are
+# included and reset to zero by the mask (omega_y, omega_z = 0 on the walls)
 function project!(F::Fields3D, ops, grid, delta_t)
     (; nx, ny, nz, dx, dy, dz) = grid
     (; Vx, Vy, Vz, P) = F
@@ -191,6 +196,7 @@ function project!(F::Fields3D, ops, grid, delta_t)
     return
 end
 
+# divergence of the fluid flux, into F.theta
 function flux_divergence!(F::Fields3D, ops, grid)
     (; nx, ny, nz, dx, dy, dz) = grid
     (; theta, Vx, Vy, Vz) = F
@@ -212,6 +218,7 @@ function flux_divergence!(F::Fields3D, ops, grid)
     return
 end
 
+# per-step log line, global maxima, printed by process 0
 function print_step(it, t, delta_t, F::Fields3D, grid)
     V_max = max(max_abs_velocity(F, grid)...)
     theta_max = global_max(maximum(abs, F.theta), grid.comm)
