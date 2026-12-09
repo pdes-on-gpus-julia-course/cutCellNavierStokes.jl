@@ -400,16 +400,29 @@ end
         end
     end
 
-    # waiting or not for each kernel must give identical bits (checks the GPU path)
-    @testset "asynchronous kernel launches" begin
+    # every performance switch must give the bits of the default run (checks the GPU path)
+    @testset "performance switches" begin
         case = (; REF_CASES_3D.ball..., quiet...)
-        r_async = navier_stokes_3d(; case..., sync_kernels = false)
-        r_sync = navier_stokes_3d(; case..., sync_kernels = true)
-        for name in REF_FIELDS_3D
-            @test getfield(r_async, name) == getfield(r_sync, name)
-        end
-        @test r_async.t == r_sync.t
+        r_default = navier_stokes_3d(; case...)
         @test !CutCellNavierStokes.SYNC_KERNELS[]
+
+        switches = (; sync_kernels = true, fuse_kernels = false, fuse_update = false)
+        @testset "$name = $value" for (name, value) in pairs(switches)
+            r = navier_stokes_3d(; case..., name => value)
+            for field in REF_FIELDS_3D
+                @test getfield(r, field) == getfield(r_default, field)
+            end
+            @test r.t == r_default.t
+            @test !CutCellNavierStokes.SYNC_KERNELS[]
+        end
+
+        # fixed iteration count that ends on a fused iteration, no convergence check
+        fixed = (; case..., nt = 3, niter = 57, eps_tol = 0.0, nchck = 58)
+        r_fused = navier_stokes_3d(; fixed..., fuse_update = true)
+        r_plain = navier_stokes_3d(; fixed..., fuse_update = false)
+        for field in REF_FIELDS_3D
+            @test getfield(r_fused, field) == getfield(r_plain, field)
+        end
     end
 
     # timer of the time loop (src/timing.jl): the first step is the warm-up
