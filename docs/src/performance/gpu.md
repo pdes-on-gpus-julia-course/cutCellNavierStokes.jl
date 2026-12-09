@@ -26,19 +26,16 @@ A block of 4096 × 4096 cells per GPU, so the grid grows from 4096 × 4096 on on
 | GPUs | 1 | 2 | 4 | 8 | 16 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 4096 × 4096 per GPU | 0.542 ms | 0.575 ms (0.94) | 0.595 ms (0.91) | 0.626 ms (0.86) | 0.673 ms (0.80) |
-| 8192 × 8192 per GPU | 2.341 ms | 2.610 ms (0.90) | 2.571 ms (0.91) | 2.606 ms (0.90) | 2.602 ms (0.90) |
+| 8192 × 8192 per GPU | 2.365 ms | 2.602 ms (0.91) | 2.607 ms (0.91) | 2.594 ms (0.91) | 2.645 ms (0.89) |
 
-With 4096 × 4096 cells per GPU the efficiency falls steadily, to 0.80 on 16 GPUs. With 8192 × 8192 it drops to 0.90 at the first exchange, on 2 GPUs, and then stays there up to 16. The halo exchange alone does not explain this drop: without hiding it (`no-hide`) the time on 2 GPUs is the same, 2.57 ms.
+With 4096 × 4096 cells per GPU the efficiency falls steadily, to 0.80 on 16 GPUs. With 8192 × 8192 it drops to 0.91 at the first exchange, on 2 GPUs, and then stays between 0.89 and 0.91 up to 16. The halo exchange alone does not explain this drop: without hiding it (`no-hide`) the time on 2 GPUs is about the same, 2.59 ms instead of 2.60 ms.
 
 `t_it(variant) / t_it(default)` on 16 GPUs:
 
 | Block per GPU | `sync` | `no-hide` | `no-event` | `igg-halo` | `no-fuse-update` | `no-fuse` | `none` |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 4096 × 4096 | 1.00 | 1.03 | 1.20 | 0.98 | 1.26 | 1.39 | 1.62 |
-| 8192 × 8192 | 1.02 | 1.00 | 1.05 | 1.00 | 1.28 | 1.37 | 1.42 |
-
-!!! note "Two failed jobs"
-    Two of the three jobs with 8192 × 8192 cells per GPU stopped in their runs on 2 GPUs, after one or two variants, with an illegal memory access on the GPU (reported when ImplicitGlobalGrid freed its halo buffers). In both, the failing process was on the node nid005669; the third job, on other nodes, ran through. The results with 8192 × 8192 per GPU on 4 to 16 GPUs therefore come from one job, and their spread is not known.
+| 8192 × 8192 | 1.01 | 0.99 | 1.04 | 0.99 | 1.27 | 1.37 | 1.42 |
 
 ## Strong scaling
 
@@ -72,7 +69,7 @@ On the large grid the variants differ on 16 GPUs as in the weak scaling with the
 
 ## What each optimisation is worth
 
-- **CUDA events** are the most important of the optimisations around the exchange. Without them an iteration takes 20 % longer with blocks of 4096 × 4096, 3 to 5 % longer with 8192 × 8192, and up to twice as long with the small blocks of the 4096 × 4096 grid.
+- **CUDA events** are the most important of the optimisations around the exchange. Without them an iteration takes 20 % longer with blocks of 4096 × 4096, 4 to 5 % longer with 8192 × 8192, and up to twice as long with the small blocks of the 4096 × 4096 grid.
 - **The direct halo exchange** brings nothing with blocks of 4096 × 4096 and larger (within about 2 % of `update_halo!`), but it does with small blocks: `update_halo!` makes the iteration 15 % slower with 2048 × 2048 cells per GPU, 51 % with 1024 × 2048 and twice as slow with 1024 × 1024.
 - **Hiding the halo exchange** gains 2 to 4 % with blocks of 4096 × 4096, nothing with 8192 × 8192 and 15 % with 2048 × 2048. With blocks of 1024 × 1024 it does not pay: the iteration without hiding is 10 % faster, probably because the boundary strips and their streams then cost more than the exchange they hide.
 - **Launching without waits** gains up to 6 % on large blocks and 9 to 17 % on the small blocks, where the kernels are short.
