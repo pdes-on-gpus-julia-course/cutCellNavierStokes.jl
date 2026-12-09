@@ -9,18 +9,20 @@ Almost all of the run time of the solver goes into the pressure solve, so the be
 | [CPU threads](@ref performance-cpu) | the grid sweep of one Grace CPU at 1 to 72 threads, next to the memory-copy throughput |
 | [GPU scaling](@ref performance-gpu) | strong and weak scaling on up to 16 GH200, with and without each optimisation of the solver |
 
-!!! info "Results pending"
-    The numbers on these pages come from the next run of `scripts/benchmark_daint.sh`. Its tables are written to [`docs/benchmarks/summary.md`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/summary.md). The figures are named in the text until `results/perf_*.png` exist, since Documenter stops at missing images.
+The numbers on these pages come from the run of `scripts/benchmark_daint.sh` at commit `90bcf5b` on 8 and 9 December 2026. Its tables are in [`docs/benchmarks/summary.md`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/summary.md).
 
 ## In brief
 
 | | Result |
 | :--- | :--- |
-| One GH200, 4096 × 4096 | `t_it` = …, `T_eff` = … (… % of `T_peak`) |
-| One Grace CPU, 4096 × 4096 | `t_it` = …, `T_eff` = … (… % of `T_peak`) |
-| Weak scaling, 16 GH200, 4096 × 4096 each | efficiency … |
-| Strong scaling, 16384 × 16384 on 16 GH200 | speedup …, efficiency … |
-| Strong scaling, 4096 × 4096 on 16 GH200 | speedup …, efficiency … |
+| One GH200, 4096 × 4096 | `t_it` = 0.552 ms, `T_eff` = 1701 GB/s (51 % of `T_peak` = 3306 GB/s) |
+| One Grace CPU, 4096 × 4096 | `t_it` = 5.42 ms, `T_eff` = 173 GB/s (33 % of `T_peak` = 532 GB/s) |
+| Weak scaling, 16 GH200, 4096 × 4096 each | efficiency 0.80 |
+| Weak scaling, 16 GH200, 8192 × 8192 each | efficiency 0.90 |
+| Strong scaling, 16384 × 16384 on 16 GH200 | speedup 15.2, efficiency 0.95 |
+| Strong scaling, 4096 × 4096 on 16 GH200 | speedup 3.6, efficiency 0.23 (3.7 on 8 GH200) |
+
+The fused kernels make an iteration 1.4 to 1.7 times faster on both devices. Of the optimisations around the halo exchange, the CUDA events matter most (20 % with blocks of 4096 × 4096); the direct exchange and launching without waits pay off mainly with small blocks.
 
 ## Running all benchmarks
 

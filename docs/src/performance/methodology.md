@@ -46,7 +46,7 @@ Some switches have no effect in some settings. On one process there is no halo e
 
 ## Repeats and noise
 
-Timings on daint vary between jobs and nodes by a few percent. Every benchmark therefore runs in three separate jobs, and all variants of one job run back to back on the same nodes. The pages give the median over the jobs; the bars in the figures go from the fastest to the slowest job, and the tables in `docs/benchmarks/summary.md` give the spread.
+Timings on daint vary between jobs and nodes by a few percent. Every benchmark therefore runs in three separate jobs, and all variants of one job run back to back on the same nodes. The pages give the median over the jobs; the bars in the figures go from the fastest to the slowest job, and the tables in `docs/benchmarks/summary.md` give the spread. In the campaign shown here two of the three jobs of the weak scaling with 8192 × 8192 cells per GPU failed on 2 GPUs (see [GPU scaling](@ref performance-gpu)), so its results on 4 to 16 GPUs come from one job.
 
 ## Raw data
 

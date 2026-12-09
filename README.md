@@ -69,7 +69,16 @@ mpiexecjl -n 4 julia --project=. script.jl
 
 ## Performance in brief
 
-The benchmarks are being remeasured with the solver's own timer. `scripts/benchmark_daint.sh` runs all of them on daint with one command: one Grace CPU at 1 to 72 threads and one GH200 against the grid size, and strong and weak scaling on up to 16 GH200 GPUs, with every optimisation of the solver switched off in turn. The [performance pages](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/) explain the method and the results.
+Measured on CSCS daint (GH200 nodes) with the solver's own timer, for one pressure iteration of the 2D solver:
+
+| | Result |
+| :--- | :--- |
+| One GH200, 4096 × 4096 | `t_it` = 0.552 ms, `T_eff` = 1701 GB/s (51 % of the memory-copy throughput) |
+| One Grace CPU (72 threads), 4096 × 4096 | `t_it` = 5.42 ms, `T_eff` = 173 GB/s (33 % of the memory-copy throughput) |
+| Weak scaling, 16 GH200, 4096 × 4096 / 8192 × 8192 each | efficiency 0.80 / 0.90 |
+| Strong scaling, 16384 × 16384 on 16 GH200 | speedup 15.2, efficiency 0.95 |
+
+`scripts/benchmark_daint.sh` runs all benchmarks on daint with one command. The [performance pages](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/) explain the method and show all results, including what each optimisation of the solver is worth.
 
 ## Milestones
 
