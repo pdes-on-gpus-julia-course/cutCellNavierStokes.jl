@@ -27,7 +27,7 @@ T_\mathrm{eff} = \frac{A_\mathrm{eff}}{t_\mathrm{it}}, \qquad A_\mathrm{eff} = 7
 
 ``A_\mathrm{eff}`` counts only the arrays that a minimal implementation must access. The pressure and the search direction are read and written; the right-hand side and the two face-fraction arrays are only read. The kernels actually move more data, so ``T_\mathrm{eff}`` is a lower bound. We compare it with ``T_\mathrm{peak}``, the throughput of a simple memory copy on the largest grid.
 
-We switch off the convergence check and run a fixed number of iterations, so that one measurement takes 5 to 10 s. Timings on daint vary by a few percent between jobs, so every benchmark runs in three separate jobs. We report the median; the error bars span the fastest and the slowest job.
+We switch off the convergence check and run a fixed number of iterations, so that one measurement takes about 10 s in the scaling runs and at least 2 s in the grid sweeps. Timings on daint vary by a few percent between jobs, so every benchmark runs in three separate jobs. We report the median; the error bars span the fastest and the slowest job.
 
 For scaling, the ideal efficiency is 1 in both cases:
 
@@ -52,4 +52,4 @@ Every optimisation can be switched off with a keyword of `navier_stokes_2d`. The
 
 ## Running the benchmarks
 
-`scripts/benchmark_daint.sh` submits all benchmarks on daint with one command; [Running on a cluster (daint)](@ref daint-benchmarks) lists its options. It writes the raw data to [`docs/benchmarks`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/tree/main/docs/benchmarks), and all tables, including the spread between jobs, to [`summary.md`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/summary.md). The numbers on these pages are from commit `90bcf5b`, run on 8 and 9 December 2026. The 3D solver is benchmarked separately, with `scripts/sbatch_daint_bench_3d.sh`.
+`scripts/benchmark_daint.sh` submits all benchmarks on daint with one command; [Running on a cluster (daint)](@ref daint-benchmarks) lists its options. It writes the raw data to [`docs/benchmarks`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/tree/main/docs/benchmarks), and all tables, including the spread between jobs, to [`summary.md`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/summary.md). The numbers on these pages are from commit `90bcf5b`, run on 8 and 9 December 2026; the solver, the tests and the benchmark scripts are unchanged from that commit in `main` (`328d027`). `scripts/plot_slides.jl` draws the figures of the presentation from the same raw data. The 3D solver is benchmarked separately, with `scripts/sbatch_daint_bench_3d.sh`.

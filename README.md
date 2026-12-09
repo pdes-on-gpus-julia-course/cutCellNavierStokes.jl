@@ -84,14 +84,10 @@ Measured on CSCS daint (GH200 nodes) with the solver's own timer, for one pressu
 
 Open points, roughly in order of priority:
 
-- [x] Fuse the pressure kernels; compare `T_eff` with the peak throughput of the GH200
-- [x] Repeat the scaling runs; add strong scaling
-- [x] 3D version
-- [x] Benchmark of the 3D solver
-- [ ] The 2D optimisations in the 3D solver, then its weak scaling
-- [ ] High-resolution showcase run on 16 GPUs
-- [ ] Grid-convergence study, with and without a body
-- [ ] Hand-tuned CUDA kernels with shared memory
+- The 2D optimisations in the 3D solver, then its weak scaling
+- High-resolution showcase run on 16 GPUs
+- Grid-convergence study, with and without a body
+- Hand-tuned CUDA kernels with shared memory
 
 ## Use of AI tools
 

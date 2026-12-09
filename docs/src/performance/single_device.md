@@ -13,7 +13,7 @@ We first look at one GH200 and at one Grace CPU with all 72 threads. The GPU run
 | 8192 × 4096 | 1.150 ms | 1634 GB/s | 11.5 ms | 163 GB/s | 10.0 |
 | 16384 × 16384 | 10.16 ms | 1480 GB/s | – | – | – |
 
-The memory copy reaches ``T_\mathrm{peak}`` = 3306 GB/s on the GH200 and 532 GB/s on the Grace CPU. On large grids, the solver reaches about half of this on the GPU and about a third on the CPU. The GPU is therefore about 10 times faster than the CPU. That is more than the ratio of the two peaks (6.2), because the GPU uses a larger share of its bandwidth.
+The memory copy reaches ``T_\mathrm{peak}`` = 3306 GB/s on the GH200 and 532 GB/s on the Grace CPU. (A triad kernel, two arrays read and one written, reaches 3653 GB/s on the GH200 in the same jobs, so the copy is a slightly low estimate of the peak.) On large grids, the solver reaches about half of this on the GPU and about a third on the CPU. The GPU is therefore about 10 times faster than the CPU. That is more than the ratio of the two peaks (6.2), because the GPU uses a larger share of its bandwidth.
 
 **Why are both devices slow on small grids?** On small grids, an iteration takes about the same time whatever the size of the grid: 31 to 33 µs on the GPU and 0.28 to 0.31 ms on the CPU. This is the fixed cost of launching the kernels on the GPU, and of waking up the threads for every kernel on the CPU. The GPU reaches its full throughput only from about 2 million cells (2048 × 1024) on.
 

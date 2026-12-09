@@ -65,7 +65,7 @@ The strong-scaling rows are from the 4096 × 4096 grid.
 
 - **CUDA events** matter most. Without them, an iteration takes 20 % longer with 4096 × 4096 blocks and up to twice as long with small blocks.
 - **The direct halo exchange** makes no difference with large blocks. With small blocks, `update_halo!` makes an iteration up to twice as slow.
-- **Hiding the halo exchange** gains a few percent on large blocks and 15 % with 2048 × 2048. With 1024 × 1024 blocks, the solver is 10 % faster without it, probably because the extra boundary kernels then cost more than the exchange they hide.
+- **Hiding the halo exchange** gains 3 % with 4096 × 4096 blocks, nothing with 8192 × 8192 and 15 % with 2048 × 2048. With 1024 × 1024 blocks, the solver is 10 % faster without it, probably because the extra boundary kernels then cost more than the exchange they hide.
 - **Launching without waits** (`sync`, not in the table) gains up to 6 % on large blocks and 9 to 17 % on small ones.
 - **The fused kernels** help as much as on one device. On large blocks, an iteration takes 26 to 28 % longer without the fused iteration (`no-fuse-update`) and 37 to 39 % longer without any fused kernel.
 
