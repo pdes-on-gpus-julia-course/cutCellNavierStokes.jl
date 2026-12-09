@@ -411,4 +411,18 @@ end
         @test r_async.t == r_sync.t
         @test !CutCellNavierStokes.SYNC_KERNELS[]
     end
+
+    # timer of the time loop (src/timing.jl): the first step is the warm-up
+    @testset "timer" begin
+        nx, ny, nz, nt, niter = 16, 8, 6, 3, 20
+        fixed = (; niter, eps_tol = 0.0, nchck = niter + 1)
+        (; perf) = navier_stokes_3d(; nx, ny, nz, nt, fixed..., quiet...)
+        @test perf.nt_timed == nt - 1
+        @test perf.niter_timed == (nt - 1) * niter
+        @test perf.t_it > 0 && perf.t_out > 0
+        @test perf.A_eff ≈ (2 * 2 + 1 + 3) * nx * ny * nz * 8 / 1e9
+        @test perf.T_eff ≈ perf.A_eff / perf.t_it
+        p = navier_stokes_3d(; nx, ny, nz, nt = 1, quiet...).perf
+        @test p.niter_timed == 0 && isnan(p.t_it)
+    end
 end

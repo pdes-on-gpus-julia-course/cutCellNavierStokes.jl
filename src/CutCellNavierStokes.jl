@@ -6,6 +6,7 @@ using CairoMakie
 
 include("backend.jl")
 include("parallel.jl")
+include("timing.jl")
 include("potentials_2d.jl")
 include("potentials_3d.jl")
 include("cut_cells_2d.jl")
