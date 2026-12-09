@@ -124,7 +124,7 @@ nsys export --type sqlite nsys_default.0.nsys-rep
 python3 scripts/nsys_iteration.py nsys_default.0.sqlite
 ```
 
-[GPU scaling](@ref performance-gpu) describes what each variant changes.
+[Multi-GPU scaling](@ref performance-gpu) describes what each variant changes.
 
 ## The MPI test
 
