@@ -63,7 +63,7 @@ mpiexecjl -n 4 julia --project=. script.jl
 - [Backends and MPI](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/backends/): CPU threads, GPU, several processes
 - [Method](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/method/): equations and numerical scheme
 - [Examples](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/examples/): other bodies, 3D ball and gear, comparison with an exact solution
-- [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/): benchmarks on one Grace CPU (1 to 72 threads) and one GH200, weak and strong scaling on up to 16 GPUs
+- [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/): benchmarks of the 2D and the 3D solver on one Grace CPU (1 to 72 threads) and one GH200, weak and strong scaling on up to 16 GPUs
 - [Running on a cluster (daint)](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/daint/): setup, job scripts, making the 3D videos
 - [Development](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/development/): tests, formatting, building the documentation
 
@@ -79,15 +79,6 @@ Measured on CSCS daint (GH200 nodes) with the solver's own timer, for one pressu
 | Strong scaling, 16384 × 16384 on 16 GH200 | speedup 15.2, efficiency 0.95 |
 
 `scripts/benchmark_daint.sh` runs all benchmarks on daint with one command. The [performance pages](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/) explain the method and show all results, including what each optimisation of the solver is worth.
-
-## Milestones
-
-Open points, roughly in order of priority:
-
-- The 2D optimisations in the 3D solver, then its weak scaling
-- High-resolution showcase run on 16 GPUs
-- Grid-convergence study, with and without a body
-- Hand-tuned CUDA kernels with shared memory
 
 ## Use of AI tools
 

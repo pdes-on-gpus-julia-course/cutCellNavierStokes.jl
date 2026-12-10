@@ -443,6 +443,128 @@ end
     return
 end
 
+# continuity residual with the six face fluxes of the cell computed inline: the same
+# operations as flux_x_3d!, flux_y_3d!, flux_z_3d! and residual_3d!, without the arrays qx,
+# qy and qz
+@parallel_indices (ix, iy, iz) function residual_fused_3d!(
+    RP,
+    Vx,
+    Vy,
+    Vz,
+    P,
+    omega_x,
+    omega_y,
+    omega_z,
+    delta_t,
+    dx,
+    dy,
+    dz,
+)
+    @inbounds begin
+        qx_w =
+            omega_x[ix, iy, iz] * (
+                Vx[ix+1, iy+1, iz+1] -
+                delta_t * (P[ix+1, iy+1, iz+1] - P[ix, iy+1, iz+1]) / dx
+            )
+        qx_e =
+            omega_x[ix+1, iy, iz] * (
+                Vx[ix+2, iy+1, iz+1] -
+                delta_t * (P[ix+2, iy+1, iz+1] - P[ix+1, iy+1, iz+1]) / dx
+            )
+        qy_s =
+            omega_y[ix, iy, iz] * (
+                Vy[ix+1, iy+1, iz+1] -
+                delta_t * (P[ix+1, iy+1, iz+1] - P[ix+1, iy, iz+1]) / dy
+            )
+        qy_n =
+            omega_y[ix, iy+1, iz] * (
+                Vy[ix+1, iy+2, iz+1] -
+                delta_t * (P[ix+1, iy+2, iz+1] - P[ix+1, iy+1, iz+1]) / dy
+            )
+        qz_f =
+            omega_z[ix, iy, iz] * (
+                Vz[ix+1, iy+1, iz+1] -
+                delta_t * (P[ix+1, iy+1, iz+1] - P[ix+1, iy+1, iz]) / dz
+            )
+        qz_b =
+            omega_z[ix, iy, iz+1] * (
+                Vz[ix+1, iy+1, iz+2] -
+                delta_t * (P[ix+1, iy+1, iz+2] - P[ix+1, iy+1, iz+1]) / dz
+            )
+
+        RP[ix, iy, iz] = -((qx_e - qx_w) / dx + (qy_n - qy_s) / dy + (qz_b - qz_f) / dz)
+    end
+    return
+end
+
+# One pressure iteration in a single pass: residual (as residual_fused_3d!), preconditioned
+# residual, search vector, and the pressure update of the next iteration, written into the
+# second buffer P2 (the stencil reads the neighbours of P). ZP is only stored on request.
+@parallel_indices (ix, iy, iz) function pressure_iteration_3d!(
+    P2,
+    DP,
+    ZP,
+    P,
+    Vx,
+    Vy,
+    Vz,
+    omega_x,
+    omega_y,
+    omega_z,
+    QP,
+    delta_t,
+    dx,
+    dy,
+    dz,
+    alpha,
+    beta,
+    save_ZP,
+)
+    @inbounds begin
+        qx_w =
+            omega_x[ix, iy, iz] * (
+                Vx[ix+1, iy+1, iz+1] -
+                delta_t * (P[ix+1, iy+1, iz+1] - P[ix, iy+1, iz+1]) / dx
+            )
+        qx_e =
+            omega_x[ix+1, iy, iz] * (
+                Vx[ix+2, iy+1, iz+1] -
+                delta_t * (P[ix+2, iy+1, iz+1] - P[ix+1, iy+1, iz+1]) / dx
+            )
+        qy_s =
+            omega_y[ix, iy, iz] * (
+                Vy[ix+1, iy+1, iz+1] -
+                delta_t * (P[ix+1, iy+1, iz+1] - P[ix+1, iy, iz+1]) / dy
+            )
+        qy_n =
+            omega_y[ix, iy+1, iz] * (
+                Vy[ix+1, iy+2, iz+1] -
+                delta_t * (P[ix+1, iy+2, iz+1] - P[ix+1, iy+1, iz+1]) / dy
+            )
+        qz_f =
+            omega_z[ix, iy, iz] * (
+                Vz[ix+1, iy+1, iz+1] -
+                delta_t * (P[ix+1, iy+1, iz+1] - P[ix+1, iy+1, iz]) / dz
+            )
+        qz_b =
+            omega_z[ix, iy, iz+1] * (
+                Vz[ix+1, iy+1, iz+2] -
+                delta_t * (P[ix+1, iy+1, iz+2] - P[ix+1, iy+1, iz+1]) / dz
+            )
+
+        RP_c = -((qx_e - qx_w) / dx + (qy_n - qy_s) / dy + (qz_b - qz_f) / dz)
+        ZP_c = QP[ix, iy, iz] * RP_c / delta_t
+        DP_c = DP[ix, iy, iz] * beta + ZP_c
+
+        if save_ZP
+            ZP[ix, iy, iz] = ZP_c
+        end
+        DP[ix, iy, iz] = DP_c
+        P2[ix+1, iy+1, iz+1] = P[ix+1, iy+1, iz+1] + alpha * DP_c
+    end
+    return
+end
+
 # save the preconditioned residual
 @parallel_indices (ix, iy, iz) function save_residual_3d!(ZP0, ZP)
     @inbounds ZP0[ix, iy, iz] = ZP[ix, iy, iz]
