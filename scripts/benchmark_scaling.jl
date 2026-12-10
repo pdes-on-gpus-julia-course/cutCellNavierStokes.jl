@@ -65,8 +65,7 @@ const size_arg = if IS_3D
     isempty(size_args) ? (strong ? (512, 256, 256) : (256, 256, 256)) :
     parse_size_3d(only(size_args))
 else
-    isempty(size_args) ? (strong ? (16384, 16384) : (4096, 4096)) :
-    parse_size(only(size_args))
+    isempty(size_args) ? (strong ? (16384, 16384) : (4096, 4096)) : parse_size(only(size_args))
 end
 const VARIANT_NAMES = parse_variants(ARGS)
 const NITER_FIXED = option(ARGS, "niter", Int, nothing)
