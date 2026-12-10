@@ -1,9 +1,9 @@
 #!/bin/bash -l
 #SBATCH --uenv-passthrough=ignore # allow submitting from inside a uenv session; srun below loads its own uenv
 
-# One job of the benchmark campaign of the 2D solver on daint. scripts/benchmark_daint.sh
-# submits it, with the nodes, tasks, time limit and log files of each job; it is not meant
-# to be submitted by hand:
+# One job of the benchmark campaign of the 2D and the 3D solver on daint.
+# scripts/benchmark_daint.sh submits it, with the nodes, tasks, time limit and log files of
+# each job; it is not meant to be submitted by hand:
 #
 #     sbatch [options] --chdir=<repository> scripts/sbatch_daint_bench.sh <job> <rundir>
 #
@@ -24,10 +24,17 @@
 #     gpu-weak-large    the same with 8192x8192 per GPU
 #     gpu-strong        strong scaling, 16384x16384
 #     gpu-strong-small  strong scaling, 4096x4096 (blocks down to 1024x1024)
+#     cpu-sweep-3d      the 3D solver: grid sweep of one Grace CPU at 1 to 72 threads
+#     gpu-single-3d     grid sweep on one GH200 (gpu-sweep-3d)
+#     gpu-weak-3d       weak scaling on 1 to 16 GH200, 256x256x256 per GPU
+#     gpu-strong-3d     strong scaling, 512x256x256 (the grid of the 3D videos)
 #     collect           merge the raw data of all jobs per experiment into
 #                       <out>/docs/benchmarks/<experiment>.txt and plot them into
 #                       <out>/results (scripts/plot_benchmark.jl), then restore the
 #                       LocalPreferences.toml of before the campaign
+#
+# The 3D jobs run the same scripts with `--3d`. They measure no memory copy: it does not
+# depend on the solver, and the figures of the 3D solver take it from the 2D jobs.
 #
 # Environment (set by scripts/benchmark_daint.sh): QUICK=1 for the short test campaign,
 # CPUS (cores per Grace CPU, default 72), OUT (destination of collect).
@@ -53,6 +60,10 @@ if [[ $QUICK == 1 ]]; then
     WEAK_LARGE=512x512   # gpu-weak-large
     STRONG=512x512       # gpu-strong: global grid
     STRONG_SMALL=256x256 # gpu-strong-small
+    SWEEP_3D="32 64 128"
+    CPU_SWEEP_3D="$SWEEP_3D"
+    WEAK_3D=64x64x64     # gpu-weak-3d: block per process
+    STRONG_3D=128x64x64  # gpu-strong-3d: global grid
     TIMING=(--nt=2 --time=0.5)
 else
     PROCS="1 2 4 8 16"
@@ -64,7 +75,23 @@ else
     WEAK_LARGE=8192x8192
     STRONG=16384x16384
     STRONG_SMALL=4096x4096
+    # in 3D `nx` is nx x nx/2 x nx/2; 256x256x256 has the cells of 4096x4096
+    SWEEP_3D="32 64 128 256 512 256x256x256 512x512x512"
+    CPU_SWEEP_3D="32 64 128 256 256x256x256"
+    WEAK_3D=256x256x256
+    STRONG_3D=512x256x256
     TIMING=()
+fi
+
+# the 3D jobs (names ending in -3d) run the 3D solver on the 3D grids
+if [[ $job == *-3d ]]; then
+    DIM=(--3d)
+    SWEEP=$SWEEP_3D
+    CPU_SWEEP=$CPU_SWEEP_3D
+    WEAK=$WEAK_3D
+    STRONG=$STRONG_3D
+else
+    DIM=()
 fi
 
 # variants of the solver (VARIANTS in scripts/benchmark_common.jl). One process has no halo
@@ -123,43 +150,47 @@ prep-cpu | prep-gpu)
     check_backend "$backend"
     ;;
 
-cpu-sweep)
+cpu-sweep | cpu-sweep-3d)
     check_backend Threads
     for n in $THREADS; do
         echo "===== $n threads"
         if ((n == ${THREADS##* })); then variants=$CPU_VARIANTS; else variants=default; fi
+        if [[ $job == cpu-sweep ]]; then
+            # shellcheck disable=SC2086
+            jl "$CPU_ONE" --threads="$n",0 scripts/benchmark_memcopy.jl $CPU_SWEEP \
+                --out="$data/cpu-memcopy.$id.txt"
+        fi
         # shellcheck disable=SC2086
-        jl "$CPU_ONE" --threads="$n",0 scripts/benchmark_memcopy.jl $CPU_SWEEP \
-            --out="$data/cpu-memcopy.$id.txt"
-        # shellcheck disable=SC2086
-        jl "$CPU_ONE" --threads="$n",0 scripts/benchmark.jl $CPU_SWEEP "${TIMING[@]}" \
-            --variants=$variants --out="$data/cpu-sweep.$id.txt"
+        jl "$CPU_ONE" --threads="$n",0 scripts/benchmark.jl "${DIM[@]}" $CPU_SWEEP \
+            "${TIMING[@]}" --variants=$variants --out="$data/$job.$id.txt"
     done
     ;;
 
-gpu-single)
+gpu-single | gpu-single-3d)
     check_backend CUDA
+    if [[ $job == gpu-single ]]; then
+        # shellcheck disable=SC2086
+        jl "--ntasks=1" scripts/benchmark_memcopy.jl $SWEEP --out="$data/gpu-memcopy.$id.txt"
+    fi
     # shellcheck disable=SC2086
-    jl "--ntasks=1" scripts/benchmark_memcopy.jl $SWEEP --out="$data/gpu-memcopy.$id.txt"
-    # shellcheck disable=SC2086
-    jl "--ntasks=1" scripts/benchmark.jl $SWEEP "${TIMING[@]}" \
-        --variants=$GPU_SINGLE_VARIANTS --out="$data/gpu-sweep.$id.txt"
+    jl "--ntasks=1" scripts/benchmark.jl "${DIM[@]}" $SWEEP "${TIMING[@]}" \
+        --variants=$GPU_SINGLE_VARIANTS --out="$data/${job/single/sweep}.$id.txt"
     ;;
 
-gpu-weak | gpu-weak-large | gpu-strong | gpu-strong-small)
+gpu-weak | gpu-weak-large | gpu-strong | gpu-strong-small | gpu-weak-3d | gpu-strong-3d)
     check_backend CUDA
     export MPICH_GPU_SUPPORT_ENABLED=1 # CUDA-aware MPI
     export IGG_CUDAAWARE_MPI=1         # halo exchange from device memory
     case "$job" in
-    gpu-weak) size=("$WEAK") ;;
+    gpu-weak | gpu-weak-3d) size=("$WEAK") ;;
     gpu-weak-large) size=("$WEAK_LARGE") ;;
-    gpu-strong) size=(--global "$STRONG") ;;
+    gpu-strong | gpu-strong-3d) size=(--global "$STRONG") ;;
     gpu-strong-small) size=(--global "$STRONG_SMALL") ;;
     esac
     for n in $PROCS; do
         echo "===== $n processes"
-        jl "--nodes=$(nodes_for "$n") --ntasks=$n" scripts/benchmark_scaling.jl "${size[@]}" \
-            "${TIMING[@]}" --variants=$GPU_VARIANTS --out="$data/$job.$id.txt"
+        jl "--nodes=$(nodes_for "$n") --ntasks=$n" scripts/benchmark_scaling.jl "${DIM[@]}" \
+            "${size[@]}" "${TIMING[@]}" --variants=$GPU_VARIANTS --out="$data/$job.$id.txt"
     done
     ;;
 
@@ -167,7 +198,8 @@ collect)
     out=${OUT:?OUT must name the destination}
     mkdir -p "$out/docs/benchmarks" "$out/results"
     shopt -s nullglob
-    for exp in cpu-memcopy cpu-sweep gpu-memcopy gpu-sweep gpu-weak gpu-weak-large gpu-strong gpu-strong-small; do
+    for exp in cpu-memcopy cpu-sweep gpu-memcopy gpu-sweep gpu-weak gpu-weak-large gpu-strong \
+        gpu-strong-small cpu-sweep-3d gpu-sweep-3d gpu-weak-3d gpu-strong-3d; do
         files=("$data/$exp".*.txt)
         if ((${#files[@]} == 0)); then
             echo "no data for $exp"

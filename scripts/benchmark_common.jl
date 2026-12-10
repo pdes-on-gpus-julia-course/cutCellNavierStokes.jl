@@ -1,6 +1,7 @@
 # Definitions shared by the benchmark scripts: scripts/benchmark.jl (one device),
-# scripts/benchmark_scaling.jl (MPI processes, one device each), scripts/benchmark_3d.jl,
-# scripts/benchmark_memcopy.jl, scripts/profile_nsys.jl and scripts/plot_benchmark.jl.
+# scripts/benchmark_scaling.jl (MPI processes, one device each), both for the 2D and (with
+# `--3d`) the 3D solver, scripts/benchmark_memcopy.jl, scripts/profile_nsys.jl and
+# scripts/plot_benchmark.jl.
 #
 # The solver times itself, as in the course "Solving PDEs in parallel on GPUs with Julia"
 # (src/timing.jl): the first time step is a warm-up, from then on the device is synchronised
@@ -22,11 +23,17 @@
 # script includes this file without loading the package.
 a_eff(nx, ny) = (2 * 2 + 3) * nx * ny * sizeof(Float64) / 1e9
 
+# the same for the 3D solver, the FIXED DEFINITION of `a_eff_3d`: (2*2 + 1 + 3) * nx * ny *
+# nz * 8 B (the pressure and the search direction read and written, the right-hand side and
+# the three face fractions read)
+a_eff(nx, ny, nz) = (2 * 2 + 1 + 3) * nx * ny * nz * sizeof(Float64) / 1e9
+
 # ------------------------------------------------------------------------- variants
 
-# Variants of the 2D solver that the benchmarks compare, as keywords of navier_stokes_2d:
-# the default, each optimisation switched off on its own, and all of them off. The results
-# are the same bit for bit in every variant (test/test_mpi.jl). On one process and with the
+# Variants of the solvers that the benchmarks compare, as keywords of navier_stokes_2d and
+# navier_stokes_3d: the default, each optimisation switched off on its own, and all of them
+# off. The results are the same bit for bit in every variant (test/test_2d.jl,
+# test/test_3d.jl, test/test_mpi.jl). On one process and with the
 # Threads backend some switches have no effect (see `docs/src/performance/gpu.md`).
 const DEFAULT_FLAGS = (;
     sync_kernels = false,
@@ -97,6 +104,24 @@ function parse_size(arg)
     return nx, ny
 end
 
+# 3D grid size: `nx` (then ny = nz = nx / 2) or `nx`x`ny`x`nz`
+function parse_size_3d(arg)
+    parts = tryparse.(Int, split(lowercase(arg), 'x'))
+    length(parts) in (1, 3) && !any(isnothing, parts) || error(
+        "cannot read the grid size \"$arg\", expected nx or nxXnyXnz, e.g. 512x256x256",
+    )
+    nx = parts[1]
+    ny, nz = length(parts) == 1 ? (div(nx, 2), div(nx, 2)) : (parts[2], parts[3])
+    nx >= 2 && ny >= 1 && nz >= 1 ||
+        error("grid size \"$arg\": need nx >= 2, ny >= 1 and nz >= 1")
+    return nx, ny, nz
+end
+
+# header of the columns of the grid size in the printed tables, and the values of one size:
+# nx ny in 2D, nx ny nz in 3D
+size_header(n) = join(lpad.(("nx", "ny", "nz")[1:length(n)], 6), ' ')
+size_columns(n) = join(lpad.(n, 6), ' ')
+
 # value of the option --name=value in args, parsed as T; `default` if it is not given
 function option(args, name, T, default)
     i = findlast(startswith("--$name="), args)
@@ -142,10 +167,46 @@ const SOLVER_COLUMNS = [
     "t_it",
     "t_out",
 ]
+# of the 3D runs of the same scripts (`--3d`), with the layout and the block in z:
+const SOLVER_COLUMNS_3D = [
+    "job",
+    "variant",
+    "procs",
+    "dimx",
+    "dimy",
+    "dimz",
+    "threads",
+    "nx_l",
+    "ny_l",
+    "nz_l",
+    "niter",
+    "nt_timed",
+    "t_it",
+    "t_out",
+]
 # and of scripts/benchmark_memcopy.jl:
 const MEMCOPY_COLUMNS = ["job", "threads", "nx", "ny", "t_copy", "t_triad"]
 
 job_id() = get(ENV, "SLURM_JOB_ID", "local")
+
+# columns and values of one line of a solver benchmark: `dims` the process layout, `n_l`
+# the block per process, each with two (2D) or three (3D) entries
+function solver_record(variant, nprocs, dims, n_l, niter, perf)
+    columns = length(n_l) == 2 ? SOLVER_COLUMNS : SOLVER_COLUMNS_3D
+    values = (
+        job_id(),
+        variant,
+        nprocs,
+        dims...,
+        Threads.nthreads(),
+        n_l...,
+        niter,
+        perf.nt_timed,
+        perf.t_it,
+        perf.t_out,
+    )
+    return columns, values
+end
 
 # append one line with `values` to `file`; a new file first gets the `header` lines and the
 # column names
@@ -190,6 +251,35 @@ function read_records(files...)
 end
 
 # ------------------------------------------------------------------------- needs the package
+
+# The 2D solver for a global grid `n = (nx, ny)` on the layout `dims = (dimx, dimy)`, the 3D
+# solver for `n = (nx, ny, nz)` and `dims = (dimx, dimy, dimz)`
+function run_solver(n, dims; kwargs...)
+    if length(n) == 2
+        return navier_stokes_2d(;
+            nx = n[1],
+            ny = n[2],
+            dimx = dims[1],
+            dimy = dims[2],
+            kwargs...,
+        )
+    end
+    return navier_stokes_3d(;
+        nx = n[1],
+        ny = n[2],
+        nz = n[3],
+        dimx = dims[1],
+        dimy = dims[2],
+        dimz = dims[3],
+        kwargs...,
+    )
+end
+
+# all velocities and the pressure of a result are finite
+function fields_finite(r)
+    fields = haskey(r, :Vz) ? (r.Vx, r.Vy, r.Vz, r.P) : (r.Vx, r.Vy, r.P)
+    return all(A -> all(isfinite, A), fields)
+end
 
 # keywords of a run with exactly `niter` pressure iterations per step
 fixed_iters(niter) = (; niter, eps_tol = 0.0, nchck = niter + 1)

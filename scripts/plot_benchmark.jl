@@ -1,4 +1,5 @@
-# Figures and tables of the 2D benchmarks, from the raw data of scripts/benchmark_daint.sh:
+# Figures and tables of the benchmarks of the 2D and the 3D solver, from the raw data of
+# scripts/benchmark_daint.sh:
 #
 #     julia --project=. scripts/plot_benchmark.jl [--data=DIR] [--results=DIR] [--summary=FILE]
 #
@@ -16,15 +17,19 @@
 #                                series per variant (gpu-weak, gpu-weak-large, gpu-strong,
 #                                gpu-strong-small)
 #
-# and the tables of all numbers, in Markdown, to --summary (default
-# docs/benchmarks/summary.md). Missing experiments are skipped.
+# the same of the 3D solver with names ending in _3d (perf_single_device_3d.png, ...) from
+# the experiments cpu-sweep-3d, gpu-sweep-3d, gpu-weak-3d and gpu-strong-3d, with the
+# memory copy of the 2D experiments (it does not depend on the solver), and the tables of
+# all numbers, in Markdown, to --summary (default docs/benchmarks/summary.md), those of
+# the 3D solver after those of the 2D solver. Missing experiments are skipped.
 #
 # Every number is the median over the jobs (repeats) that measured it; the bars in the
 # figures go from the fastest to the slowest job. Efficiencies use the median 1-process (or
 # 1-thread) time of the same variant: weak scaling t(1) / t(N), strong scaling
 # t(1) / (N t(N)), speedup t(1) / t(N). T_eff = A_eff / t_it with A_eff = (2*2 + 3) * cells
-# * 8 B per device (process); T_peak is the memory-copy throughput of the largest grid. The
-# CPU data hold several thread counts: the comparison with the GPU uses the largest.
+# * 8 B per device (process), in 3D (2*2 + 1 + 3) * cells * 8 B; T_peak is the memory-copy
+# throughput of the largest grid. The CPU data hold several thread counts: the comparison
+# with the GPU uses the largest.
 using CairoMakie
 using Printf
 
@@ -41,6 +46,10 @@ const SCALING = [
     ("gpu-weak-large", :weak, "Weak scaling on GH200, large blocks"),
     ("gpu-strong", :strong, "Strong scaling on GH200"),
     ("gpu-strong-small", :strong, "Strong scaling on GH200, small grid"),
+]
+const SCALING_3D = [
+    ("gpu-weak-3d", :weak, "3D solver: weak scaling on GH200"),
+    ("gpu-strong-3d", :strong, "3D solver: strong scaling on GH200"),
 ]
 
 # one colour per variant; `none` in gray (the palette has 7 colours for 8 variants)
@@ -88,8 +97,10 @@ function summarise(rows, key, f = :t_it)
 end
 
 njobs(rows) = length(unique(r.job for r in rows))
-cells(r) = r.nx_l * r.ny_l
-teff(r) = a_eff(r.nx_l, r.ny_l) / r.t_it
+# block per process and process layout of a row: two entries in 2D, three in 3D
+block(r) = haskey(r, :nz_l) ? (r.nx_l, r.ny_l, r.nz_l) : (r.nx_l, r.ny_l)
+layout(r) = haskey(r, :dimz) ? (r.dimx, r.dimy, r.dimz) : (r.dimx, r.dimy)
+cells(r) = prod(block(r))
 spread(s) = (s.hi - s.lo) / s.med
 
 # the rows of the largest thread count (all rows on the GPU)
@@ -126,9 +137,19 @@ end
 
 # ---------------------------------------------------------------- single device
 
-function plot_single_device(file, sweeps, memcopies)
+# the grids of `rows`, by cells
+grids(rows) = sort(unique(block(r) for r in rows); by = g -> (prod(g), g[1]))
+
+# A_eff in GB of a block with `n` cells, of the solver of `rows` (2D or 3D)
+a_eff_cells(rows, n) = length(block(rows[1])) == 2 ? a_eff(n, 1) : a_eff(n, 1, 1)
+
+grid_label(g) = join(g, " × ")
+
+# `prefix` goes before the titles: "" for the 2D solver, "3D solver, " for the 3D solver
+function plot_single_device(file, sweeps, memcopies; prefix = "")
     fig = Figure(size = (1150, 500))
-    title_label!(fig, "One device: pressure iteration against the grid size", 2)
+    title = "$(prefix)one device: pressure iteration against the grid size"
+    title_label!(fig, uppercasefirst(title), 2)
     ax_t = Axis(
         fig[1, 1];
         xscale = log10,
@@ -161,7 +182,7 @@ function plot_single_device(file, sweeps, memcopies)
             series!(
                 ax_T,
                 x,
-                [a_eff_cells(s.key) / s.med for s in st];
+                [a_eff_cells(rows, s.key) / s.med for s in st];
                 label,
                 color,
                 marker,
@@ -186,27 +207,25 @@ function plot_single_device(file, sweeps, memcopies)
     save_figure(file, fig)
 end
 
-a_eff_cells(n) = (2 * 2 + 3) * n * sizeof(Float64) / 1e9
-
 # ---------------------------------------------------------------- threads of one CPU
 
 # a few grids spread over the sweep (by cells), the largest included
 function spread_grids(rows, n = 4)
-    gs = sort(unique((r.nx_l, r.ny_l) for r in rows); by = g -> (g[1] * g[2], g[1]))
+    gs = grids(rows)
     idx = unique(round.(Int, range(1, length(gs); length = min(n, length(gs)))))
     return gs[idx]
 end
 
-grid_label((nx, ny)) = "$nx × $ny"
-
-function plot_cpu_threads(file, sweep, memcopy)
+function plot_cpu_threads(file, sweep, memcopy; prefix = "")
     rows = filter(r -> r.variant == "default", sweep)
     threads = sort(unique(r.threads for r in rows))
     tcolor(n) = cgrad(:viridis)[(findfirst(==(n), threads)-1)/max(1, length(threads)-1)]
     fig = Figure(size = (1450, 520))
     title_label!(
         fig,
-        "One Grace CPU: grid sweep at each thread count, $(njobs(rows)) job(s)",
+        uppercasefirst(
+            "$(prefix)one Grace CPU: grid sweep at each thread count, $(njobs(rows)) job(s)",
+        ),
         3,
     )
     xticks = (threads, string.(threads))
@@ -241,14 +260,14 @@ function plot_cpu_threads(file, sweep, memcopy)
         series!(
             ax_g,
             [s.key for s in st],
-            [a_eff_cells(s.key) / s.med for s in st];
+            [a_eff_cells(rows, s.key) / s.med for s in st];
             label = "$n",
             color = tcolor(n),
         )
     end
     Legend(fig[2, 1], ax_g, "threads"; orientation = :horizontal, framevisible = false)
     for (k, g) in enumerate(spread_grids(rows))
-        st = summarise(filter(r -> (r.nx_l, r.ny_l) == g, rows), r -> r.threads)
+        st = summarise(filter(r -> block(r) == g, rows), r -> r.threads)
         any(s -> s.key == 1, st) || continue
         ref = only(s.med for s in st if s.key == 1)
         series!(
@@ -263,7 +282,7 @@ function plot_cpu_threads(file, sweep, memcopy)
     lines!(ax_s, threads, threads; color = :gray, linestyle = :dash, label = "ideal")
     Legend(fig[2, 2], ax_s; orientation = :horizontal, framevisible = false)
     big = last(spread_grids(rows))
-    st = summarise(filter(r -> (r.nx_l, r.ny_l) == big, rows), r -> r.threads)
+    st = summarise(filter(r -> block(r) == big, rows), r -> r.threads)
     series!(
         ax_T,
         [s.key for s in st],
@@ -292,12 +311,12 @@ end
 # ---------------------------------------------------------------- processes
 
 layout_tick(rows, n) =
-    (r = rows[findfirst(r -> r.procs == n, rows)]; "$n\n($(r.dimx) × $(r.dimy))")
+    (r = rows[findfirst(r -> r.procs == n, rows)]; "$n\n($(grid_label(layout(r))))")
 
 function scaling_subtitle(rows, kind)
     r = rows[1]
-    kind == :weak && return "block $(r.nx_l) × $(r.ny_l) per process"
-    return "global grid $(r.dimx * r.nx_l) × $(r.dimy * r.ny_l)"
+    kind == :weak && return "block $(grid_label(block(r))) per process"
+    return "global grid $(grid_label(layout(r) .* block(r)))"
 end
 
 # efficiency of the summaries `st` (by procs) against their 1-process median
@@ -380,16 +399,15 @@ function summary_sweep(io, device, rows, memcopy)
         "### $device: grid sweep ($(njobs(rows)) job(s), $(only(unique(r.threads for r in rows))) thread(s))\n",
     )
     println(io, "`t_it` in ms, `T_eff` in GB/s, medians over the jobs.\n")
-    grids = sort(unique((r.nx_l, r.ny_l) for r in rows); by = g -> (g[1] * g[2], g[1]))
-    out = map(grids) do (nx, ny)
-        cellsv = Any["$nx × $ny"]
+    out = map(grids(rows)) do g
+        cellsv = Any[grid_label(g)]
         for v in vs
-            rr = filter(r -> r.variant == v && (r.nx_l, r.ny_l) == (nx, ny), rows)
+            rr = filter(r -> r.variant == v && block(r) == g, rows)
             if isempty(rr)
                 push!(cellsv, "", "")
             else
                 t = median_(r.t_it for r in rr)
-                push!(cellsv, fmt_ms(t), @sprintf("%.0f", a_eff(nx, ny) / t))
+                push!(cellsv, fmt_ms(t), @sprintf("%.0f", a_eff(g...) / t))
             end
         end
         cellsv
@@ -421,12 +439,11 @@ function summary_threads(io, sweep, memcopy)
         "### One Grace CPU: grid sweep at each thread count ($(njobs(rows)) job(s))\n",
     )
     println(io, "`T_eff` in GB/s of the default solver, medians over the jobs.\n")
-    grids = sort(unique((r.nx_l, r.ny_l) for r in rows); by = g -> (g[1] * g[2], g[1]))
-    out = map(grids) do g
+    out = map(grids(rows)) do g
         Any[
             grid_label(g)
             map(threads) do n
-                rr = filter(r -> r.threads == n && (r.nx_l, r.ny_l) == g, rows)
+                rr = filter(r -> r.threads == n && block(r) == g, rows)
                 isempty(rr) ? "" :
                 @sprintf("%.1f", a_eff(g...) / median_(r.t_it for r in rr))
             end
@@ -463,7 +480,7 @@ function summary_scaling(io, title, rows, kind)
     )
     out = map(xs) do n
         r = rows[findfirst(r -> r.procs == n, rows)]
-        row = Any[n, "$(r.dimx) × $(r.dimy)", "$(r.nx_l) × $(r.ny_l)"]
+        row = Any[n, grid_label(layout(r)), grid_label(block(r))]
         sp = 0.0
         for v in vs
             i = findfirst(s -> s.key == n, sts[v])
@@ -504,9 +521,10 @@ function main(args)
     summary = option(args, "summary", String, joinpath(dir, "summary.md"))
     mkpath(results)
     names = ["cpu-memcopy", "cpu-sweep", "gpu-memcopy", "gpu-sweep", first.(SCALING)...]
-    data = Dict(n => load(dir, n) for n in names)
+    names_3d = ["cpu-sweep-3d", "gpu-sweep-3d", first.(SCALING_3D)...]
+    data = Dict(n => load(dir, n) for n in [names; names_3d])
     all(isnothing, values(data)) && error("no benchmark data in $dir")
-    for n in names
+    for n in [names; names_3d]
         d = data[n]
         println(
             rpad(n, 18),
@@ -514,20 +532,22 @@ function main(args)
         )
     end
 
-    # the CPU with all its cores (the largest thread count)
-    sweeps = [(CPU_NAME, at_max_threads(data["cpu-sweep"])), (GPU_NAME, data["gpu-sweep"])]
+    # 2D figures, then those of the 3D solver, with the memory copy of the 2D experiments
     memcopies =
         [(CPU_NAME, at_max_threads(data["cpu-memcopy"])), (GPU_NAME, data["gpu-memcopy"])]
-    any(!isnothing ∘ last, sweeps) &&
-        plot_single_device(joinpath(results, "perf_single_device.png"), sweeps, memcopies)
-    data["cpu-sweep"] === nothing || plot_cpu_threads(
-        joinpath(results, "perf_cpu_threads.png"),
-        data["cpu-sweep"],
-        data["cpu-memcopy"],
-    )
-    for (exp, kind, title) in SCALING
-        data[exp] === nothing ||
-            plot_scaling(joinpath(results, "perf_$exp.png"), data[exp], kind, title)
+    for (suffix, prefix, scaling) in (("", "", SCALING), ("-3d", "3D solver, ", SCALING_3D))
+        png(name) = joinpath(results, "perf_$name$(replace(suffix, '-' => '_')).png")
+        cpu, gpu = data["cpu-sweep$suffix"], data["gpu-sweep$suffix"]
+        # the CPU with all its cores (the largest thread count)
+        sweeps = [(CPU_NAME, at_max_threads(cpu)), (GPU_NAME, gpu)]
+        any(!isnothing ∘ last, sweeps) &&
+            plot_single_device(png("single_device"), sweeps, memcopies; prefix)
+        cpu === nothing ||
+            plot_cpu_threads(png("cpu_threads"), cpu, data["cpu-memcopy"]; prefix)
+        for (exp, kind, title) in scaling
+            data[exp] === nothing ||
+                plot_scaling(joinpath(results, "perf_$exp.png"), data[exp], kind, title)
+        end
     end
 
     open(summary, "w") do io
@@ -548,6 +568,17 @@ function main(args)
         summary_threads(io, data["cpu-sweep"], data["cpu-memcopy"])
         println(io, "## GPU scaling\n")
         for (exp, kind, title) in SCALING
+            summary_scaling(io, title, data[exp], kind)
+        end
+        all(n -> data[n] === nothing, names_3d) && return
+        # the 3D solver; the memory copy is in the tables of the 2D solver
+        println(io, "## 3D solver: one device\n")
+        summary_sweep(io, CPU_NAME, at_max_threads(data["cpu-sweep-3d"]), nothing)
+        summary_sweep(io, GPU_NAME, data["gpu-sweep-3d"], nothing)
+        println(io, "## 3D solver: threads of one CPU\n")
+        summary_threads(io, data["cpu-sweep-3d"], nothing)
+        println(io, "## 3D solver: GPU scaling\n")
+        for (exp, kind, title) in SCALING_3D
             summary_scaling(io, title, data[exp], kind)
         end
     end

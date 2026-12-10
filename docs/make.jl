@@ -50,6 +50,7 @@ makedocs(;
                 "Overview" => "performance/index.md",
                 "One device" => "performance/single_device.md",
                 "Multi-GPU scaling" => "performance/gpu.md",
+                "3D solver" => "performance/three_d.md",
             ],
             "Running on a cluster (daint)" => "daint.md",
         ],

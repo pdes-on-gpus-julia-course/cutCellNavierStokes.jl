@@ -26,10 +26,10 @@ The output goes to `cutcell.<jobid>.o`. Its first lines name the backend and the
 
 ## [Benchmarks](@id daint-benchmarks)
 
-All benchmarks of the [Performance](@ref) pages are submitted with one command on a login node, from the repository root:
+All benchmarks of the [Performance](@ref) pages are submitted with one command on a login node, from the repository root, those of the 3D solver with `--3d`:
 
 ```
-scripts/benchmark_daint.sh [--quick] [--repeats=N] [--jobs="..."] [--account=A] [--rundir=DIR] [--no-copy] [--dry-run]
+scripts/benchmark_daint.sh [--3d] [--quick] [--repeats=N] [--jobs="..."] [--account=A] [--rundir=DIR] [--no-copy] [--dry-run]
 ```
 
 The jobs run in this checkout, in the project of the repository, and read the code when they start, not when they are submitted, so leave the checkout alone until they have finished. Every result records the commit it ran with, marked `+changes` if tracked files were modified, so commit before submitting.
@@ -47,11 +47,20 @@ The backend is a preference of the package, fixed when it is precompiled (see [B
    | `gpu-weak`, `gpu-weak-large` | 4 | 1 to 16 GH200, 4096 × 4096 and 8192 × 8192 per GPU | `gpu-weak`, `gpu-weak-large` |
    | `gpu-strong`, `gpu-strong-small` | 4 | 1 to 16 GH200, 16384 × 16384 and 4096 × 4096 in total | `gpu-strong`, `gpu-strong-small` |
 
-4. submits a job `collect` that starts when all jobs have ended. It merges the raw data of each experiment into `docs/benchmarks/<experiment>.txt` of your repository, plots the figures into `results/`, writes the tables to `docs/benchmarks/summary.md` (`scripts/plot_benchmark.jl`) and restores `LocalPreferences.toml`. Commit the results to publish them. With `--no-copy` they go to `<rundir>/collected` instead.
+   With `--3d` the jobs are those of the 3D solver. They measure no memory copy, since it does not depend on the solver; the figures of the 3D solver use that of the 2D jobs.
+
+   | Job | Nodes | Measures | Raw data |
+   | :--- | :--- | :--- | :--- |
+   | `cpu-sweep-3d` | 1 | grid sweep on one Grace CPU, at 1 to 72 threads | `cpu-sweep-3d` |
+   | `gpu-single-3d` | 1 | grid sweep on one GH200, up to 512 × 512 × 512 | `gpu-sweep-3d` |
+   | `gpu-weak-3d` | 4 | 1 to 16 GH200, 256 × 256 × 256 per GPU | `gpu-weak-3d` |
+   | `gpu-strong-3d` | 4 | 1 to 16 GH200, 512 × 256 × 256 in total (the grid of the 3D videos) | `gpu-strong-3d` |
+
+4. submits a job `collect` that starts when all jobs have ended. It merges the raw data of each experiment of the campaign into `docs/benchmarks/<experiment>.txt` of your repository (the other experiments keep their files), plots the figures of the 2D and the 3D solver into `results/` (those of the 3D solver end in `_3d` or `-3d`), writes the tables to `docs/benchmarks/summary.md` (`scripts/plot_benchmark.jl`) and restores `LocalPreferences.toml`. Commit the results to publish them. With `--no-copy` they go to `<rundir>/collected` instead.
 
 While the campaign runs, the backend of the checkout is that of the current phase, so a Julia session started in it meanwhile uses that backend. Every benchmark job checks the backend before it starts; if a `prep` job fails, the jobs of its phase are cancelled.
 
-The grid sizes, the variants of the solver and the process and thread counts of every job are at the top of `scripts/sbatch_daint_bench.sh`. `--jobs` submits only some of the benchmark jobs, e.g. `--jobs="gpu-weak gpu-strong"`; `collect` merges whatever is in the run directory. The logs are in `<rundir>/logs/<job>.<jobid>.o`, and `squeue --me` shows the jobs.
+The grid sizes, the variants of the solver and the process and thread counts of every job are at the top of `scripts/sbatch_daint_bench.sh`. `--jobs` submits only some of the benchmark jobs, 2D and 3D, e.g. `--jobs="gpu-weak gpu-strong-3d"`; `collect` merges whatever is in the run directory. The logs are in `<rundir>/logs/<job>.<jobid>.o`, and `squeue --me` shows the jobs.
 
 `--quick` runs a short version on one node (small grids, 1 to 4 processes or threads, one repeat), whose jobs take a few minutes each. Run it first after changing the benchmark scripts; its results always go to `<rundir>/collected`. `--dry-run` prints the commands without submitting anything.
 
@@ -67,6 +76,8 @@ Several GPUs, from inside an allocation with one task per GPU, with `MPICH_GPU_S
 ```
 srun -n N julia --project=. scripts/benchmark_scaling.jl [nx_lXny_l | --global nxXny] [--variants=...] [--out=FILE]
 ```
+
+Both scripts benchmark the 3D solver with `--3d`, the sizes then given as `nxXnyXnz`; the campaign runs them that way with `scripts/benchmark_daint.sh --3d`.
 
 The scaling jobs use GPU-aware MPI, so halo values go from GPU to GPU without a detour through host memory. MPI.jl uses the Cray MPICH of the uenv.
 

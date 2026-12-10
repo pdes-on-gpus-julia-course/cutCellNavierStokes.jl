@@ -12,7 +12,8 @@
 | `src/potentials_2d.jl`, `src/potentials_3d.jl` | the predefined bodies; the combinators in `potentials_2d.jl` serve both |
 | `src/history_2d.jl` | flow rate and probe velocities recorded during a run |
 | `src/visualisation_2d.jl`, `src/visualisation_3d.jl` | figure and animation (2D), VTK files for ParaView (3D) |
-| `src/halo_2d.jl` | direct halo exchange of the pressure (2D) |
+| `src/halo_2d.jl`, `src/halo_3d.jl` | direct halo exchange of the pressure |
+| `src/hide_comm.jl` | hidden halo exchange of the pressure on the GPU, shared by 2D and 3D |
 | `src/parallel.jl` | domain decomposition, global reductions, gathering the fields |
 | `src/backend.jl` | backend selection and kernel launch |
 
@@ -44,7 +45,7 @@ What is tested:
 - **Flow past a cylinder.** Mass conservation in every cell, zero velocity on walls and covered faces, the same flow rate through every cross-section, and mirror symmetry for a centred cylinder.
 - **Stored reference.** The fields of a fixed case must match a previous run.
 - **Kernels against broadcasting.** The kernel solver must reproduce the original broadcasting solver, also for bodies touching the boundaries and for odd and tiny grids (down to 2 × 1). On the CPU the fields must agree exactly, on a GPU to a relative 10⁻¹⁰.
-- **3D solver.** The same checks for [`navier_stokes_3d`](@ref): sizes of the returned arrays, the sign of `ball` and `gear` for every axis, the shape and symmetry of `monster` and `tie_fighter`, face fractions of the area, the fluid at rest, the start-up and steady state of duct flow, mass conservation and closed faces around a ball, mirror symmetry for a centred ball, symmetry under the exchange of y and z for a cube, a gear with each axis, the cell-centred output velocity and the VTK files written, and the fields of three stored reference cases (`test/reference/3d`).
+- **3D solver.** The same checks for [`navier_stokes_3d`](@ref): sizes of the returned arrays, the sign of `ball` and `gear` for every axis, the shape and symmetry of `monster` and `tie_fighter`, face fractions of the area, the fluid at rest, the start-up and steady state of duct flow, mass conservation and closed faces around a ball, mirror symmetry for a centred ball, symmetry under the exchange of y and z for a cube, a gear with each axis, the cell-centred output velocity and the VTK files written, the fields of three stored reference cases (`test/reference/3d`), and the same bits with every performance switch.
 - **MPI.** On four processes, with the layouts 2 × 2, 4 × 1 and 1 × 4 and bodies crossing the process boundaries, the gathered fields must match the serial run to a relative 10⁻¹⁰. In 3D the three reference cases must match their stored fields to the same accuracy on layouts that together split every direction in two and in four (see `LAYOUTS_3D` in `test/test_mpi.jl`).
 
 On a GPU and under MPI, sums are added up in a different order, and a GPU may fuse a multiplication and an addition into one operation. The results then agree to rounding and not bit for bit.

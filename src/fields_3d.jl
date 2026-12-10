@@ -59,6 +59,7 @@ Base.@kwdef mutable struct Fields3D{A<:AbstractArray{Float64,3}}
     Vy2::A
     Vz2::A
     P::A      # pressure, ghosts hold the inlet/outlet Dirichlet conditions
+    P2::A     # second pressure buffer: the fused pressure iteration writes here, then swap
     DP::A     # pressure search vector
     RP::A     # continuity residual
     ZP::A     # preconditioned residual
@@ -98,6 +99,7 @@ end
         Vy2 = @zeros(nx+2, ny+3, nz+2),
         Vz2 = @zeros(nx+2, ny+2, nz+3),
         P,
+        P2 = copy(P),  # with valid ghost values before the first swap
         DP = @zeros(nx, ny, nz),
         RP = @zeros(nx, ny, nz),
         ZP = @zeros(nx, ny, nz),
@@ -120,6 +122,12 @@ function swap_velocity_buffers!(F::Fields3D)
     F.Vx, F.Vx2 = F.Vx2, F.Vx
     F.Vy, F.Vy2 = F.Vy2, F.Vy
     F.Vz, F.Vz2 = F.Vz2, F.Vz
+    return
+end
+
+# swap the pressure with its second buffer, after a kernel that wrote into the buffer
+function swap_pressure_buffers!(F::Fields3D)
+    F.P, F.P2 = F.P2, F.P
     return
 end
 

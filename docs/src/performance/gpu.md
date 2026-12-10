@@ -72,4 +72,4 @@ The strong-scaling rows are from the 4096 × 4096 grid.
 ## What is left
 
 - **The velocity halos** are exchanged only once per time step and still use `update_halo!`.
-- **The 3D solver** has none of these optimisations yet: it uses `update_halo!` in every pressure iteration, without hiding and without fused kernels.
+- **The 3D solver** has the same optimisations and switches; its numbers are on the page [3D solver](@ref performance-3d).
