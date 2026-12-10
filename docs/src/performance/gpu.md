@@ -72,4 +72,4 @@ The strong-scaling rows are from the 4096 × 4096 grid.
 ## What is left
 
 - **The velocity halos** are exchanged only once per time step and still use `update_halo!`.
-- **The 3D solver** has the same optimisations and switches, but the numbers on this page are of the 2D solver. `scripts/benchmark_daint.sh --3d` measures the 3D solver.
+- **The 3D solver** has the same optimisations and switches; its numbers are on the page [3D solver](@ref performance-3d).
