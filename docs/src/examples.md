@@ -1,6 +1,6 @@
 # Examples
 
-For 3D cases, the level-set functions were adapted from [the SDF explorer dataset](https://tovacinni.github.io/sdf-explorer/).
+The 3D gear, Mike and TIE fighter are Julia ports of Shadertoy shaders from the [SDF explorer dataset](https://tovacinni.github.io/sdf-explorer/) (Takikawa et al., 2022); the originals are listed under [References](#References) at the end of this page.
 
 ## Flow past different bodies
 
@@ -40,7 +40,7 @@ This animation is a high-fidelity run on 8 GPUs of daint (512 × 256 × 256 cell
 
 ## Flow past a gear in 3D
 
-A body that is not smooth: a gear with its teeth and holes facing the flow, at the same place as the ball,
+A body that is not smooth: a gear (port of the shader by P. Malin, 2013) with its teeth and holes facing the flow, at the same place as the ball,
 
 ```julia
 navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 3.0; axis = :x))
@@ -52,7 +52,7 @@ This animation comes from the same kind of run as the ball (8 GPUs, 512 × 256 �
 
 ## Flow past a Mike Wazowski (Pixar) in 3D
 
-A body with fine features (horns, fingers, toes and an open mouth): a monster standing upright along y and facing the inflow, at the same place as the ball,
+A body with fine features (horns, fingers, toes and an open mouth): a monster (port of the shader by Inigo Quilez, 2013) standing upright along y and facing the inflow, at the same place as the ball,
 
 ```julia
 navier_stokes_3d(; potential = monster(-5.0, 0.05, 0.05, 4.0))
@@ -64,7 +64,7 @@ Resolving its fingers needs a fine grid: at `s = 1.5` they are about 0.06 thick.
 
 ## Flow past a TIE fighter in 3D
 
-A body with thin plates: a TIE fighter (port of the shader by Nimitz) flying into the inflow, with its hexagonal wings upright along y and edge-on to the flow, at the same place as the ball,
+A body with thin plates: a TIE fighter (port of the shader *Fancy ties* by Nimitz, 2015) flying into the inflow, with its hexagonal wings upright along y and edge-on to the flow, at the same place as the ball,
 
 ```julia
 navier_stokes_3d(; potential = tie_fighter(-5.0, 0.05, 0.05, 3.5))
@@ -136,3 +136,14 @@ fig
 ```
 
 Faces in the fluid have the value 1, faces inside the body 0. The faces cut by the surface take the values in between, and these are what let a smooth shape be represented on a grid that does not follow it.
+
+## References
+
+The bodies [`gear`](@ref), [`monster`](@ref) and [`tie_fighter`](@ref) are Julia ports of Shadertoy shaders, from the versions in the SDF explorer dataset:
+
+- T. Takikawa, A. Glassner, M. McGuire (2022). A dataset and explorer for 3D signed distance functions. *Journal of Computer Graphics Techniques* 11(2), 1–29. [jcgt.org/published/0011/02/01](https://jcgt.org/published/0011/02/01/). Dataset and explorer: [tovacinni.github.io/sdf-explorer](https://tovacinni.github.io/sdf-explorer/)
+- P. Malin (2013). Shader of a gear. Shadertoy, [shadertoy.com/view/Msl3Rn](https://www.shadertoy.com/view/Msl3Rn).
+- I. Quilez (2013). Shader of Mike from *Monsters, Inc.* (Pixar). Shadertoy, [shadertoy.com/view/MsXGWr](https://www.shadertoy.com/view/MsXGWr).
+- Nimitz (2015). *Fancy ties*, shader of a TIE fighter. Shadertoy, [shadertoy.com/view/ltfGDs](https://www.shadertoy.com/view/ltfGDs).
+
+The shaders are released under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/); the versions in the dataset contain changes by NVIDIA under the same license. [References](@ref references) lists all sources of the package.

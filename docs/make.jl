@@ -54,7 +54,11 @@ makedocs(;
             ],
             "Running on a cluster (daint)" => "daint.md",
         ],
-        "Reference" => ["API reference" => "api.md", "Development" => "development.md"],
+        "Reference" => [
+            "API reference" => "api.md",
+            "References" => "references.md",
+            "Development" => "development.md",
+        ],
     ],
     checkdocs = :exports,
     # ParallelStencil generates a documented `Data` module inside the package, which does

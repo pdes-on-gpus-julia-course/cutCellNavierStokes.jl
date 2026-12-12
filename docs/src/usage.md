@@ -113,7 +113,7 @@ navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 1.25; axis = :x), nt = 100
 
 The differences to 2D:
 
-- **Bodies** are functions `potential(x, y, z)` with the same sign convention. [`ball`](@ref) and [`gear`](@ref) are predefined. [`body_union`](@ref), [`body_intersection`](@ref), [`complement`](@ref) and [`no_body`](@ref) work in 3D as well.
+- **Bodies** are functions `potential(x, y, z)` with the same sign convention. [`ball`](@ref), [`gear`](@ref), [`monster`](@ref) and [`tie_fighter`](@ref) are predefined; the last three are ports of Shadertoy shaders, listed under [References](@ref references-shapes). [`body_union`](@ref), [`body_intersection`](@ref), [`complement`](@ref) and [`no_body`](@ref) work in 3D as well.
 - **Output** is not an animation. Every `nvis` steps (default 100) a frame of VTK files is written to `outdir` (default `results/navier_stokes_3d`), with the pressure `P`, the cell-centred velocity `V` and the potential `phi`. Open `navier_stokes_3d.pvd` in ParaView; the body is the contour `phi = 0`. [Running on a cluster (daint)](@ref) shows how to make a video from it.
 - **Returned fields** are `Vx`, `Vy`, `Vz`, `P`, `theta`, the face fractions `omega_x`, `omega_y`, `omega_z`, the coordinates, `t` and `perf`. There is no time series. The performance switches (`hide_comm`, `event_wait`, `direct_halo`, `fuse_kernels`, `fuse_update`, `sync_kernels`) are those of 2D.
 

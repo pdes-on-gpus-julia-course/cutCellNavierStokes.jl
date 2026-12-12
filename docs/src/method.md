@@ -31,7 +31,7 @@ The grid is a regular staggered one. The pressure lives in the cell centres, ``V
 
 ## One time step
 
-Each time step follows Chorin's projection method. The velocity is first advanced without the pressure, in two stages, and then corrected:
+Each time step follows Chorin's projection method (Chorin, 1968). The velocity is first advanced without the pressure, in two stages, and then corrected:
 
 ```math
 \begin{aligned}
@@ -133,7 +133,8 @@ The 3D solver uses the same scheme in a duct. The grid is staggered in the same 
 
 ## References
 
-- A. J. Chorin (1968). Numerical solution of the Navier-Stokes equations. *Mathematics of Computation* 22, 745–762.
-- C. Batty, F. Bertails, R. Bridson (2007). A fast variational framework for accurate solid-fluid coupling. *ACM Transactions on Graphics* 26, 100.
-- L. Räss, I. Utkin, T. Duretz, S. Omlin, Y. Y. Podladchikov (2022). Assessing the robustness and scalability of the accelerated pseudo-transient method. *Geoscientific Model Development* 15, 5757–5786.
-- C. H. K. Williamson (1996). Vortex dynamics in the cylinder wake. *Annual Review of Fluid Mechanics* 28, 477–539.
+- A. J. Chorin (1968). Numerical solution of the Navier-Stokes equations. *Mathematics of Computation* 22, 745–762. [doi:10.1090/S0025-5718-1968-0242392-2](https://doi.org/10.1090/S0025-5718-1968-0242392-2)
+- C. Batty, F. Bertails, R. Bridson (2007). A fast variational framework for accurate solid-fluid coupling. *ACM Transactions on Graphics* 26(3), 100. [doi:10.1145/1276377.1276502](https://doi.org/10.1145/1276377.1276502)
+- L. Räss, I. Utkin, T. Duretz, S. Omlin, Y. Y. Podladchikov (2022). Assessing the robustness and scalability of the accelerated pseudo-transient method. *Geoscientific Model Development* 15, 5757–5786. [doi:10.5194/gmd-15-5757-2022](https://doi.org/10.5194/gmd-15-5757-2022)
+
+[References](@ref references) lists all sources of the package, including the libraries it is built on.

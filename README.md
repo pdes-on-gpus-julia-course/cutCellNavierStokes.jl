@@ -28,7 +28,7 @@ The same solver with three bodies. In each column, from top to bottom: velocity 
 
 ![Flow past a gear in 3D: streamtubes seeded on a slice](results/navier_stokes_3d_gear.gif)
 
-The fluid starts at rest and is driven by a pressure drop between inlet and outlet. Time stepping uses Chorin's projection method. Bodies are described by a function `potential(x, y)` (or `potential(x, y, z)` in 3D) that is positive in the fluid, and are represented on a regular staggered grid with the variational cut-cell approach of Batty et al. (2007). In 3D the solver writes VTK files for ParaView; the gear above is a run on 16 GPUs. The full problem description is in [task.pdf](task.pdf).
+The fluid starts at rest and is driven by a pressure drop between inlet and outlet. Time stepping uses Chorin's projection method (Chorin, 1968), and the pressure equation is solved with the accelerated pseudo-transient method (Räss et al., 2022). Bodies are described by a function `potential(x, y)` (or `potential(x, y, z)` in 3D) that is positive in the fluid, and are represented on a regular staggered grid with the variational cut-cell approach of Batty et al. (2007). The gear, Mike and TIE fighter bodies are Julia ports of Shadertoy shaders from the SDF explorer dataset (Takikawa et al., 2022). In 3D the solver writes VTK files for ParaView; the gear above is a run on 16 GPUs. The full problem description is in [task.pdf](task.pdf).
 
 **[Read the documentation](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/)**
 
@@ -62,10 +62,12 @@ mpiexecjl -n 4 julia --project=. script.jl
 - [Usage](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/usage/): keywords, returned fields, defining bodies
 - [Backends and MPI](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/backends/): CPU threads, GPU, several processes
 - [Method](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/method/): equations and numerical scheme
+- [Onset of vortex shedding](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/shedding/): the critical Reynolds number of the cylinder wake, compared with the open-flow value of Williamson (1996)
 - [Examples](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/examples/): other bodies, 3D ball and gear, comparison with an exact solution
 - [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/): benchmarks of the 2D and the 3D solver on one Grace CPU (1 to 72 threads) and one GH200, weak and strong scaling on up to 16 GPUs
 - [Running on a cluster (daint)](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/daint/): setup, job scripts, making the 3D videos
 - [Development](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/development/): tests, formatting, building the documentation
+- [References](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/references/): all sources, with what each is used for
 
 ## Performance in brief
 
@@ -79,6 +81,32 @@ Measured on CSCS daint (GH200 nodes) with the solver's own timer, for one pressu
 | Strong scaling, 16384 × 16384 on 16 GH200 | speedup 15.2, efficiency 0.95 |
 
 `scripts/benchmark_daint.sh` runs all benchmarks on daint with one command. The [performance pages](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/) explain the method and show all results, including what each optimisation of the solver is worth.
+
+## References
+
+Numerical method:
+
+- A. J. Chorin (1968). Numerical solution of the Navier-Stokes equations. *Mathematics of Computation* 22, 745–762. [doi:10.1090/S0025-5718-1968-0242392-2](https://doi.org/10.1090/S0025-5718-1968-0242392-2). Projection method for each time step.
+- C. Batty, F. Bertails, R. Bridson (2007). A fast variational framework for accurate solid-fluid coupling. *ACM Transactions on Graphics* 26(3), 100. [doi:10.1145/1276377.1276502](https://doi.org/10.1145/1276377.1276502). Variational cut cells.
+- L. Räss, I. Utkin, T. Duretz, S. Omlin, Y. Y. Podladchikov (2022). Assessing the robustness and scalability of the accelerated pseudo-transient method. *Geoscientific Model Development* 15, 5757–5786. [doi:10.5194/gmd-15-5757-2022](https://doi.org/10.5194/gmd-15-5757-2022). Pressure solver and the effective memory throughput `T_eff`.
+
+Onset of vortex shedding:
+
+- C. H. K. Williamson (1996). Vortex dynamics in the cylinder wake. *Annual Review of Fluid Mechanics* 28, 477–539. [doi:10.1146/annurev.fl.28.010196.002401](https://doi.org/10.1146/annurev.fl.28.010196.002401). Critical Reynolds number of a cylinder in open flow.
+
+Body shapes (`gear`, `monster` and `tie_fighter` in `src/potentials_3d.jl`):
+
+- T. Takikawa, A. Glassner, M. McGuire (2022). A dataset and explorer for 3D signed distance functions. *Journal of Computer Graphics Techniques* 11(2), 1–29. [jcgt.org/published/0011/02/01](https://jcgt.org/published/0011/02/01/). Dataset: [tovacinni.github.io/sdf-explorer](https://tovacinni.github.io/sdf-explorer/).
+- P. Malin (2013). Shader of a gear. Shadertoy, [shadertoy.com/view/Msl3Rn](https://www.shadertoy.com/view/Msl3Rn). Ported in `gear`.
+- I. Quilez (2013). Shader of Mike from *Monsters, Inc.* (Pixar). Shadertoy, [shadertoy.com/view/MsXGWr](https://www.shadertoy.com/view/MsXGWr). Ported in `monster`.
+- Nimitz (2015). *Fancy ties*, shader of a TIE fighter. Shadertoy, [shadertoy.com/view/ltfGDs](https://www.shadertoy.com/view/ltfGDs). Ported in `tie_fighter`.
+
+The shaders are released under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/); the versions in the dataset, from which the ports start, contain changes by NVIDIA under the same license.
+
+Software:
+
+- S. Omlin, L. Räss (2024). High-performance xPU stencil computations in Julia. *Proceedings of the JuliaCon Conferences* 6(64), 138. [doi:10.21105/jcon.00138](https://doi.org/10.21105/jcon.00138). [ParallelStencil.jl](https://github.com/omlins/ParallelStencil.jl), the kernels on CPU and GPU.
+- S. Omlin, L. Räss, I. Utkin (2024). Distributed parallelization of xPU stencil computations in Julia. *Proceedings of the JuliaCon Conferences* 6(65), 137. [doi:10.21105/jcon.00137](https://doi.org/10.21105/jcon.00137). [ImplicitGlobalGrid.jl](https://github.com/eth-cscs/ImplicitGlobalGrid.jl), the distribution over MPI processes.
 
 ## Use of AI tools
 

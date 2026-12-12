@@ -6,8 +6,9 @@ the final fields.
 
 The channel is `[-lx/2, lx/2] × [-ly/2, ly/2]` with walls at the bottom and top. The fluid
 starts at rest and is driven by the pressure drop `f * lx` between inlet and outlet. Time
-stepping uses Chorin's projection method; the body is represented with variational cut
-cells.
+stepping uses Chorin's projection method (Chorin, 1968); the body is represented with
+variational cut cells (Batty et al., 2007), and the pressure equation is solved with
+accelerated pseudo-transient iterations (Räss et al., 2022).
 
 # Keywords
 

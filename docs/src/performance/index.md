@@ -22,7 +22,7 @@ The 3D solver reaches 1325 GB/s on one GH200 (256 × 256 × 256, 40 % of ``T_\ma
 
 ## [How we measure](@id performance-methodology)
 
-As in the course, the solver times itself and returns the timings in `perf` (see [Usage](@ref)). The first time step is an untimed warm-up. After that, we synchronise the device before and after every pressure solve and add up the time. With several processes, the slowest one counts. The main result is ``t_\mathrm{it}``, the time of one pressure iteration. From it we compute the effective memory throughput
+As in the course, the solver times itself and returns the timings in `perf` (see [Usage](@ref)). The first time step is an untimed warm-up. After that, we synchronise the device before and after every pressure solve and add up the time. With several processes, the slowest one counts. The main result is ``t_\mathrm{it}``, the time of one pressure iteration. From it we compute the effective memory throughput ([Räss et al., 2022](@ref references-method))
 
 ```math
 T_\mathrm{eff} = \frac{A_\mathrm{eff}}{t_\mathrm{it}}, \qquad A_\mathrm{eff} = 7 \cdot n_x n_y \cdot 8~\mathrm{B}.
