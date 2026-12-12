@@ -24,10 +24,11 @@ Gear wheel with centre `(xi, yi, zi)`, filling the cube of half-width `s` around
 its rotation axis along `axis` (`:x`, `:y` or `:z`).
 
 A port of the signed distance function of the gear by P_Malin
-(<https://www.shadertoy.com/view/Msl3Rn>, CC BY-NC-SA 3.0): a thin disc of radius `0.84s`
-with 16 teeth and four holes, on a finned hub that extends from the disc to the face of the
-cube in the `-axis` direction. The potential is (up to the cut-off far from the gear) the
-signed distance to the body.
+(<https://www.shadertoy.com/view/Msl3Rn>, CC BY-NC-SA 3.0, with changes by NVIDIA under the
+same license): a thin disc of radius `0.84s` with 16 teeth and four holes, on a finned hub
+that extends from the disc to the face of the cube in the `-axis` direction. The potential
+is (up to the cut-off far from the gear) the signed distance to the body. The port starts
+from the version in the SDF explorer dataset; see [References](@ref references-shapes).
 """
 function gear(xi, yi, zi, s; axis = :z)
     axis in (:x, :y, :z) || throw(ArgumentError("axis must be :x, :y or :z, got $axis"))
@@ -82,10 +83,11 @@ bounding box at `(xi, yi, zi)` and half its height `s`; it is `1.42s` wide (in `
 `1.13s` deep (in `x`).
 
 A port of the signed distance function of the monster by Inigo Quilez
-(<https://www.shadertoy.com/view/MsXGWr>, CC BY-NC-SA 3.0): a round body with a face, eyes,
-horns and a mouth full of teeth, on two legs with feet, and two arms with four fingers each.
-The potential is (up to the cut-off far from the monster) about the signed distance to the
-body.
+(<https://www.shadertoy.com/view/MsXGWr>, CC BY-NC-SA 3.0, with changes by NVIDIA under the
+same license): a round body with a face, eyes, horns and a mouth full of teeth, on two legs
+with feet, and two arms with four fingers each. The potential is (up to the cut-off far
+from the monster) about the signed distance to the body. The port starts from the version
+in the SDF explorer dataset; see [References](@ref references-shapes).
 """
 function monster(xi, yi, zi, s)
     half_height = 1.55          # half the height of the monster in the shader's frame
@@ -199,6 +201,8 @@ A port of the signed distance function of the TIE fighter by Nimitz
 (<https://www.shadertoy.com/view/ltfGDs>, CC BY-NC-SA 3.0, with changes by NVIDIA under the same
 license): a cockpit ball with windows and an engine, two pylons and two wings with spokes. The
 potential is (up to the cut-off far from the craft) about the signed distance to the body.
+The port starts from the version in the SDF explorer dataset; see
+[References](@ref references-shapes).
 """
 function tie_fighter(xi, yi, zi, s)
     k = TIE_HALF_HEIGHT / s

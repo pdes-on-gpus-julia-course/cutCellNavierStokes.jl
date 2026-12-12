@@ -81,6 +81,7 @@ navier_stokes_3d(; nt = 1000)
 ```
 
 - [API reference](api.md): all docstrings
+- [References](references.md): the papers, shaders and libraries the solver builds on
 - [Development](development.md): code layout, tests and building these pages
 
 ```@raw html
@@ -90,7 +91,7 @@ navier_stokes_3d(; nt = 1000)
 
 ## Authors and citation
 
-CutCellNavierStokes.jl is written by Clemens Herfarth ([@CHerfarth](https://github.com/CHerfarth)) and Henry Schrader ([@henry-schrader](https://github.com/henry-schrader)) as the final project of the ETH Zurich course *Solving partial differential equations in parallel on GPUs* (101-0250-01L). It builds on [ParallelStencil.jl](https://github.com/omlins/ParallelStencil.jl) and [ImplicitGlobalGrid.jl](https://github.com/eth-cscs/ImplicitGlobalGrid.jl), and is released under the MIT license.
+CutCellNavierStokes.jl is written by Clemens Herfarth ([@CHerfarth](https://github.com/CHerfarth)) and Henry Schrader ([@henry-schrader](https://github.com/henry-schrader)) as the final project of the ETH Zurich course *Solving partial differential equations in parallel on GPUs* (101-0250-01L). It builds on [ParallelStencil.jl](https://github.com/omlins/ParallelStencil.jl) (Omlin and Räss, 2024) and [ImplicitGlobalGrid.jl](https://github.com/eth-cscs/ImplicitGlobalGrid.jl) (Omlin et al., 2024), and is released under the MIT license.
 
 If you use it in your work, please cite it as
 
@@ -103,4 +104,4 @@ If you use it in your work, please cite it as
 }
 ```
 
-and, for the cut-cell method, Batty et al. (2007), listed under [References](method.md#References) on the Method page.
+together with the methods it implements: Chorin (1968) for the projection method, Batty et al. (2007) for the cut cells and Räss et al. (2022) for the pressure solver. [References](references.md) lists these and all other sources, among them the shaders behind the 3D bodies.
