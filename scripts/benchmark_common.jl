@@ -1,7 +1,7 @@
 # Definitions shared by the benchmark scripts: scripts/benchmark.jl (one device),
 # scripts/benchmark_scaling.jl (MPI processes, one device each), both for the 2D and (with
-# `--3d`) the 3D solver, scripts/benchmark_memcopy.jl, scripts/profile_nsys.jl and
-# scripts/plot_benchmark.jl.
+# `--3d`) the 3D solver, scripts/benchmark_memcopy.jl, scripts/benchmark_broadcast.jl,
+# scripts/profile_nsys.jl and scripts/plot_benchmark.jl.
 #
 # The solver times itself, as in the course "Solving PDEs in parallel on GPUs with Julia"
 # (src/timing.jl): the first time step is a warm-up, from then on the device is synchronised

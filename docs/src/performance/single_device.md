@@ -61,3 +61,27 @@ The speedup flattens from 32 threads on and ends at about 17, and the memory cop
 | 2048 × 1024 and larger | 64 or 72 | 168 to 185 GB/s | 163 to 177 GB/s |
 
 All 72 threads pay off only from about 2 million cells on.
+
+## [A laptop for comparison](@id performance-laptop)
+
+All numbers above are from daint. To see what the same code does on an ordinary machine, we also ran it locally on a laptop: an Apple M1 Pro with 8 performance cores, Julia 1.12 and the Threads backend. These are three runs of `scripts/benchmark.jl` per thread count (medians, as on daint), with a shorter timed interval (`--time=2`). A laptop is not a quiet machine, so read the numbers as a rough guide: most values of the three runs agree within 10 %, single ones differ by up to 40 %. The raw data is in `docs/benchmarks/laptop-sweep.txt`, `laptop-memcopy.txt` and `laptop-broadcast.txt`.
+
+| Grid | Laptop, 8 threads | Grace CPU, 72 threads | GH200 | Grace / laptop | GH200 / laptop |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 256 × 128 | 0.23 ms | 0.29 ms | 0.031 ms | 0.8 | 7 |
+| 1024 × 512 | 0.82 ms | 0.38 ms | 0.033 ms | 2.1 | 25 |
+| 2048 × 1024 | 2.70 ms | 0.66 ms | 0.085 ms | 4.1 | 32 |
+| 4096 × 2048 | 9.38 ms | 2.73 ms | 0.279 ms | 3.4 | 34 |
+
+``t_\mathrm{it}`` of the default solver. On the largest grid the laptop reaches ``T_\mathrm{eff}`` = 50 GB/s, 39 % of its memory-copy throughput of 129 GB/s. This is the same picture as on the Grace CPU (33 %): the solver is limited by the memory bandwidth, and the Grace CPU is faster by about the ratio of the two bandwidths (532 / 129 = 4.1). On small grids the laptop is the faster of the two CPUs, because waking up 8 threads costs less than waking up 72.
+
+**Kernels against broadcasting.** The package started as a serial broadcasting code, which is kept as a reference for the tests (`test/broadcast_reference_2d.jl`). `scripts/benchmark_broadcast.jl` times it on the same grids. On 2048 × 1024 on the laptop:
+
+| Code | Threads | ``t_\mathrm{it}`` | Speedup |
+| :--- | :--- | :--- | :--- |
+| broadcasting | 1 | 8.04 ms | 1 |
+| kernels, not fused (`no-fuse`) | 1 | 6.07 ms | 1.3 |
+| kernels, not fused (`no-fuse`) | 8 | 3.36 ms | 2.4 |
+| kernels, fused (default) | 8 | 2.70 ms | 3.0 |
+
+The kernels with 8 threads are 3 times faster than the broadcasts. Two things stand out. Below 512 × 256 the broadcasts are the fastest code, because a broadcast has no launch cost: an iteration on 64 × 32 takes 0.01 ms, against 0.06 ms for the kernels with one thread and 0.2 ms with eight. And with a single thread the fused iteration is slower than the separate kernels on large grids (8.6 ms against 6.1 ms on 2048 × 1024); it only pays off from 4 threads on. We have not looked into why.
