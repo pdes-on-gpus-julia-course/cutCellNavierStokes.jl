@@ -2,7 +2,7 @@
 
 Almost all of the run time goes into the pressure solve, so we benchmark one pressure iteration, mostly of the 2D solver. All runs are on CSCS daint, which has four GH200 per node. Each GH200 pairs a 72-core Grace CPU with an H100 GPU (96 GB of HBM3).
 
-- [One device](@ref performance-single): one GH200 and one Grace CPU across grid sizes, and the CPU with 1 to 72 threads
+- [One device](@ref performance-single): one GH200 and one Grace CPU across grid sizes, and the CPU with 1 to 72 threads; a laptop for comparison
 - [Multi-GPU scaling](@ref performance-gpu): weak and strong scaling on up to 16 GPUs, and what each optimisation is worth
 - [3D solver](@ref performance-3d): the same measurements for the 3D solver
 
