@@ -64,7 +64,7 @@ mpiexecjl -n 4 julia --project=. script.jl
 - [Method](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/method/): equations and numerical scheme
 - [Onset of vortex shedding](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/shedding/): the critical Reynolds number of the cylinder wake, compared with the open-flow value of Williamson (1996)
 - [Examples](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/examples/): other bodies, 3D ball and gear, comparison with an exact solution
-- [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/): benchmarks of the 2D and the 3D solver on one Grace CPU (1 to 72 threads) and one GH200, weak and strong scaling on up to 16 GPUs
+- [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/): benchmarks of the 2D and the 3D solver on one Grace CPU (1 to 72 threads) and one GH200, weak and strong scaling on up to 16 GPUs, and a laptop for comparison
 - [Running on a cluster (daint)](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/daint/): setup, job scripts, making the 3D videos
 - [Development](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/development/): tests, formatting, building the documentation
 - [References](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/references/): all sources, with what each is used for
