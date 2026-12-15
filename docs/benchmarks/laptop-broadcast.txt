@@ -1,0 +1,24 @@
+# scripts/benchmark_broadcast.jl --out=laptop-broadcast.txt
+# backend: Threads, 1 Julia threads
+# Julia 1.12.7, Apple M1 Pro, arm64-apple-darwin25.5.0
+# commit 665bf657d798+changes, Slurm job laptop1 on laptop
+# ParallelStencil 0.17.2, ImplicitGlobalGrid 0.18.0
+# columns: job variant procs dimx dimy threads nx_l ny_l niter nt_timed t_it t_out
+laptop1 broadcast 1 1 1 1 64 32 52020 4 9.761989684676024e-6 NaN
+laptop1 broadcast 1 1 1 1 128 64 14960 4 3.3713042090301006e-5 NaN
+laptop1 broadcast 1 1 1 1 256 128 4020 4 0.00012535715916458853 NaN
+laptop1 broadcast 1 1 1 1 512 256 1010 4 0.00050783150025 NaN
+laptop1 broadcast 1 1 1 1 1024 512 250 4 0.0020389697916666665 NaN
+laptop1 broadcast 1 1 1 1 2048 1024 100 4 0.008154686111111111 NaN
+laptop2 broadcast 1 1 1 1 64 32 53410 4 9.850135571161048e-6 NaN
+laptop2 broadcast 1 1 1 1 128 64 15070 4 3.3751042363877816e-5 NaN
+laptop2 broadcast 1 1 1 1 256 128 4240 4 0.00012116756057919621 NaN
+laptop2 broadcast 1 1 1 1 512 256 1000 4 0.0005067408565656565 NaN
+laptop2 broadcast 1 1 1 1 1024 512 250 4 0.0020287585072916664 NaN
+laptop2 broadcast 1 1 1 1 2048 1024 100 4 0.007990669441666667 NaN
+laptop3 broadcast 1 1 1 1 64 32 52700 4 9.694818158094515e-6 NaN
+laptop3 broadcast 1 1 1 1 128 64 14290 4 3.335796278011204e-5 NaN
+laptop3 broadcast 1 1 1 1 256 128 4130 4 0.00012138820030339805 NaN
+laptop3 broadcast 1 1 1 1 512 256 1000 4 0.0005069586593434343 NaN
+laptop3 broadcast 1 1 1 1 1024 512 250 4 0.0020240798614583333 NaN
+laptop3 broadcast 1 1 1 1 2048 1024 100 4 0.008038910416666666 NaN
