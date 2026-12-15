@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="CutCellNavierStokes.jl">
+  <!-- CutCellNavierStokes.jl mark: a body on a Cartesian grid, flow bending around it and a vortex wake.
+       Colours: ocean #0077b6, cyan #00b4d8, teal #2ec4b6, navy #03045e (see "Visual identity" in development.md). -->
+  <defs>
+    <linearGradient id="ccns-g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0077b6"/>
+      <stop offset="0.5" stop-color="#00b4d8"/>
+      <stop offset="1" stop-color="#2ec4b6"/>
+    </linearGradient>
+    <clipPath id="ccns-tile">
+      <rect width="64" height="64" rx="15"/>
+    </clipPath>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#ccns-g)"/>
+  <g clip-path="url(#ccns-tile)" fill="none" stroke="#ffffff" stroke-linecap="round">
+    <!-- the regular grid the body cuts through -->
+    <path d="M16 0V64M32 0V64M48 0V64M0 16H64M0 32H64M0 48H64" stroke-opacity="0.22" stroke-width="1.4"/>
+    <!-- streamlines -->
+    <path d="M-2 18C8 18 13 13 23 13S39 17 66 17" stroke-width="3"/>
+    <path d="M-2 46C8 46 13 51 23 51S39 47 66 47" stroke-width="3"/>
+    <!-- von Karman wake -->
+    <path d="M34 27C38 21 47 19 49.5 24.5C51.5 29 46.5 31.5 44 28.5" stroke-width="3"/>
+    <path d="M40 38C45 45 55 46 58 40.5C60 36 55 33.5 52.5 36.5" stroke-width="3"/>
+  </g>
+  <!-- the body -->
+  <circle cx="23" cy="32" r="10.5" fill="#03045e"/>
+  <circle cx="23" cy="32" r="10.5" fill="none" stroke="#ffffff" stroke-width="2"/>
+</svg>
