@@ -1,6 +1,6 @@
 # Method
 
-This page describes what the solver computes and how. The scheme follows the project description in [task.pdf](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/task.pdf).
+This page describes what the solver computes and how. The scheme follows the project description of the course.
 
 ## Equations
 
