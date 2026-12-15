@@ -1,6 +1,6 @@
 # [References](@id references)
 
-This page lists the work the solver builds on and what each source is used for. The other pages of this documentation cite the sources where they come up. The scheme and the test cases follow the project description of the course, [task.pdf](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/task.pdf).
+This page lists the work the solver builds on and what each source is used for. The other pages of this documentation cite the sources where they come up. The scheme and the test cases follow the project description of the course.
 
 ## [Numerical method](@id references-method)
 

@@ -98,7 +98,8 @@ If you use it in your work, please cite it as
 ```bibtex
 @software{CutCellNavierStokes,
   author = {Herfarth, Clemens and Schrader, Henry},
-  title  = {{CutCellNavierStokes.jl}: 2D incompressible flow with cut cells on CPUs and GPUs},
+  title  = {{CutCellNavierStokes.jl}: incompressible flow past bodies with cut cells on CPUs and GPUs},
+  version = {1.0.0},
   year   = {2026},
   url    = {https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl},
 }
