@@ -1,0 +1,643 @@
+/*
+ * CutCellNavierStokes.jl visual identity for the Documenter pages.
+ *
+ * Palette (same as the README banner):
+ *   navy  #03045e   ocean #0077b6   cyan #00b4d8   teal #2ec4b6
+ * Sections of the sidebar, matched by their position in `pages` in docs/make.jl:
+ *   2 Guide = ocean, 3 Theory = teal, 4 HPC = amber, 5 Reference = indigo
+ * The colour of a section marks its label and active entry in the sidebar, the title bar of its
+ * pages and its column on the home page. Nothing else is coloured, and the brand gradient only
+ * appears in the logo.
+ *
+ * Every rule starts with `#documenter#documenter`. Documenter's theme selectors carry at most
+ * two ids, so the doubled id makes these rules win in all themes without `!important`.
+ * Light is the default theme (and catppuccin-latte); the dark themes set a class on <html>.
+ */
+
+/* ---------- tokens ---------- */
+
+:root {
+    --ccns-navy: #03045e;
+    --ccns-ocean: #0077b6;
+    --ccns-cyan: #00b4d8;
+    --ccns-teal: #2ec4b6;
+
+    --ccns-bg: #ffffff;
+    --ccns-surface: #f3f7fb;
+    --ccns-sidebar: #f7fafd;
+    --ccns-border: #dfe8f1;
+    --ccns-text: #1b2636;
+    --ccns-heading: #03045e;
+    --ccns-muted: #56657a;
+    --ccns-link: #0077b6;
+    --ccns-link-hover: #00a0c4;
+    --ccns-code-bg: #f1f6fb;
+    --ccns-code-text: #0a5b8c;
+
+    /* section colours: accent for bars, dots and fills, ink for text */
+    --ccns-guide: #0077b6;
+    --ccns-guide-ink: #0077b6;
+    --ccns-theory: #2ec4b6;
+    --ccns-theory-ink: #0b7a70;
+    --ccns-hpc: #f4a261;
+    --ccns-hpc-ink: #b45309;
+    --ccns-ref: #6c63ff;
+    --ccns-ref-ink: #5046e5;
+
+    /* admonitions */
+    --ccns-note: #0077b6;
+    --ccns-tip: #2ec4b6;
+    --ccns-warning: #f4a261;
+    --ccns-danger: #e76f51;
+    --ccns-compat: #6c63ff;
+
+    --ccns-font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ccns-radius: 6px;
+}
+
+html.theme--documenter-dark,
+html.theme--catppuccin-frappe,
+html.theme--catppuccin-macchiato,
+html.theme--catppuccin-mocha {
+    --ccns-bg: #0b1220;
+    --ccns-surface: #111b2e;
+    --ccns-sidebar: #080e1a;
+    --ccns-border: #1e2b44;
+    --ccns-text: #d8e3ef;
+    --ccns-heading: #ffffff;
+    --ccns-muted: #8ea0b6;
+    --ccns-link: #48cae4;
+    --ccns-link-hover: #90e0ef;
+    --ccns-code-bg: #0f1a2c;
+    --ccns-code-text: #90e0ef;
+
+    --ccns-guide: #5aa9e6;
+    --ccns-guide-ink: #5aa9e6;
+    --ccns-theory-ink: #2ec4b6;
+    --ccns-hpc-ink: #f4a261;
+    --ccns-ref: #a5a0ff;
+    --ccns-ref-ink: #a5a0ff;
+    --ccns-note: #5aa9e6;
+    --ccns-compat: #a5a0ff;
+}
+
+/* the colour of the current section, used for the page accents */
+#documenter#documenter {
+    --ccns-page: var(--ccns-ocean);
+    --ccns-page-ink: var(--ccns-link);
+}
+#documenter#documenter:has(.docs-menu > li:nth-child(2) li.is-active) {
+    --ccns-page: var(--ccns-guide);
+    --ccns-page-ink: var(--ccns-guide-ink);
+}
+#documenter#documenter:has(.docs-menu > li:nth-child(3) li.is-active) {
+    --ccns-page: var(--ccns-theory);
+    --ccns-page-ink: var(--ccns-theory-ink);
+}
+#documenter#documenter:has(.docs-menu > li:nth-child(4) li.is-active) {
+    --ccns-page: var(--ccns-hpc);
+    --ccns-page-ink: var(--ccns-hpc-ink);
+}
+#documenter#documenter:has(.docs-menu > li:nth-child(5) li.is-active) {
+    --ccns-page: var(--ccns-ref);
+    --ccns-page-ink: var(--ccns-ref-ink);
+}
+
+/* ---------- base ---------- */
+
+/* :root:root outranks the themes' html.theme--x background */
+:root:root,
+:root:root body {
+    background-color: var(--ccns-bg);
+}
+body,
+#documenter#documenter,
+#documenter#documenter .docs-main,
+#documenter#documenter .content {
+    font-family: var(--ccns-font);
+    color: var(--ccns-text);
+    background-color: var(--ccns-bg);
+    -webkit-font-smoothing: antialiased;
+}
+#documenter#documenter .content {
+    font-size: 1rem;
+    line-height: 1.7;
+}
+#documenter#documenter .content a {
+    color: var(--ccns-link);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+}
+#documenter#documenter .content a:hover {
+    color: var(--ccns-link-hover);
+    border-bottom-color: currentColor;
+}
+::selection {
+    background: rgba(0, 180, 216, 0.25);
+}
+
+/* ---------- layout: use the whole width next to the sidebar ---------- */
+
+#documenter#documenter .docs-main {
+    max-width: none;
+    padding-left: 3rem;
+    padding-right: 3rem;
+}
+#documenter#documenter .docs-main > article {
+    max-width: none;
+}
+/* The page is full width, but running text keeps a readable line length (about 90 characters).
+   Code blocks, tables, plots, math and docstring cards still use the whole width. */
+#documenter#documenter .content > p:not(:has(> img)),
+#documenter#documenter .content > ul,
+#documenter#documenter .content > ol,
+#documenter#documenter .content > blockquote,
+#documenter#documenter .content > .admonition,
+#documenter#documenter .content details.docstring > section p,
+#documenter#documenter .content details.docstring > section ul,
+#documenter#documenter .content details.docstring > section ol {
+    max-width: 52rem;
+}
+@media (max-width: 1055px) {
+    #documenter#documenter .docs-main {
+        padding-left: 0;
+        padding-right: 0;
+    }
+    #documenter#documenter .docs-main > article {
+        padding: 0 1.25rem;
+    }
+}
+
+/* ---------- sidebar ---------- */
+
+#documenter#documenter .docs-sidebar {
+    background-color: var(--ccns-sidebar);
+    border-right: 1px solid var(--ccns-border);
+    box-shadow: none;
+    font-family: var(--ccns-font);
+}
+#documenter#documenter .docs-sidebar .docs-logo {
+    margin: 1.6rem auto 0.2rem;
+}
+#documenter#documenter .docs-sidebar .docs-logo > img {
+    max-height: 3.5rem;
+}
+#documenter#documenter .docs-sidebar .docs-package-name {
+    padding: 0.4rem 1rem 0.2rem;
+}
+#documenter#documenter .docs-sidebar .docs-package-name a {
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--ccns-heading);
+}
+#documenter#documenter .docs-sidebar #documenter-search-query {
+    background-color: var(--ccns-bg);
+    border: 1px solid var(--ccns-border);
+    border-radius: var(--ccns-radius);
+    color: var(--ccns-muted);
+    font-family: var(--ccns-font);
+    width: 88%;
+}
+#documenter#documenter .docs-sidebar #documenter-search-query:hover {
+    border-color: var(--ccns-muted);
+}
+#documenter#documenter .docs-sidebar ul.docs-menu {
+    border-top: none;
+    margin-top: 0.6rem;
+    padding: 0 0.6rem 1rem;
+}
+#documenter#documenter .docs-sidebar ul.docs-menu li {
+    border: none;
+}
+#documenter#documenter .docs-sidebar ul.docs-menu .tocitem {
+    color: var(--ccns-text);
+    background: transparent;
+    border-radius: 0;
+    padding: 0.32rem 0.75rem;
+    font-size: 0.92rem;
+    font-weight: 400;
+    line-height: 1.4;
+}
+#documenter#documenter .docs-sidebar ul.docs-menu a.tocitem:hover,
+#documenter#documenter .docs-sidebar ul.docs-menu .tocitem:hover {
+    background: transparent;
+    color: var(--ccns-heading);
+}
+
+/* sections: the label in the section colour, the entries on a thin rule */
+#documenter#documenter .docs-sidebar ul.docs-menu > li > ul {
+    margin-left: 0.75rem;
+    padding-left: 0;
+    border-left: 1px solid var(--ccns-border);
+}
+#documenter#documenter .docs-sidebar ul.docs-menu > li:nth-child(2) { --ccns-sec: var(--ccns-guide); --ccns-sec-ink: var(--ccns-guide-ink); }
+#documenter#documenter .docs-sidebar ul.docs-menu > li:nth-child(3) { --ccns-sec: var(--ccns-theory); --ccns-sec-ink: var(--ccns-theory-ink); }
+#documenter#documenter .docs-sidebar ul.docs-menu > li:nth-child(4) { --ccns-sec: var(--ccns-hpc); --ccns-sec-ink: var(--ccns-hpc-ink); }
+#documenter#documenter .docs-sidebar ul.docs-menu > li:nth-child(5) { --ccns-sec: var(--ccns-ref); --ccns-sec-ink: var(--ccns-ref-ink); }
+
+#documenter#documenter .docs-sidebar ul.docs-menu > li > .tocitem:not(a) {
+    margin-top: 1.1rem;
+    padding-bottom: 0.25rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--ccns-sec-ink, var(--ccns-muted));
+}
+#documenter#documenter .docs-sidebar ul.docs-menu > li > .tocitem:not(a):hover {
+    color: var(--ccns-sec-ink, var(--ccns-heading));
+}
+
+/* the current page */
+#documenter#documenter .docs-sidebar ul.docs-menu li.is-active,
+#documenter#documenter .docs-sidebar ul.docs-menu li.is-active ul.internal li {
+    background: transparent;
+}
+#documenter#documenter .docs-sidebar ul.docs-menu li.is-active > .tocitem {
+    background: transparent;
+    color: var(--ccns-heading);
+    font-weight: 600;
+}
+/* inside a section the active entry draws its part of the rule in the section colour */
+#documenter#documenter .docs-sidebar ul.docs-menu > li > ul > li.is-active > .tocitem {
+    margin-left: -1px;
+    border-left: 2px solid var(--ccns-sec);
+    padding-left: calc(0.75rem - 1px);
+}
+#documenter#documenter .docs-sidebar ul.docs-menu ul.internal {
+    margin: 0.1rem 0 0.4rem 0.75rem;
+    padding-left: 0;
+    border-left: 1px solid var(--ccns-border);
+    border-top: none;
+    background: transparent;
+}
+#documenter#documenter .docs-sidebar ul.docs-menu ul.internal .tocitem {
+    font-size: 0.82rem;
+    font-weight: 400;
+    color: var(--ccns-muted);
+    padding: 0.2rem 0.6rem;
+}
+#documenter#documenter .docs-sidebar ul.docs-menu ul.internal .tocitem:hover {
+    color: var(--ccns-heading);
+}
+#documenter#documenter .docs-sidebar .docs-version-selector {
+    border-top: 1px solid var(--ccns-border);
+}
+
+/* ---------- top bar ---------- */
+
+#documenter#documenter .docs-main header.docs-navbar {
+    background-color: var(--ccns-bg);
+    border-bottom: 1px solid var(--ccns-border);
+    box-shadow: none;
+}
+#documenter#documenter .docs-main header.docs-navbar .breadcrumb a {
+    color: var(--ccns-muted);
+    font-weight: 500;
+}
+#documenter#documenter .docs-main header.docs-navbar .breadcrumb li.is-active a {
+    color: var(--ccns-heading);
+    font-weight: 600;
+}
+#documenter#documenter .docs-main header.docs-navbar .breadcrumb li:first-child:not(.is-active) a {
+    color: var(--ccns-page-ink);
+}
+#documenter#documenter .docs-main header.docs-navbar .docs-right .docs-navbar-link {
+    color: var(--ccns-muted);
+}
+#documenter#documenter .docs-main header.docs-navbar .docs-right .docs-navbar-link:hover {
+    color: var(--ccns-link);
+}
+
+/* ---------- headings ---------- */
+
+#documenter#documenter .content h1,
+#documenter#documenter .content h2,
+#documenter#documenter .content h3,
+#documenter#documenter .content h4 {
+    color: var(--ccns-heading);
+    font-family: var(--ccns-font);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+}
+#documenter#documenter .content h1 {
+    font-size: 2.25rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.9rem;
+    border-bottom: none;
+    position: relative;
+}
+#documenter#documenter .content h1::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 2.5rem;
+    height: 3px;
+    background: var(--ccns-page);
+}
+#documenter#documenter .content h2 {
+    font-size: 1.55rem;
+    font-weight: 600;
+    margin-top: 2.6rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--ccns-border);
+}
+#documenter#documenter .content h3 {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-top: 2rem;
+}
+#documenter#documenter .content h1 a,
+#documenter#documenter .content h2 a,
+#documenter#documenter .content h3 a,
+#documenter#documenter .content h4 a {
+    color: inherit;
+    border-bottom: none;
+}
+#documenter#documenter .content .docs-heading-anchor-permalink {
+    color: var(--ccns-page-ink);
+}
+
+/* ---------- code ---------- */
+
+#documenter#documenter .content code {
+    background-color: var(--ccns-code-bg);
+    color: var(--ccns-code-text);
+    border-radius: 3px;
+    padding: 0.12em 0.38em;
+    font-size: 0.86em;
+}
+#documenter#documenter .content pre {
+    background-color: var(--ccns-code-bg);
+    border: 1px solid var(--ccns-border);
+    border-radius: var(--ccns-radius);
+    padding: 1rem 1.2rem;
+    line-height: 1.55;
+}
+#documenter#documenter .content pre > code,
+#documenter#documenter .content pre > code.hljs {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    font-size: 0.86rem;
+}
+#documenter#documenter .content pre > code.nohighlight {
+    color: var(--ccns-text);
+}
+#documenter#documenter .content a code {
+    color: inherit;
+}
+
+/* ---------- tables, images, rules ---------- */
+
+#documenter#documenter .content table {
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid var(--ccns-border);
+    border-radius: var(--ccns-radius);
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
+    font-size: 0.92rem;
+}
+#documenter#documenter .content table th {
+    background: var(--ccns-surface);
+    color: var(--ccns-heading);
+    font-weight: 600;
+    border-color: var(--ccns-border);
+}
+#documenter#documenter .content table td {
+    border-color: var(--ccns-border);
+}
+
+#documenter#documenter .content hr {
+    background: var(--ccns-border);
+    height: 1px;
+}
+#documenter#documenter .content blockquote {
+    border-left: 3px solid var(--ccns-border);
+    background: transparent;
+    color: var(--ccns-muted);
+}
+
+/* ---------- admonitions ---------- */
+
+#documenter#documenter .content .admonition {
+    --ccns-adm: var(--ccns-ocean);
+    background: color-mix(in srgb, var(--ccns-adm) 6%, var(--ccns-bg));
+    border: 1px solid color-mix(in srgb, var(--ccns-adm) 25%, transparent);
+    border-left: 3px solid var(--ccns-adm);
+    border-radius: var(--ccns-radius);
+    box-shadow: none;
+}
+#documenter#documenter .content .admonition.is-info { --ccns-adm: var(--ccns-note); }
+#documenter#documenter .content .admonition.is-success { --ccns-adm: var(--ccns-tip); }
+#documenter#documenter .content .admonition.is-warning { --ccns-adm: var(--ccns-warning); }
+#documenter#documenter .content .admonition.is-danger { --ccns-adm: var(--ccns-danger); }
+#documenter#documenter .content .admonition.is-compat { --ccns-adm: var(--ccns-compat); }
+#documenter#documenter .content .admonition > .admonition-header {
+    background: transparent;
+    color: var(--ccns-heading);
+    font-weight: 600;
+    padding-bottom: 0.2rem;
+}
+#documenter#documenter .content .admonition > .admonition-header::before {
+    color: var(--ccns-adm);
+}
+#documenter#documenter .content .admonition > .admonition-body {
+    background: transparent;
+    color: var(--ccns-text);
+    border: none;
+    padding-top: 0.3rem;
+}
+
+/* ---------- docstrings ---------- */
+
+#documenter#documenter .content details.docstring {
+    border: 1px solid var(--ccns-border);
+    border-radius: var(--ccns-radius);
+    box-shadow: none;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+}
+#documenter#documenter .content details.docstring > summary {
+    background: var(--ccns-surface);
+    border-bottom: 1px solid var(--ccns-border);
+    padding: 0.6rem 1rem;
+}
+#documenter#documenter .content details.docstring > summary .docstring-binding,
+#documenter#documenter .content details.docstring > summary .docstring-binding code {
+    color: var(--ccns-heading);
+    background: transparent;
+    font-weight: 600;
+    border-bottom: none;
+}
+#documenter#documenter .content details.docstring > summary .docstring-category {
+    color: var(--ccns-muted);
+    background: transparent;
+    padding: 0;
+    font-size: 0.85em;
+    font-weight: 400;
+}
+#documenter#documenter .content details.docstring > section {
+    background: var(--ccns-bg);
+}
+#documenter#documenter .content details.docstring > section > a.docs-sourcelink {
+    background: var(--ccns-surface);
+    color: var(--ccns-muted);
+    border-radius: var(--ccns-radius);
+    border: 1px solid var(--ccns-border);
+}
+
+/* ---------- footer ---------- */
+
+#documenter#documenter .docs-main .docs-footer {
+    border-top: 1px solid var(--ccns-border);
+    color: var(--ccns-muted);
+    font-size: 0.85rem;
+}
+#documenter#documenter .docs-main .docs-footer .docs-footer-prevpage,
+#documenter#documenter .docs-main .docs-footer .docs-footer-nextpage {
+    color: var(--ccns-link);
+    font-weight: 500;
+    border: 1px solid var(--ccns-border);
+    border-radius: var(--ccns-radius);
+    padding: 0.6rem 1rem;
+    transition: border-color 0.15s, background 0.15s;
+}
+#documenter#documenter .docs-main .docs-footer .docs-footer-prevpage:hover,
+#documenter#documenter .docs-main .docs-footer .docs-footer-nextpage:hover {
+    border-color: var(--ccns-muted);
+    background: transparent;
+}
+#documenter#documenter .docs-main .docs-footer .footer-message a {
+    color: var(--ccns-link);
+}
+
+/* ---------- home page ---------- */
+
+/* the hero replaces the plain title; the h1 stays in the page for search and the tab title */
+#documenter#documenter .content:has(> .ccns-hero) > h1:first-child {
+    display: none;
+}
+#documenter#documenter .content .ccns-hero {
+    margin: 1rem 0 2.25rem;
+    padding-bottom: 2rem;
+    border-bottom: 1px solid var(--ccns-border);
+}
+#documenter#documenter .content .ccns-hero-title {
+    margin: 0 0 0.4rem;
+    font-size: 2.5rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    color: var(--ccns-heading);
+}
+#documenter#documenter .content .ccns-hero-text {
+    margin: 0 0 0.6rem;
+    max-width: 44rem;
+    font-size: 1.15rem;
+    line-height: 1.55;
+    color: var(--ccns-muted);
+}
+#documenter#documenter .content .ccns-hero-links {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 500;
+}
+#documenter#documenter .content .ccns-hero-links a {
+    white-space: nowrap;
+}
+#documenter#documenter .content .ccns-hero-links a + a::before {
+    content: "·";
+    display: inline-block;
+    margin: 0 0.6rem;
+    color: var(--ccns-muted);
+}
+
+/* "Where to go next": the documentation as four columns, one per sidebar section.
+   No boxes: a thin rule in the section colour on top, then the links of that section. */
+#documenter#documenter .content .ccns-index {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2.5rem;
+    margin: 1.5rem 0 2.5rem;
+}
+#documenter#documenter .content .ccns-index-col {
+    --ccns-f: var(--ccns-ocean);
+    --ccns-f-ink: var(--ccns-link);
+    border-top: 2px solid var(--ccns-f);
+    padding-top: 0.75rem;
+}
+#documenter#documenter .content .ccns-index-col.is-guide { --ccns-f: var(--ccns-guide); --ccns-f-ink: var(--ccns-guide-ink); }
+#documenter#documenter .content .ccns-index-col.is-theory { --ccns-f: var(--ccns-theory); --ccns-f-ink: var(--ccns-theory-ink); }
+#documenter#documenter .content .ccns-index-col.is-hpc { --ccns-f: var(--ccns-hpc); --ccns-f-ink: var(--ccns-hpc-ink); }
+#documenter#documenter .content .ccns-index-col.is-ref { --ccns-f: var(--ccns-ref); --ccns-f-ink: var(--ccns-ref-ink); }
+#documenter#documenter .content .ccns-index-label {
+    margin: 0 0 0.7rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ccns-f-ink);
+}
+#documenter#documenter .content .ccns-index-col ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+#documenter#documenter .content .ccns-index-col li {
+    margin: 0 0 0.75rem;
+    padding: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--ccns-muted);
+}
+#documenter#documenter .content .ccns-index-col li::before {
+    content: none;
+}
+#documenter#documenter .content .ccns-index-col li a {
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--ccns-heading);
+}
+#documenter#documenter .content .ccns-index-col li a:hover {
+    color: var(--ccns-f-ink);
+    border-bottom-color: var(--ccns-f);
+}
+
+/* standalone images start at the left edge of the text column; wide plots fill the width */
+#documenter#documenter .content > p > img:only-child {
+    display: block;
+    margin: 0;
+}
+
+@media (max-width: 1300px) {
+    #documenter#documenter .content .ccns-index {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 2rem;
+    }
+}
+@media (max-width: 640px) {
+    #documenter#documenter .content .ccns-index {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    #documenter#documenter .content .ccns-hero {
+        margin-top: 0.5rem;
+        padding-bottom: 1.5rem;
+    }
+    #documenter#documenter .content .ccns-hero-title {
+        font-size: 1.75rem;
+    }
+    #documenter#documenter .content .ccns-hero-text {
+        font-size: 1.02rem;
+    }
+    #documenter#documenter .content h1 {
+        font-size: 1.9rem;
+    }
+}
