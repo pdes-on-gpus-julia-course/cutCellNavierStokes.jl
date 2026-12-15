@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "CutCellNavierStokes.jl: incompressible flow past bodies with cut cells on CPUs and GPUs"
+authors:
+  - family-names: Herfarth
+    given-names: Clemens
+  - family-names: Schrader
+    given-names: Henry
+version: 1.0.0
+date-released: 2026-12-16
+license: MIT
+repository-code: "https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl"
+url: "https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/"
