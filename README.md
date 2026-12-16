@@ -25,7 +25,20 @@
   </tr>
 </table>
 
-The same solver with three bodies. In each column, from top to bottom: velocity magnitude, vorticity and pressure.
+<table>
+  <tr>
+    <th>Array of cylinders</th>
+    <th>Two cylinders side by side</th>
+    <th>Nozzle</th>
+  </tr>
+  <tr>
+    <td><img alt="Flow through a staggered array of cylinders" src="results/navier_stokes_2d_array.gif"></td>
+    <td><img alt="Flow past two cylinders side by side" src="results/navier_stokes_2d_side_by_side.gif"></td>
+    <td><img alt="Flow through a nozzle" src="results/navier_stokes_2d_nozzle.gif"></td>
+  </tr>
+</table>
+
+The same solver with different bodies; several bodies and combined shapes take one line each (see the [2D gallery](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/examples/#gallery-2d)). In each column, from top to bottom: velocity magnitude, vorticity and pressure.
 
 ![Flow past a gear in 3D: streamtubes seeded on a slice](results/navier_stokes_3d_gear.gif)
 
@@ -43,6 +56,7 @@ using CutCellNavierStokes
 
 navier_stokes_2d(; outfile = "cylinder.mp4")          # default cylinder case, writes an animation
 navier_stokes_2d(; potential = rectangle(-5.0, 0.05, 1.0, 2.0))   # another body
+navier_stokes_2d(; potential = body_union(cylinder(-5.0, 1.25, 0.7), cylinder(-5.0, -1.15, 0.7)))   # two bodies
 navier_stokes_3d(; potential = ball(-5.0, 0.05, 0.05, 1.0))        # 3D, VTK frames in results/navier_stokes_3d
 ```
 
@@ -64,7 +78,7 @@ mpiexecjl -n 4 julia --project=. script.jl
 - [Backends and MPI](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/backends/): CPU threads, GPU, several processes
 - [Method](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/method/): equations and numerical scheme
 - [Onset of vortex shedding](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/shedding/): the critical Reynolds number of the cylinder wake, compared with the open-flow value of Williamson (1996)
-- [Examples](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/examples/): other bodies, 3D ball and gear, comparison with an exact solution
+- [Examples](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/examples/): a gallery of 2D bodies and constellations, the 3D bodies, comparison with an exact solution
 - [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/performance/): benchmarks of the 2D and the 3D solver on one Grace CPU (1 to 72 threads) and one GH200, weak and strong scaling on up to 16 GPUs, and a laptop for comparison
 - [Running on a cluster (daint)](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/daint/): setup, job scripts, making the 3D videos
 - [Development](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/development/): tests, formatting, building the documentation
