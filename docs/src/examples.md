@@ -2,9 +2,29 @@
 
 The 3D gear, Mike and TIE fighter are Julia ports of Shadertoy shaders from the [SDF explorer dataset](https://tovacinni.github.io/sdf-explorer/) (Takikawa et al., 2022); the originals are listed under [References](#References) at the end of this page.
 
-## Flow past different bodies
+## [2D gallery](@id gallery-2d)
 
-All three cases use the default channel (20 × 10, ``\eta = 10^{-3}``, 256 × 128 cells, 5000 time steps). Each body is centred at ``y = 0.05``, slightly off the centreline. A perfectly centred body would keep the flow symmetric for a long time; the small offset lets the vortex shedding start early.
+All 2D examples use the default channel (20 × 10, walls at the bottom and top, ``\eta = 10^{-3}``, 256 × 128 cells, 5000 time steps); only the keyword `potential` changes. Each animation shows, from top to bottom, the velocity magnitude, the vorticity and the pressure.
+
+| Example | Body | Built with |
+| :--- | :--- | :--- |
+| [Cylinder](@ref gallery-cylinder) | one cylinder | [`cylinder`](@ref) |
+| [Rectangle](@ref gallery-rectangle) | one rectangle | [`rectangle`](@ref) |
+| [Triangle](@ref gallery-triangle) | one triangle | [`triangle`](@ref) |
+| [Two cylinders in tandem](@ref gallery-tandem) | two cylinders behind each other | [`body_union`](@ref) |
+| [Two cylinders side by side](@ref gallery-side) | two cylinders next to each other | [`body_union`](@ref) |
+| [Array of cylinders](@ref gallery-array) | eight cylinders in staggered columns | [`body_union`](@ref) |
+| [Half-cylinder](@ref gallery-half) | a cylinder cut in half | [`body_intersection`](@ref) |
+| [Nozzle](@ref gallery-nozzle) | two blocks on the walls | [`body_union`](@ref) |
+| [Tilted ellipse](@ref gallery-ellipse) | an ellipse at 25° to the flow | a potential written by hand |
+
+Single bodies are centred at ``y = 0.05``, slightly off the centreline, and the other cases are slightly asymmetric as well. A perfectly symmetric setup would keep the flow symmetric for a long time; the small offset lets the vortex shedding start early.
+
+All animations come from [scripts/generate_videos_2d.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos_2d.jl); `julia --project=. scripts/generate_videos_2d.jl array` runs one of them. On a laptop with 8 threads a case takes 10 to 45 minutes.
+
+### [Cylinder](@id gallery-cylinder)
+
+The default case: a cylinder of radius 1.
 
 ```julia
 navier_stokes_2d(; potential = cylinder(-5.0, 0.05, 1.0))
@@ -12,11 +32,23 @@ navier_stokes_2d(; potential = cylinder(-5.0, 0.05, 1.0))
 
 ![Flow past a cylinder](assets/results/navier_stokes_2d.gif)
 
+Vortices of alternating sign detach from the top and the bottom of the cylinder and form a vortex street. [Onset of vortex shedding](@ref) looks at when this starts.
+
+### [Rectangle](@id gallery-rectangle)
+
+A rectangle 1 wide and 2 high, with its long side facing the flow.
+
 ```julia
 navier_stokes_2d(; potential = rectangle(-5.0, 0.05, 1.0, 2.0))
 ```
 
 ![Flow past a rectangle](assets/results/navier_stokes_2d_rectangle.gif)
+
+The flow separates at the two upstream corners, so the wake is wider than the body.
+
+### [Triangle](@id gallery-triangle)
+
+A triangle given by its three corners, with the tip pointing upstream.
 
 ```julia
 navier_stokes_2d(; potential = triangle(-6.0, 0.05, -4.0, 1.05, -4.0, -0.95))
@@ -24,7 +56,109 @@ navier_stokes_2d(; potential = triangle(-6.0, 0.05, -4.0, 1.05, -4.0, -0.95))
 
 ![Flow past a triangle](assets/results/navier_stokes_2d_triangle.gif)
 
-The script that produced them is [scripts/generate_videos_2d.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos_2d.jl).
+The flow follows the two inclined sides and separates at the corners of the flat back.
+
+### [Two cylinders in tandem](@id gallery-tandem)
+
+[`body_union`](@ref) joins any number of bodies into one potential. Here two cylinders of radius 0.7 sit behind each other, 4 apart.
+
+```julia
+navier_stokes_2d(;
+    potential = body_union(cylinder(-6.5, 0.05, 0.7), cylinder(-2.5, 0.05, 0.7)),
+)
+```
+
+![Flow past two cylinders in tandem](assets/results/navier_stokes_2d_tandem.gif)
+
+The rear cylinder sits in the wake of the front one: the shear layers of the first cylinder reach the second, and one common vortex street forms behind the pair.
+
+### [Two cylinders side by side](@id gallery-side)
+
+The same two cylinders next to each other, with a gap of 1 between them.
+
+```julia
+navier_stokes_2d(;
+    potential = body_union(cylinder(-5.0, 1.25, 0.7), cylinder(-5.0, -1.15, 0.7)),
+)
+```
+
+![Flow past two cylinders side by side](assets/results/navier_stokes_2d_side_by_side.gif)
+
+The flow squeezes through the gap as a jet, and the two wakes shed together and merge further downstream.
+
+### [Array of cylinders](@id gallery-array)
+
+Eight cylinders of radius 0.45 in three staggered columns, as in a bank of tubes. The generators are splatted into `body_union`.
+
+```julia
+navier_stokes_2d(;
+    potential = body_union(
+        (cylinder(-7.0, y, 0.45) for y in (-2.4, 0.05, 2.5))...,
+        (cylinder(-5.0, y, 0.45) for y in (-1.2, 1.3))...,
+        (cylinder(-3.0, y, 0.45) for y in (-2.4, 0.05, 2.5))...,
+    ),
+)
+```
+
+![Flow through a staggered array of cylinders](assets/results/navier_stokes_2d_array.gif)
+
+The flow weaves between the columns. Each cylinder has its own thin wake, and behind the last column they merge into one wide, irregular wake.
+
+### [Half-cylinder](@id gallery-half)
+
+[`body_intersection`](@ref) keeps what two bodies have in common. A cylinder of radius 1.2 and a rectangle that covers its upstream half give a half-cylinder with a flat back.
+
+```julia
+navier_stokes_2d(;
+    potential = body_intersection(
+        cylinder(-5.0, 0.05, 1.2),
+        rectangle(-6.2, 0.05, 2.4, 2.4),
+    ),
+)
+```
+
+![Flow past a half-cylinder](assets/results/navier_stokes_2d_half_cylinder.gif)
+
+The flow stays attached on the round front and separates at the two sharp edges of the back, which gives strong, regular shedding.
+
+### [Nozzle](@id gallery-nozzle)
+
+Bodies may touch the walls. Two blocks, one on each wall, leave an opening of 3 in a channel of height 10.
+
+```julia
+navier_stokes_2d(;
+    potential = body_union(
+        rectangle(-5.0, 3.3, 1.0, 3.5),
+        rectangle(-5.0, -3.2, 1.0, 3.5),
+    ),
+)
+```
+
+![Flow through a nozzle](assets/results/navier_stokes_2d_nozzle.gif)
+
+This is a flow through an opening instead of past a body: a jet leaves the nozzle, bends towards one wall, and slow vortices turn in the dead water behind the two blocks. Almost the whole pressure drop falls across the opening.
+
+### [Tilted ellipse](@id gallery-ellipse)
+
+`potential` can be any function `(x, y) -> phi` that is positive in the fluid and negative in the body. The predefined [`ellipse`](@ref) is aligned with the axes; five lines give one turned by an angle:
+
+```julia
+function tilted_ellipse(xi, yi, a, b, theta)
+    c, s = cos(theta), sin(theta)
+    function potential(x, y)
+        u = (x - xi) * c + (y - yi) * s
+        v = -(x - xi) * s + (y - yi) * c
+        return (u / a)^2 + (v / b)^2 - 1
+    end
+    return potential
+end
+
+navier_stokes_2d(; potential = tilted_ellipse(-5.0, 0.05, 1.5, 0.35, -deg2rad(25)))
+```
+
+![Flow past a tilted ellipse](assets/results/navier_stokes_2d_tilted_ellipse.gif)
+
+The ellipse is 0.7 thick, about 9 cells, and nowhere aligned with the grid; the cut cells follow its outline. The wake is asymmetric.
 
 ## Flow past a ball in 3D
 

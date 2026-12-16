@@ -107,12 +107,12 @@ The animations on the [Examples](@ref) page are GIFs made from the MP4 videos of
 
 | Animation | Simulation | Video |
 | :--- | :--- | :--- |
-| 2D cylinder, rectangle, triangle | `julia --project=. scripts/generate_videos_2d.jl` | written directly by the script |
+| all 2D examples | `julia --project=. scripts/generate_videos_2d.jl` (or with the names of some cases, e.g. `array nozzle`) | written directly by the script |
 | 3D ball | `sbatch scripts/sbatch_daint_videos_3d.sh ball` | `sbatch scripts/sbatch_daint_render_3d.sh ball`, then the `ffmpeg` command it prints |
 | 3D gear | `sbatch scripts/sbatch_daint_videos_3d.sh gear` | `sbatch scripts/sbatch_daint_render_3d.sh gear`, then the `ffmpeg` command it prints |
 | 3D TIE fighter | `sbatch scripts/sbatch_daint_videos_3d.sh tie` | `sbatch scripts/sbatch_daint_render_3d.sh tie`, then the `ffmpeg` command it prints |
 
-A video becomes a GIF 720 pixels wide with a palette computed from the video itself:
+A video becomes a GIF 720 pixels wide (the 2D ones 480 pixels, at 12 frames per second) with a palette computed from the video itself:
 
 ```
 ffmpeg -i results/navier_stokes_3d_gear.mp4 \
