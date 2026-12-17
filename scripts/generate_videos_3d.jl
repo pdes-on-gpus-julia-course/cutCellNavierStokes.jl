@@ -3,7 +3,7 @@
 #
 #     srun ... julia --project=. scripts/generate_videos_3d.jl [ball] [gear] [mike] [tie] [options]
 #
-# Runs on all MPI processes (on daint: scripts/sbatch_daint_videos_3d.sh, 16 GPUs) and writes
+# Runs on all MPI processes (on daint: scripts/sbatch_daint_videos_3d.sh, 8 GPUs) and writes
 # the ParaView frames of each case into its own directory. Without case names all cases are
 # run. The frames are rendered with the ParaView state scripts/paraview/vis_state.pvsm, on
 # daint by scripts/sbatch_daint_render_3d.sh, elsewhere by scripts/make_video_3d.sh.
@@ -14,10 +14,10 @@
 #
 # Options:
 #   --outroot=DIR   where the frames of the cases go, one directory per case. Default
-#                   $SCRATCH/cutcell_videos (a run writes about 170 GB), or results/videos_3d
+#                   $SCRATCH/cutcell_videos (a run writes about 85 GB), or results/videos_3d
 #                   without $SCRATCH.
-#   --nt=N          number of time steps (default 20000), e.g. --nt=50 to time a step
-#   --nvis=N        a frame every N steps (default 80: 250 frames, 25 s of video at 10 fps)
+#   --nt=N          number of time steps (default 10000), e.g. --nt=50 to time a step
+#   --nvis=N        a frame every N steps (default 80: 125 frames, 12.5 s of video at 10 fps)
 #   --grid=NXxNYxNZ number of cells (default 512x256x256); each must be divisible by the
 #                   process layout. Below about 128 × 64 × 64 the gear's disc (0.3 thick)
 #                   is thinner than a cell and does not show in the video, and neither do

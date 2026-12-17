@@ -59,6 +59,8 @@ Output:
 - `do_vis = true`: write the fields as VTK files for ParaView: pressure `P`, velocity `V`
   (in the cell centres) and the body potential `phi` (the body is its contour at 0).
 - `nvis = 100`: a frame is written every `nvis` time steps, and after the last step.
+- `vis_start = 1`: no frames before time step `vis_start`, e.g. to leave out the start of
+  the flow from rest. The last step is always written.
 - `outdir = "results/navier_stokes_3d"`: where the files are written. Open
   `navier_stokes_3d.pvd` in ParaView: it lists the frames with their times. Each frame is
   one `.pvtr` file with a directory holding a block per MPI process.
@@ -119,6 +121,7 @@ function navier_stokes_3d(;
     # output
     do_vis = true,
     nvis = 100,
+    vis_start = 1,
     outdir = joinpath("results", "navier_stokes_3d"),
     verbose = true,
 )
@@ -188,7 +191,7 @@ function navier_stokes_3d(;
 
             # output
             verbose && print_step(it, t, delta_t, F, grid)
-            if do_vis && (it % nvis == 0 || it == nt)
+            if do_vis && (it >= vis_start && it % nvis == 0 || it == nt)
                 record_frame!(out, F, grid, t)
             end
         end

@@ -27,7 +27,7 @@ end
 # with the device buffers of the plotted fields and of the global velocities they are
 # computed from (Vx_d, Vy_d, whose ghost values are not read and stay zero). Called by all
 # processes: the pressure is gathered
-@views function init_vis_2d(grid, F::Fields2D, potential)
+@views function init_vis_2d(grid, F::Fields2D, potential; vort_range = 10.0)
     _, _, P = gather_fields(F, grid)
     grid.me == 0 || return nothing
 
@@ -55,7 +55,7 @@ end
             yv[2:(end-1)],
             Array(vort_z);
             colormap = :vik,
-            colorrange = (-10, 10),
+            colorrange = (-vort_range, vort_range),
         ),
         heatmap!(ax[3], xc, yc, P; colormap = :roma),
     )

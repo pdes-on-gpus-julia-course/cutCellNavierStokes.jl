@@ -88,9 +88,9 @@ jid=$(sbatch --parsable scripts/sbatch_daint_videos_3d.sh gear)
 sbatch --dependency=afterok:$jid scripts/sbatch_daint_render_3d.sh gear
 ```
 
-Each job runs one case of [scripts/generate_videos_3d.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos_3d.jl) on 8 GPUs (2 nodes): 512 × 256 × 256 cells and 20000 time steps, with a frame every 80 steps. The bodies are the default ball, a gear (`gear(-5.0, 0.05, 0.05, 1.25; axis = :x)`, teeth and holes facing the flow), Mike Wazowski from Monsters Inc. and a TIE fighter (`tie`). The saved paraview state fits all cases. The level-set functions of the gear, Mike and the TIE fighter are ports of Shadertoy shaders from [the SDF explorer dataset](https://tovacinni.github.io/sdf-explorer/), listed under [References](@ref references-shapes). A frame of this grid takes about 670 MB, so the 250 frames of a case go to `$SCRATCH/cutcell_videos/<case>`. Time the steps first with a short job, e.g. `sbatch scripts/sbatch_daint_videos_3d.sh ball --nt=50`, to check that 20000 steps fit into the 24 h of the job.
+Each job runs one case of [scripts/generate_videos_3d.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos_3d.jl) on 8 GPUs (2 nodes): 512 × 256 × 256 cells and 10000 time steps, with a frame every 80 steps. The cases are `ball`, `gear`, `mike` and `tie` (see [Examples](@ref)). A frame of this grid takes about 670 MB, so the 125 frames of a case go to `$SCRATCH/cutcell_videos/<case>`. Time the steps first with a short job, e.g. `sbatch scripts/sbatch_daint_videos_3d.sh ball --nt=50`, to check that 10000 steps fit into the 24 h of the job.
 
-The second job starts once the simulation has finished. This renders every frame of a 3D run with ParaView's `pvbatch`. The paraview state is loaded from `scripts/paraview/vis_state.pvsm`, and sets the object contour, the starting point of the streamtubes, the color range and the camera settings. Since the seed line of the streamlines is set, different domains or different objects might require using a different saved paraview state for a good visualization. 
+The second job starts once the simulation has finished and renders every frame with ParaView's `pvbatch`. The ParaView state `scripts/paraview/vis_state.pvsm` fixes the body contour, the seed line of the streamtubes, the colour range and the camera. It fits a body of about unit size at ``x = -5`` in the default duct; another domain or body may need its own state.
 
 The script lists further options (grid, number of steps, frame interval, output directory). With `--small` it runs a 64 × 32 × 32 grid for 40 steps, a quick local check of the whole pipeline wherever ParaView and ffmpeg are installed (the gear's disc is then thinner than a cell and does not show):
 
@@ -110,9 +110,10 @@ The animations on the [Examples](@ref) page are GIFs made from the MP4 videos of
 | all 2D examples | `julia --project=. scripts/generate_videos_2d.jl` (or with the names of some cases, e.g. `array nozzle`) | written directly by the script |
 | 3D ball | `sbatch scripts/sbatch_daint_videos_3d.sh ball` | `sbatch scripts/sbatch_daint_render_3d.sh ball`, then the `ffmpeg` command it prints |
 | 3D gear | `sbatch scripts/sbatch_daint_videos_3d.sh gear` | `sbatch scripts/sbatch_daint_render_3d.sh gear`, then the `ffmpeg` command it prints |
+| 3D Mike | `sbatch scripts/sbatch_daint_videos_3d.sh mike` | `sbatch scripts/sbatch_daint_render_3d.sh mike`, then the `ffmpeg` command it prints |
 | 3D TIE fighter | `sbatch scripts/sbatch_daint_videos_3d.sh tie` | `sbatch scripts/sbatch_daint_render_3d.sh tie`, then the `ffmpeg` command it prints |
 
-A video becomes a GIF 720 pixels wide (the 2D ones 480 pixels, at 12 frames per second) with a palette computed from the video itself:
+A video becomes a GIF 720 pixels wide with a palette computed from the video itself (the 2D ones are 480 pixels wide, at 8 frames per second and with 128 colours, to keep them small):
 
 ```
 ffmpeg -i results/navier_stokes_3d_gear.mp4 \
@@ -120,7 +121,7 @@ ffmpeg -i results/navier_stokes_3d_gear.mp4 \
     results/navier_stokes_3d_gear.gif
 ```
 
-The GIFs in `results/` are committed and copied into the documentation by `docs/make.jl`; the MP4 videos are not committed.
+The GIFs in `results/` are committed and copied into the documentation by `docs/make.jl`; of the MP4 videos only that of the default cylinder case, `results/navier_stokes_2d.mp4`, is committed.
 
 ## Profiling with Nsight Systems
 

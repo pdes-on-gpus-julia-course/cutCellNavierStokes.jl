@@ -22,6 +22,16 @@ For a cylinder in open flow the wake starts to shed vortices at a critical Reyno
 
 - C. H. K. Williamson (1996). Vortex dynamics in the cylinder wake. *Annual Review of Fluid Mechanics* 28, 477–539. [doi:10.1146/annurev.fl.28.010196.002401](https://doi.org/10.1146/annurev.fl.28.010196.002401)
 
+## [Flow checks](@id references-flow-checks)
+
+[Flow checks](@ref) compares four flows with known behaviour: the wake of a cylinder close to a wall, two cylinders behind each other, the jet behind a symmetric nozzle and the slow flow through a porous medium.
+
+- P. W. Bearman, M. M. Zdravkovich (1978). Flow around a circular cylinder near a plane boundary. *Journal of Fluid Mechanics* 89, 33–47. [doi:10.1017/S002211207800244X](https://doi.org/10.1017/S002211207800244X). Vortex shedding stops when the cylinder comes close to the wall.
+- M. M. Zdravkovich (1987). The effects of interference between circular cylinders in cross flow. *Journal of Fluids and Structures* 1, 239–261. [doi:10.1016/S0889-9746(87)90355-0](https://doi.org/10.1016/S0889-9746(87)90355-0). Flow regimes of two cylinders in tandem, side by side and staggered.
+- D. Sumner (2010). Two circular cylinders in cross-flow: A review. *Journal of Fluids and Structures* 26, 849–899. [doi:10.1016/j.jfluidstructs.2010.07.001](https://doi.org/10.1016/j.jfluidstructs.2010.07.001). Review of the same configurations, including results at low Reynolds numbers.
+- R. M. Fearn, T. Mullin, K. A. Cliffe (1990). Nonlinear flow phenomena in a symmetric sudden expansion. *Journal of Fluid Mechanics* 211, 595–608. [doi:10.1017/S0022112090001707](https://doi.org/10.1017/S0022112090001707). The jet in a symmetric channel leaves the axis above a critical Reynolds number.
+- S. Whitaker (1996). The Forchheimer equation: A theoretical development. *Transport in Porous Media* 25, 27–61. [doi:10.1007/BF00141261](https://doi.org/10.1007/BF00141261). Darcy's law and its correction at higher Reynolds numbers.
+
 ## [Body shapes](@id references-shapes)
 
 The 3D bodies [`gear`](@ref), [`monster`](@ref) and [`tie_fighter`](@ref) are Julia ports of signed distance functions written as Shadertoy shaders. They were ported from the GLSL versions in the SDF explorer dataset:

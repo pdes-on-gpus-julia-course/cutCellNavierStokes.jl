@@ -38,7 +38,7 @@
   </tr>
 </table>
 
-The same solver with different bodies; several bodies and combined shapes take one line each (see the [2D gallery](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/examples/#gallery-2d)). In each column, from top to bottom: velocity magnitude, vorticity and pressure.
+The same solver with different bodies; several bodies and combined shapes take one line each (see the [2D gallery](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/examples/#gallery-2d)). In each column, from top to bottom: velocity magnitude, vorticity and pressure. The cylinder, rectangle, triangle and the two cylinders side by side show the fully developed vortex street at a Reynolds number of about 200; the array and the nozzle show the flow starting from rest.
 
 ![Flow past a gear in 3D: streamtubes seeded on a slice](results/navier_stokes_3d_gear.gif)
 
@@ -78,6 +78,7 @@ mpiexecjl -n 4 julia --project=. script.jl
 - [Backends and MPI](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/backends/): CPU threads, GPU, several processes
 - [Method](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/method/): equations and numerical scheme
 - [Onset of vortex shedding](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/shedding/): the critical Reynolds number of the cylinder wake, compared with the open-flow value of Williamson (1996)
+- [Flow checks](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/flow_checks/): four known flow effects, from a cylinder near a wall to Darcy's law in a porous medium
 - [Examples](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/examples/): a gallery of 2D bodies and constellations, the 3D bodies, comparison with an exact solution
 - [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/performance/): benchmarks of the 2D and the 3D solver on one Grace CPU (1 to 72 threads) and one GH200, weak and strong scaling on up to 16 GPUs, and a laptop for comparison
 - [Running on a cluster (daint)](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/daint/): setup, job scripts, making the 3D videos
@@ -111,6 +112,14 @@ Numerical method:
 Onset of vortex shedding:
 
 - C. H. K. Williamson (1996). Vortex dynamics in the cylinder wake. *Annual Review of Fluid Mechanics* 28, 477–539. [doi:10.1146/annurev.fl.28.010196.002401](https://doi.org/10.1146/annurev.fl.28.010196.002401). Critical Reynolds number of a cylinder in open flow.
+
+Flow checks:
+
+- P. W. Bearman, M. M. Zdravkovich (1978). Flow around a circular cylinder near a plane boundary. *Journal of Fluid Mechanics* 89, 33–47. [doi:10.1017/S002211207800244X](https://doi.org/10.1017/S002211207800244X). Cylinder near a wall.
+- M. M. Zdravkovich (1987). The effects of interference between circular cylinders in cross flow. *Journal of Fluids and Structures* 1, 239–261. [doi:10.1016/S0889-9746(87)90355-0](https://doi.org/10.1016/S0889-9746(87)90355-0). Cylinders in tandem.
+- D. Sumner (2010). Two circular cylinders in cross-flow: A review. *Journal of Fluids and Structures* 26, 849–899. [doi:10.1016/j.jfluidstructs.2010.07.001](https://doi.org/10.1016/j.jfluidstructs.2010.07.001). Review of two cylinders, including low Reynolds numbers.
+- R. M. Fearn, T. Mullin, K. A. Cliffe (1990). Nonlinear flow phenomena in a symmetric sudden expansion. *Journal of Fluid Mechanics* 211, 595–608. [doi:10.1017/S0022112090001707](https://doi.org/10.1017/S0022112090001707). Symmetry breaking of a jet.
+- S. Whitaker (1996). The Forchheimer equation: A theoretical development. *Transport in Porous Media* 25, 27–61. [doi:10.1007/BF00141261](https://doi.org/10.1007/BF00141261). Darcy's law and its correction.
 
 Body shapes (`gear`, `monster` and `tie_fighter` in `src/potentials_3d.jl`):
 

@@ -69,9 +69,7 @@ The pages are written to `docs/build`; open `docs/build/index.html` in a browser
 
 The pages are Markdown files in `docs/src`. The images come from `results/` and are copied in by `docs/make.jl`, so a new plot or animation only has to be added there.
 
-On GitHub, every push to `main` rebuilds and publishes the documentation. A pull request from a branch of this repository gets a preview under `previews/PR<number>/`; pull requests from forks are built but not published.
-
-The built pages are pushed to the `gh-pages` branch. For the site to appear, GitHub Pages has to be switched on once in the repository settings (Settings → Pages → Deploy from a branch → `gh-pages`, `/ (root)`).
+On GitHub, every push to `main` rebuilds the documentation and pushes it to the `gh-pages` branch, from which GitHub Pages serves it. A pull request from a branch of this repository gets a preview under `previews/PR<number>/`; pull requests from forks are built but not published.
 
 ## Visual identity
 
