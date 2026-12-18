@@ -64,6 +64,7 @@ navier_stokes_3d(; nt = 1000)
 
 - [Method](method.md): the equations and the numerical scheme
 - [Onset of vortex shedding](shedding.md): the Reynolds number at which the wake starts to oscillate
+- [Flow checks](flow_checks.md): a cylinder near a wall, two cylinders in tandem, a jet that leaves the axis and flow through a porous medium
 
 ```@raw html
 </div>

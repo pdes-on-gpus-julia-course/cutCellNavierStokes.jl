@@ -1,12 +1,6 @@
 # [3D solver](@id performance-3d)
 
-The 3D solver has the same optimisations and switches as the 2D solver, and we measure it in the same way (see [How we measure](@ref performance-methodology)), with
-
-```math
-A_\mathrm{eff} = 8 \cdot n_x n_y n_z \cdot 8~\mathrm{B}:
-```
-
-the pressure and the search direction are read and written, the right-hand side and the three face-fraction arrays are only read. ``T_\mathrm{peak}`` is the memory copy of the 2D runs (3306 GB/s on the GH200, 532 GB/s on the Grace CPU), since it does not depend on the solver. The 3D grids are ``n_x \times n_x/2 \times n_x/2`` and cubes; 256 × 256 × 256 has as many cells as 4096 × 4096 in 2D.
+The 3D solver has the same optimisations and switches as the 2D solver, and we measure it in the same way (see [How we measure](@ref performance-methodology)), with ``A_\mathrm{eff} = 8 \cdot n_x n_y n_z \cdot 8~\mathrm{B}``: one more face-fraction array than in 2D. ``T_\mathrm{peak}`` is the memory copy of the 2D runs (3306 GB/s on the GH200, 532 GB/s on the Grace CPU), since it does not depend on the solver. The 3D grids are ``n_x \times n_x/2 \times n_x/2`` and cubes; 256 × 256 × 256 has as many cells as 4096 × 4096 in 2D.
 
 ## Results in brief
 

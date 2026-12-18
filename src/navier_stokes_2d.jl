@@ -59,6 +59,9 @@ Parallelisation:
 Output:
 - `do_vis = true`: record an animation of velocity magnitude, vorticity and pressure.
 - `nvis = 20`: a frame is recorded every `nvis` time steps.
+- `vis_start = 1`: no frames before time step `vis_start`, e.g. to leave out the start of
+  the flow from rest. The last step is always recorded.
+- `vort_range = 10.0`: the colour scale of the vorticity panel spans `±vort_range`.
 - `outfile = "results/navier_stokes_2d.mp4"`: where the animation is written.
 - `verbose = true`: print one line per time step.
 - `probes = ()`: points `(x, y)` at which the velocity is recorded after every time step,
@@ -109,6 +112,8 @@ function navier_stokes_2d(;
     ny = 128,
     nt = 5000,
     nvis = 20,
+    vis_start = 1,
+    vort_range = 10.0,
     eps_tol = 1e-6,
     niter = 50nx,
     nchck = 1nx,
@@ -147,7 +152,7 @@ function navier_stokes_2d(;
         halo = halo_buffers_2d(grid, direct_halo)
 
         # optional output: animation frames and probe history
-        vis = do_vis ? init_vis_2d(grid, F, potential) : nothing
+        vis = do_vis ? init_vis_2d(grid, F, potential; vort_range) : nothing
         hist = isempty(probes) ? nothing : init_history_2d(probes, grid, nt)
 
         beta = 0.8  # acceleration of the pressure iterations, adapted by solve_pressure!
@@ -196,7 +201,7 @@ function navier_stokes_2d(;
             # output
             hist === nothing || record_history_2d!(hist, it, t, F, ops, grid)
             verbose && print_step(it, t, delta_t, F, grid)
-            if do_vis && (it % nvis == 0 || it == nt)
+            if do_vis && (it >= vis_start && it % nvis == 0 || it == nt)
                 record_frame!(vis, F, grid)
             end
         end

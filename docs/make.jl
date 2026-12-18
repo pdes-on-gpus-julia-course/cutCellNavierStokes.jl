@@ -44,7 +44,11 @@ makedocs(;
             "Examples" => "examples.md",
             "Backends and MPI" => "backends.md",
         ],
-        "Theory" => ["Method" => "method.md", "Onset of vortex shedding" => "shedding.md"],
+        "Theory" => [
+            "Method" => "method.md",
+            "Onset of vortex shedding" => "shedding.md",
+            "Flow checks" => "flow_checks.md",
+        ],
         "HPC" => [
             "Performance" => [
                 "Overview" => "performance/index.md",
