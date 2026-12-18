@@ -141,6 +141,6 @@ Clemens Herfarth and Henry Schrader, for the ETH Zurich course *Solving partial 
 
 ## Use of AI tools
 
-AI tools were used for the documentation, the scripts, the tests, the benchmarking, for commenting the source code, for porting the level-set functions from the SDF dataset to Julia and for small refactors of the source code. AI tools were used as a tutor when writing the source code and for debugging.
+AI tools were used for the documentation, the scripts, the tests, the benchmarking, for commenting the source code, for porting the level-set functions from the SDF dataset to Julia and for small refactors of the source code. In addition AI tools were used as a tutor when writing the source code and for longer debugging.
 
 ![Footer](https://capsule-render.vercel.app/api?type=venom&color=0:2ec4b6,50:00b4d8,100:0077b6&height=120&section=footer)
