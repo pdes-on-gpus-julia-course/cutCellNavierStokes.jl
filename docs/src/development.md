@@ -17,7 +17,7 @@
 | `src/parallel.jl` | domain decomposition, global reductions, gathering the fields |
 | `src/backend.jl` | backend selection and kernel launch |
 
-Functions specific to one dimension carry the suffix `_2d` or `_3d`; the stages of the time step have the same name in both and dispatch on `Fields2D` or `Fields3D`.
+Dimension-specific functions end in `_2d` or `_3d`; the time-step stages share names and dispatch on `Fields2D` or `Fields3D`.
 
 ## Tests
 
@@ -25,15 +25,13 @@ Functions specific to one dimension carry the suffix `_2d` or `_3d`; the stages 
 using Pkg; Pkg.test()
 ```
 
-The suite runs small cases on the selected backend. Every solve ends with full garbage collections (ImplicitGlobalGrid frees its halo buffers), which cost more than the small cases themselves; with parallel garbage collection the suite takes about five minutes on a CPU, half of it in the MPI test on four processes, and more than twice as long without:
+The suite runs small cases on the selected backend. Each solve ends with full garbage collections (ImplicitGlobalGrid frees its halo buffers), which dominate the run time. With parallel GC it takes about five minutes on a CPU, half of it in the four-process MPI test; without, more than twice as long:
 
 ```
 JULIA_NUM_GC_THREADS=4 julia --project=. -e 'using Pkg; Pkg.test()'
 ```
 
-GitHub Actions runs it this way with the Threads backend on every push and pull request.
-
-`Pkg.test` starts Julia with `--check-bounds=yes`, which overrides the `@inbounds` in the kernels. An out-of-bounds index in a kernel therefore fails the tests instead of silently corrupting memory.
+GitHub Actions runs it this way with the Threads backend on every push and pull request. `Pkg.test` uses `--check-bounds=yes`, so an out-of-bounds index in a kernel fails the tests instead of corrupting memory.
 
 What is tested:
 
@@ -44,15 +42,15 @@ What is tested:
 - **Poiseuille flow.** The start-up `Vx = f t` on the centreline, and the analytical steady state.
 - **Flow past a cylinder.** Mass conservation in every cell, zero velocity on walls and covered faces, the same flow rate through every cross-section, and mirror symmetry for a centred cylinder.
 - **Stored reference.** The fields of a fixed case must match a previous run.
-- **Kernels against broadcasting.** The kernel solver must reproduce the original broadcasting solver, also for bodies touching the boundaries and for odd and tiny grids (down to 2 × 1). On the CPU the fields must agree exactly, on a GPU to a relative 10⁻¹⁰.
-- **3D solver.** The same checks for [`navier_stokes_3d`](@ref): sizes of the returned arrays, the sign of `ball` and `gear` for every axis, the shape and symmetry of `monster` and `tie_fighter`, face fractions of the area, the fluid at rest, the start-up and steady state of duct flow, mass conservation and closed faces around a ball, mirror symmetry for a centred ball, symmetry under the exchange of y and z for a cube, a gear with each axis, the cell-centred output velocity and the VTK files written, the fields of three stored reference cases (`test/reference/3d`), and the same bits with every performance switch.
-- **MPI.** On four processes, with the layouts 2 × 2, 4 × 1 and 1 × 4 and bodies crossing the process boundaries, the gathered fields must match the serial run to a relative 10⁻¹⁰. In 3D the three reference cases must match their stored fields to the same accuracy on layouts that together split every direction in two and in four (see `LAYOUTS_3D` in `test/test_mpi.jl`).
+- **Kernels against broadcasting.** The kernels must reproduce the original broadcasting solver, also for bodies touching the boundaries and grids down to 2 × 1: exactly on the CPU, to a relative 10⁻¹⁰ on a GPU.
+- **3D solver.** The same checks for [`navier_stokes_3d`](@ref), plus the sign and symmetry of the 3D bodies for every axis, y–z symmetry for a cube, the VTK output, three stored reference cases (`test/reference/3d`) and identical bits with every performance switch.
+- **MPI.** On four processes (layouts 2 × 2, 4 × 1, 1 × 4, bodies crossing the boundaries) the gathered fields must match the serial run to a relative 10⁻¹⁰. In 3D the reference cases must match to the same accuracy on layouts splitting every direction in two and in four (`LAYOUTS_3D` in `test/test_mpi.jl`).
 
-On a GPU and under MPI, sums are added up in a different order, and a GPU may fuse a multiplication and an addition into one operation. The results then agree to rounding and not bit for bit.
+On a GPU and under MPI, sums are taken in a different order and a GPU may fuse multiply–add, so results agree to rounding, not bit for bit.
 
 ## Formatting
 
-The code is formatted with [JuliaFormatter](https://github.com/domluna/JuliaFormatter.jl) in its default style, and a GitHub Actions job checks this. Format before committing:
+The code uses [JuliaFormatter](https://github.com/domluna/JuliaFormatter.jl)'s default style, checked by GitHub Actions. Format before committing:
 
 ```julia
 using JuliaFormatter; format(".")
@@ -65,12 +63,10 @@ julia --project=docs -e 'using Pkg; Pkg.instantiate()'
 julia --project=docs docs/make.jl
 ```
 
-The pages are written to `docs/build`; open `docs/build/index.html` in a browser. The build runs the code on the [Examples](@ref) page, which takes a minute or two.
+Open `docs/build/index.html` afterwards. The build runs the code on the [Examples](@ref) page, which takes a minute or two. Images come from `results/` and are copied in by `docs/make.jl`.
 
-The pages are Markdown files in `docs/src`. The images come from `results/` and are copied in by `docs/make.jl`, so a new plot or animation only has to be added there.
-
-On GitHub, every push to `main` rebuilds the documentation and pushes it to the `gh-pages` branch, from which GitHub Pages serves it. A pull request from a branch of this repository gets a preview under `previews/PR<number>/`; pull requests from forks are built but not published.
+Every push to `main` deploys to the `gh-pages` branch. Pull requests from this repository get a preview under `previews/PR<number>/`; those from forks are built but not published.
 
 ## Visual identity
 
-The pages use the colours of the README banner. The styling is in `docs/src/assets/brand.css`, the logo in `docs/src/assets/logo.svg` (also used as the favicon). Each sidebar section has its own colour, matched by the position of the section in `pages` in `docs/make.jl`, so a new section also needs a line in `brand.css`.
+The colours follow the README banner. Styling is in `docs/src/assets/brand.css`, the logo (and favicon) in `docs/src/assets/logo.svg`. Sidebar section colours are matched by position in `pages` in `docs/make.jl`, so a new section needs a line in `brand.css`.

@@ -1,8 +1,8 @@
-# ghost values of the velocities: zero gradient at the inlet and outlet, no slip (mirrored
-# Vx) at the walls; the Vy ghost rows beyond the walls are not used and stay zero.
-# The inlet/outlet ghosts are set first, then the wall ghosts of Vx, corners included.
-# Each side is set only if this process owns it (flags `inlet`, `outlet`, `bottom`, `top`);
-# the ghost values on the process boundaries come from update_halo!
+# Ghost values of the velocities, set only on the sides this process owns (flags `inlet`,
+# `outlet`, `bottom`, `top`). Ghosts on process boundaries come from update_halo!.
+# - Inlet and outlet: zero gradient. These are set first.
+# - Walls: no slip, by mirroring Vx, corners included. The Vy ghost rows beyond the walls
+#   are unused and stay zero.
 @parallel_indices (iy) function set_ghosts_inlet_outlet_2d!(Vx, Vy, inlet, outlet)
     @inbounds begin
         if inlet
@@ -49,9 +49,8 @@ function set_ghost_cells_2d!(Vx, Vy, grid)
     return
 end
 
-# ghost values of the pressure: Dirichlet Pin and Pout on the inlet and outlet faces,
-# zero gradient at the walls (no effect on the result: the wall faces have omega_y = 0);
-# only on the sides of the domain owned by this process
+# ghost values of the pressure on the sides this process owns: Pin and Pout at the inlet and
+# outlet, zero gradient at the walls (which has no effect, since omega_y = 0 there)
 @parallel_indices (iy) function set_pressure_ghosts_inlet_outlet_2d!(
     P,
     Pin,
@@ -103,14 +102,13 @@ function set_pressure_ghosts_2d!(P, Pin, Pout, grid)
     return
 end
 
-# Kernels of the time step, one per broadcast statement of the broadcasting version in
-# test/broadcast_reference_2d.jl, with the same arithmetic (the velocity correction and its
-# mask share one kernel per component). Index (ix, iy) runs over the updated values; the
-# inner values of P, Vx and Vy are at offset +1 in both directions (ghost layer). The kernels
-# updating Vy (and Vxy) are indexed by the local y-face (ix, iy), iy = 1:ny+1, and launched
-# over the faces that are not on a domain wall (see vy_face_range); they are not launched
-# when that range is empty (ny = 1 on one process), which the CUDA launch configuration of
-# ParallelStencil does not handle.
+# Kernels of the time step, one per broadcast statement of test/broadcast_reference_2d.jl
+# and with the same arithmetic. The velocity correction and its mask share one kernel.
+# - Index (ix, iy) runs over the updated values. Because of the ghost layer, the inner
+#   values of P, Vx and Vy sit at offset +1.
+# - The Vy kernels are indexed by the local y-face (iy = 1:ny+1) and skip faces on a wall
+#   (see vy_face_range). With ny = 1 on one process that range is empty and the kernels are
+#   not launched, since ParallelStencil's CUDA launch cannot handle an empty range.
 
 # explicit Euler step of the viscous term, into the second buffers
 @parallel_indices (ix, iy) function viscous_step_x_2d!(Vx2, Vx, delta_t, eta, dx, dy)

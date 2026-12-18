@@ -38,11 +38,11 @@
   </tr>
 </table>
 
-The same solver with different bodies; several bodies and combined shapes take one line each (see the [2D gallery](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/examples/#gallery-2d)). In each column, from top to bottom: velocity magnitude, vorticity and pressure. The cylinder, rectangle, triangle and the two cylinders side by side show the fully developed vortex street at a Reynolds number of about 200; the array and the nozzle show the flow starting from rest.
+Top to bottom: velocity magnitude, vorticity, pressure. The array and the nozzle show the start from rest, the others the developed wake at a Reynolds number of about 200. More in the [2D gallery](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/examples/#gallery-2d).
 
 ![Flow past a gear in 3D: streamtubes seeded on a slice](results/navier_stokes_3d_gear.gif)
 
-The fluid starts at rest and is driven by a pressure drop between inlet and outlet. Time stepping uses Chorin's projection method (Chorin, 1968), and the pressure equation is solved with the accelerated pseudo-transient method (Räss et al., 2022). Bodies are described by a function `potential(x, y)` (or `potential(x, y, z)` in 3D) that is positive in the fluid, and are represented on a regular staggered grid with the variational cut-cell approach of Batty et al. (2007). The gear, Mike and TIE fighter bodies are Julia ports of Shadertoy shaders from the SDF explorer dataset (Takikawa et al., 2022). In 3D the solver writes VTK files for ParaView; the gear above is a multi-GPU run on daint.
+A pressure drop drives the flow. Each time step uses Chorin's projection method (Chorin, 1968) with an accelerated pseudo-transient pressure solver (Räss et al., 2022). A body is a function `potential(x, y)` (or `potential(x, y, z)`) that is positive in the fluid, handled with the variational cut cells of Batty et al. (2007) on a staggered grid. The gear above is a multi-GPU run on daint, rendered from the VTK output in ParaView.
 
 **[Read the documentation](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/)**
 
@@ -77,17 +77,17 @@ mpiexecjl -n 4 julia --project=. script.jl
 - [Usage](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/usage/): keywords, returned fields, defining bodies
 - [Backends and MPI](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/backends/): CPU threads, GPU, several processes
 - [Method](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/method/): equations and numerical scheme
-- [Onset of vortex shedding](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/shedding/): the critical Reynolds number of the cylinder wake, compared with the open-flow value of Williamson (1996)
-- [Flow checks](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/flow_checks/): four known flow effects, from a cylinder near a wall to Darcy's law in a porous medium
-- [Examples](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/examples/): a gallery of 2D bodies and constellations, the 3D bodies, comparison with an exact solution
-- [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/performance/): benchmarks of the 2D and the 3D solver on one Grace CPU (1 to 72 threads) and one GH200, weak and strong scaling on up to 16 GPUs, and a laptop for comparison
+- [Onset of vortex shedding](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/shedding/): critical Reynolds number of the cylinder wake
+- [Flow checks](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/flow_checks/): four known flow effects, from a wall-bounded cylinder to Darcy's law
+- [Examples](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/examples/): 2D and 3D gallery, comparison with an exact solution
+- [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/performance/): 2D and 3D benchmarks on Grace CPU, GH200 and up to 16 GPUs
 - [Running on a cluster (daint)](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/daint/): setup, job scripts, making the 3D videos
 - [Development](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/development/): tests, formatting, building the documentation
-- [References](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/references/): all sources, with what each is used for
+- [References](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/references/): all sources
 
 ## Performance in brief
 
-Measured on CSCS daint (GH200 nodes) with the solver's own timer, for one pressure iteration:
+On CSCS daint (GH200 nodes), per pressure iteration:
 
 | | Result |
 | :--- | :--- |
@@ -99,7 +99,7 @@ Measured on CSCS daint (GH200 nodes) with the solver's own timer, for one pressu
 | 3D: weak scaling, 16 GH200, 256 × 256 × 256 each | efficiency 0.92 |
 | 3D: strong scaling, 512 × 256 × 256 on 16 GH200 | speedup 9.3, efficiency 0.58 |
 
-`scripts/benchmark_daint.sh` runs all benchmarks on daint with one command. The [performance pages](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/performance/) explain the method and show all results, including what each optimisation of the solver is worth.
+`scripts/benchmark_daint.sh` runs them all; details on the [performance pages](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/performance/).
 
 ## References
 

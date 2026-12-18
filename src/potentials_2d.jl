@@ -1,15 +1,7 @@
-# Potentials (level-set functions) describing rigid bodies immersed in the fluid.
-#
-# A potential is any function `phi(x, y)` with the sign convention
-#
-# - `phi(x, y) > 0`: fluid,
-# - `phi(x, y) <= 0`: solid (the body, including its boundary `phi = 0`).
-#
-# Only the sign of `phi` is used to compute the cut-cell face fractions, so `phi` does not
-# have to be a distance function. Bodies are combined with [`body_union`](@ref),
-# [`body_intersection`](@ref) and [`complement`](@ref); these and [`no_body`](@ref) take any
-# number of coordinates, so that they serve the 3D potentials `phi(x, y, z)` of
-# potentials_3d.jl as well.
+# Potentials (level-set functions) of rigid bodies: `phi(x, y) > 0` in the fluid,
+# `phi <= 0` in the solid. Only the sign is used, so `phi` need not be a distance.
+# `body_union`, `body_intersection`, `complement` and `no_body` take any number of
+# coordinates and work for the 3D potentials as well.
 
 """
     cylinder(xi, yi, ri)

@@ -1,25 +1,14 @@
-# Evaluates the runs of the vortex-shedding study (docs/src/shedding.md), written by
+# Evaluates the runs of the vortex-shedding study (docs/src/shedding.md) written by
 # scripts/shedding_onset.jl:
 #
 #     julia --project=. scripts/plot_shedding_onset.jl [FILE...]
 #
-# Without arguments all files in docs/shedding are read. For every run the script takes the
-# cross-stream velocity at the second probe and computes
-#
-# - the amplitude A(t) of its oscillation: half the range of the signal in windows of
-#   WINDOW time units, after removing a straight line fitted in each window;
-# - the growth rate sigma: slope of log A over the windows after T_SETTLED, when the mean
-#   flow no longer changes, in which A_MIN < A < A_MAX (above the noise left by the
-#   tolerance of the pressure solver, below the saturated oscillation). Runs without at
-#   least four such windows get no growth rate: their wake is steady or already shedding;
-# - the Reynolds number Re = U D / eta with the mean velocity U = Q / ly, averaged over the
-#   same windows (over the last windows if there is no fit);
-# - for runs that shed at the end, the amplitude and the Strouhal number St = D / (T U)
-#   with the period T, over the last T_END time units.
-#
-# The critical Reynolds number of a resolution is where sigma changes sign, interpolated
-# linearly between the two runs next to it. The table is printed, and the figures
-# shedding_probe.png and shedding_onset.png are written to results/.
+# Without arguments all files in docs/shedding are read. From the cross-stream velocity at
+# the second probe: the amplitude A in windows of WINDOW time units (detrended half range);
+# the growth rate sigma, the slope of log A over the windows after T_SETTLED with
+# A_MIN < A < A_MAX (at least four, else no rate); Re = U D / eta with U = Q / ly; and for
+# runs that shed, the final amplitude and St = D / (T U) over the last T_END time units.
+# Prints the table and writes results/shedding_probe.png and shedding_onset.png.
 using CairoMakie
 using Printf
 

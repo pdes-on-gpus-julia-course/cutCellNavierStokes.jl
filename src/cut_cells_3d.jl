@@ -29,11 +29,10 @@ function face_fraction_3d(phi, (ax, ay, az), (bx, by, bz), (dx, dy, dz); nsub = 
     return frac / nsub
 end
 
-# fluid fractions of the local faces for the body described by `potential`, zero on the
-# walls (bottom/top: y-walls, front/back: z-walls of the domain owned by this block).
+# fluid fractions of the local faces for the body `potential`, zero on the domain walls.
 # omega_x[i, j, k] is the face at x = xv[i] spanning [yv[j], yv[j+1]] × [zv[k], zv[k+1]],
-# likewise omega_y (at y = yv[j]) and omega_z (at z = zv[k]); lines along y for the x-faces,
-# along x for the y- and z-faces
+# and likewise for omega_y and omega_z. The x-faces are sampled along lines in y, the y- and
+# z-faces along lines in x.
 function get_omega_3d(
     nx,
     ny,

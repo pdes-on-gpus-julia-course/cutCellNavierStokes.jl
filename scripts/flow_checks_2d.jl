@@ -1,23 +1,12 @@
 # Runs of the flow checks (docs/src/flow_checks.md): known flow effects that the 2D solver
 # should reproduce.
 #
-#     julia --project=. scripts/flow_checks_2d.jl case [case ...]
+#     julia --project=. scripts/flow_checks_2d.jl case [case ...]   # or `all`
 #
-# The cases are the keys of CASES below:
-#
-# - wall_gap_0.25D, wall_gap_0.75D: a cylinder close to the lower wall, at a gap of a quarter
-#   and three quarters of its diameter;
-# - tandem_2D, tandem_5D: two cylinders behind each other, two and five diameters apart;
-# - expansion_eta<eta>: the jet through a nozzle (opening 3 in the channel of height 10) at
-#   ten viscosities;
-# - porous_f<f>: slow flow through 32 cylinders at random positions, at seven pressure
-#   gradients.
-#
-# `all` runs all of them, one after the other. Every run writes every 10th time step to
-# docs/flow_checks/<case>.txt as the columns t, Q, Vx1, Vy1, Vx2, Vy2, ... (one pair per
-# probe), after a header with the parameters. Except for the porous runs it also saves the
-# last time step as a still, results/flow_check_<case>.png: the vorticity, or the speed for
-# the jet. scripts/plot_flow_checks.jl evaluates the files.
+# The cases are the keys of CASES below. Every run writes every 10th step to
+# docs/flow_checks/<case>.txt (columns t, Q, then Vx, Vy per probe) and, except the porous
+# runs, a still of the last step to results/flow_check_<case>.png.
+# scripts/plot_flow_checks.jl evaluates the files.
 using CutCellNavierStokes
 using CairoMakie
 using Printf

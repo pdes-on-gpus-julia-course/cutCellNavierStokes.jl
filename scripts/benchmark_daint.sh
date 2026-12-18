@@ -1,60 +1,21 @@
 #!/bin/bash
-# All benchmarks of the 2D solver, or with `--3d` of the 3D solver, on daint, with one
-# command on a login node, from the repository root:
+# Submits all benchmarks of the 2D solver, or with `--3d` the 3D solver, on daint, from a
+# login node in the repository root:
 #
 #     scripts/benchmark_daint.sh [--3d] [--quick] [--repeats=N] [--jobs="..."] [--account=A]
 #         [--rundir=DIR] [--no-copy] [--cpus=N] [--dry-run]
 #
-# The command submits the jobs of scripts/sbatch_daint_bench.sh and returns. The jobs run in
-# this checkout, in the project of the repository, so leave the checkout alone until they
-# have finished: a job reads the code when it starts, not when it is submitted. Every
-# result records the commit it ran with (with "+changes" if tracked files were modified),
-# so commit before submitting.
+#     --quick       short test campaign on one node, results in <rundir>/collected
+#     --repeats=N   separate jobs per benchmark (default 3, with --quick 1)
+#     --jobs="..."  only these jobs, e.g. --jobs="gpu-weak gpu-strong-3d"
+#     --rundir=DIR  logs and raw data (default bench-runs/<date>-<commit>[-3d])
+#     --no-copy     collected results to <rundir>/collected instead of the repository
+#     --cpus=N      cores per Grace CPU (default 72)
+#     --dry-run     print the commands without submitting
 #
-# The backend is a preference of the package, fixed when it is precompiled, so the CPU
-# jobs run first and the GPU jobs after them:
-#
-# 1. `prep-cpu` sets the backend to Threads in LocalPreferences.toml, instantiates and
-#    precompiles. Then the CPU job runs `--repeats` times (default 3), as separate jobs, so
-#    that the spread between jobs and nodes shows in the results:
-#
-#        cpu-sweep                  1 node: one Grace CPU, grid sweep at 1 to 72 threads
-#
-# 2. When all CPU jobs have ended, `prep-gpu` sets the backend to CUDA and precompiles.
-#    Then the GPU jobs run, again each `--repeats` times:
-#
-#        gpu-single                 1 node: one GH200
-#        gpu-weak, gpu-weak-large,  4 nodes: up to 16 GH200, one MPI process each
-#        gpu-strong, gpu-strong-small
-#
-#    The sizes, variants and process counts are at the top of scripts/sbatch_daint_bench.sh.
-#
-#    With `--3d` the jobs are those of the 3D solver instead, the same without memory copy
-#    and with fewer scaling experiments:
-#
-#        cpu-sweep-3d               1 node: one Grace CPU, grid sweep at 1 to 72 threads
-#        gpu-single-3d              1 node: one GH200
-#        gpu-weak-3d, gpu-strong-3d 4 nodes: up to 16 GH200, one MPI process each
-# 3. When all have ended, `collect` merges the raw data per experiment into
-#    docs/benchmarks/<experiment>.txt of this repository, plots the figures of the
-#    documentation into results/ and writes the tables docs/benchmarks/summary.md
-#    (scripts/plot_benchmark.jl), the 2D and the 3D experiments found there. Experiments
-#    without data in this campaign keep their files. With `--no-copy` the results go to
-#    <rundir>/collected instead.
-#    Finally it restores LocalPreferences.toml as it was before the campaign.
-#
-# While the campaign runs, the backend of the checkout is that of the current phase: Julia
-# sessions started in it meanwhile use that backend and recompile the package.
-#
-# `--quick` runs a short campaign on one node (small grids, 1 to 4 processes or threads,
-# 1 repeat), which takes some minutes per job, to test the pipeline; its results always go
-# to <rundir>/collected. `--jobs` selects some of the benchmark jobs, 2D and 3D, e.g.
-# --jobs="gpu-weak gpu-strong-3d". `--cpus` is the number of cores per Grace CPU (default
-# 72). `--dry-run` prints the commands without running them.
-#
-# The run directory is bench-runs/<date>-<commit>[-3d] in the checkout (not committed) or
-# DIR with --rundir=DIR. The logs are in <rundir>/logs/<job>.<jobid>.{o,e}, the raw data of
-# each job in <rundir>/data. Monitor with `squeue --me`.
+# The jobs read the code of this checkout when they start, so commit first and leave the
+# checkout alone until they have finished. Jobs and sizes: scripts/sbatch_daint_bench.sh;
+# workflow: docs/src/daint.md.
 
 set -euo pipefail
 shopt -s inherit_errexit # a failing command in $(...) stops the script too

@@ -7,23 +7,18 @@
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=32
 #SBATCH --cpus-per-task=8
-#SBATCH --uenv-passthrough=ignore # allow submitting from inside a uenv session; srun below loads its own uenv
+#SBATCH --uenv-passthrough=ignore # allow submitting from inside a uenv session; srun below
+#loads its own uenv
 
-# Rendering stage of the 3D videos, as its own one-node job so the four simulation nodes of
-# scripts/sbatch_daint_videos_3d.sh are released as soon as the frames are written. Submitted
-# from the repository root, on its own or right after the simulation:
-#
-#     sbatch scripts/sbatch_daint_render_3d.sh ball
+# Rendering of the 3D videos, a one-node job so that the simulation nodes of
+# scripts/sbatch_daint_videos_3d.sh are freed early. From the repository root:
 #
 #     jid=$(sbatch --parsable scripts/sbatch_daint_videos_3d.sh ball)
-#     sbatch --dependency=afterok:$jid scripts/sbatch_daint_render_3d.sh ball
+#     sbatch --dependency=afterok:$jid scripts/sbatch_daint_render_3d.sh ball [--outroot=<dir>]
 #
-# Reads $SCRATCH/cutcell_videos/<case> (or --outroot=<dir>/<case>) and writes the PNG frames to
-# <outroot>/<case>_frames. Rendering is frame-parallel: each of the 32 tasks is an independent
-# pvbatch that renders every 32nd frame. The work is almost all on the CPU (reading, contour,
-# slice, streamtubes); the GPUs of the node only draw the images, shared by the tasks
-# through EGL. Needs a ParaView uenv with a headless (EGL) pvbatch, by default `paraview`,
-# another one with PARAVIEW_UENV=<uenv>.
+# Reads <outroot>/<case> (default outroot $SCRATCH/cutcell_videos) and writes PNG frames to
+# <outroot>/<case>_frames. Each of the 32 tasks is a pvbatch rendering every 32nd frame.
+# Needs a headless (EGL) ParaView uenv: `paraview`, or set PARAVIEW_UENV.
 
 if [[ $# -lt 1 ]]; then
     echo "usage: sbatch scripts/sbatch_daint_render_3d.sh ball|gear|mike|tie [--outroot=<dir>]"

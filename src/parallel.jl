@@ -1,14 +1,14 @@
-# Domain decomposition over MPI processes with ImplicitGlobalGrid: the global nx × ny cells
-# are split into equal blocks of nx_l × ny_l cells, one per process (and device).
+# Domain decomposition with ImplicitGlobalGrid: the global nx × ny cells are split into
+# equal blocks of nx_l × ny_l cells, one per process and device.
 #
-# The local arrays keep the one-cell ghost layer of the serial solver, which is the halo of
-# ImplicitGlobalGrid: P (nx_l+2, ny_l+2) overlaps its neighbours by 2 cells, the staggered
-# Vx (nx_l+3, ny_l+2) and Vy (nx_l+2, ny_l+3) by 3 in their own direction. Cell values are
-# disjoint between processes; the faces on a process boundary are duplicated (local face
-# nx_l+1 of Vx is face 1 of the right neighbour, the same for Vy in y), and both processes
-# compute them from identical halo values. Physical boundary conditions are applied only on
-# the sides of the global domain (flags `inlet`, `outlet`, `bottom`, `top`); everywhere else
-# the ghost values come from `update_halo!`.
+# - The one-cell ghost layer of the serial solver is the halo. P (nx_l+2, ny_l+2) overlaps
+#   its neighbours by 2 cells; the staggered Vx (nx_l+3, ny_l+2) and Vy (nx_l+2, ny_l+3)
+#   overlap by 3 in their own direction.
+# - Each cell belongs to one process. Faces on a process boundary are duplicated (face
+#   nx_l+1 of Vx is face 1 of the right neighbour), and both processes compute them from
+#   the same halo values.
+# - Boundary conditions are applied only on the sides of the global domain (flags `inlet`,
+#   `outlet`, `bottom`, `top`). Elsewhere the ghost values come from `update_halo!`.
 
 """
     init_decomposition_2d(nx, ny; dimx = 0, dimy = 0)

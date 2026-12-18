@@ -66,9 +66,9 @@ function get_omega_2d(nx, ny, xv, yv, potential, bottom = true, top = true)
     return omega_x, omega_y
 end
 
-# preconditioner of the pressure iterations: 2 / Gershgorin row sum of the weighted Poisson
-# operator, scaled by delta_t in the iterations; zero in the cells completely covered by the
-# body. Computed on the host
+# preconditioner of the pressure iterations, computed on the host: 2 over the Gershgorin row
+# sum of the weighted Poisson operator (scaled by delta_t in the iterations), zero in cells
+# fully covered by the body
 @views function preconditioner_2d(omega_x, omega_y, dx, dy)
     nx, ny = size(omega_y, 1), size(omega_x, 2)
     QP = zeros(nx, ny)

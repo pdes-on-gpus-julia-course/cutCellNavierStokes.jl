@@ -304,8 +304,8 @@ function pressure_iteration_and_halo_3d!(
     return
 end
 
-# Pressure Poisson equation, variational immersed boundary (Batty et al., 2007), solved with
-# preconditioned accelerated pseudo-transient iterations. Returns the updated `beta` for the
+# Pressure Poisson equation with cut cells (Batty et al., 2007), solved with preconditioned
+# accelerated pseudo-transient iterations. Returns the updated `beta` for the
 # next time step and the number of iterations run (the converged iteration included).
 function solve_pressure!(
     F::Fields3D,

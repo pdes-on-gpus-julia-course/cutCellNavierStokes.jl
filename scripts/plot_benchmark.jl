@@ -1,35 +1,14 @@
-# Figures and tables of the benchmarks of the 2D and the 3D solver, from the raw data of
+# Figures and tables of the 2D and 3D benchmarks, from the raw data of
 # scripts/benchmark_daint.sh:
 #
 #     julia --project=. scripts/plot_benchmark.jl [--data=DIR] [--results=DIR] [--summary=FILE]
 #
-# reads the experiments in DIR (default docs/benchmarks), as <experiment>.txt (the merged
-# file of all jobs) or <experiment>.<jobid>.txt (the raw file of one job, as in
-# <rundir>/data), and writes to --results (default results/)
-#
-#     perf_single_device.png     t_it and T_eff against the grid size, CPU (all its cores)
-#                                and GPU, with the memory-copy throughput (cpu-/gpu-sweep,
-#                                cpu-/gpu-memcopy)
-#     perf_cpu_threads.png       the grid sweep of one Grace CPU at each thread count:
-#                                T_eff against the grid size, speedup and T_eff against
-#                                the threads (cpu-sweep, cpu-memcopy)
-#     perf_<experiment>.png      t_it and efficiency against the number of processes, one
-#                                series per variant (gpu-weak, gpu-weak-large, gpu-strong,
-#                                gpu-strong-small)
-#
-# the same of the 3D solver with names ending in _3d (perf_single_device_3d.png, ...) from
-# the experiments cpu-sweep-3d, gpu-sweep-3d, gpu-weak-3d and gpu-strong-3d, with the
-# memory copy of the 2D experiments (it does not depend on the solver), and the tables of
-# all numbers, in Markdown, to --summary (default docs/benchmarks/summary.md), those of
-# the 3D solver after those of the 2D solver. Missing experiments are skipped.
-#
-# Every number is the median over the jobs (repeats) that measured it; the bars in the
-# figures go from the fastest to the slowest job. Efficiencies use the median 1-process (or
-# 1-thread) time of the same variant: weak scaling t(1) / t(N), strong scaling
-# t(1) / (N t(N)), speedup t(1) / t(N). T_eff = A_eff / t_it with A_eff = (2*2 + 3) * cells
-# * 8 B per device (process), in 3D (2*2 + 1 + 3) * cells * 8 B; T_peak is the memory-copy
-# throughput of the largest grid. The CPU data hold several thread counts: the comparison
-# with the GPU uses the largest.
+# Reads <experiment>.txt or <experiment>.<jobid>.txt from --data (default docs/benchmarks),
+# writes perf_*.png (3D: ending in _3d) to --results (default results/) and the Markdown
+# tables to --summary (default docs/benchmarks/summary.md). Missing experiments are skipped.
+# Numbers are medians over the jobs, bars span the fastest and slowest job; the CPU is
+# compared with the GPU at its largest thread count. Definitions:
+# docs/src/performance/index.md.
 using CairoMakie
 using Printf
 

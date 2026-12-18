@@ -1,30 +1,18 @@
-# Simulations of the high-fidelity 3D videos of the flow past a ball, a gear, a monster and a
-# TIE fighter, one run per body:
+# Simulations of the 3D videos (ball, gear, monster, TIE fighter), one run per body, on all
+# MPI processes; on daint via scripts/sbatch_daint_videos_3d.sh. Without case names all run.
 #
 #     srun ... julia --project=. scripts/generate_videos_3d.jl [ball] [gear] [mike] [tie] [options]
 #
-# Runs on all MPI processes (on daint: scripts/sbatch_daint_videos_3d.sh, 8 GPUs) and writes
-# the ParaView frames of each case into its own directory. Without case names all cases are
-# run. The frames are rendered with the ParaView state scripts/paraview/vis_state.pvsm, on
-# daint by scripts/sbatch_daint_render_3d.sh, elsewhere by scripts/make_video_3d.sh.
+#   --outroot=DIR    frames, one directory per case (default $SCRATCH/cutcell_videos, about
+#                    85 GB per run, or results/videos_3d without $SCRATCH)
+#   --nt=N           time steps (default 10000)
+#   --nvis=N         a frame every N steps (default 80)
+#   --grid=NXxNYxNZ  cells (default 512x256x256), divisible by the process layout; below
+#                    about 256x128x128 the TIE fighter's wings are thinner than a cell
+#   --small          64x32x32, 40 steps, a frame every 10, under results/videos_3d_small
 #
-# The state fixes the duct (20 × 10 × 10), the file name navier_stokes_3d.pvd, the
-# streamtube seeds and the camera for a body at x = -5, where all four bodies sit.
-#
-# Options:
-#   --outroot=DIR   where the frames of the cases go, one directory per case. Default
-#                   $SCRATCH/cutcell_videos (a run writes about 85 GB), or results/videos_3d
-#                   without $SCRATCH.
-#   --nt=N          number of time steps (default 10000), e.g. --nt=50 to time a step
-#   --nvis=N        a frame every N steps (default 80: 125 frames, 12.5 s of video at 10 fps)
-#   --grid=NXxNYxNZ number of cells (default 512x256x256); each must be divisible by the
-#                   process layout. Below about 256 × 128 × 128 the wing plates of the TIE
-#                   fighter (0.1 thick) are thinner than a cell and do not show in the
-#                   video; the gear's disc (0.7 thick) needs about 32 × 16 × 16.
-#   --small         64 × 32 × 32 grid, 40 steps, a frame every 10, frames under
-#                   results/videos_3d_small: a quick local check, e.g.
-#                   mpiexecjl -n 4 julia --project=. scripts/generate_videos_3d.jl ball --small
-#                   scripts/make_video_3d.sh results/videos_3d_small/ball ball_small.mp4
+# Rendering: scripts/sbatch_daint_render_3d.sh on daint, scripts/make_video_3d.sh elsewhere.
+# Their ParaView state assumes the default duct and a body at x = -5. See docs/src/daint.md.
 using CutCellNavierStokes
 
 const CASES = Dict(

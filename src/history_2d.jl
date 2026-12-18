@@ -16,9 +16,9 @@ function init_history_2d(probes, grid, nt)
     return (; cells, t = zeros(nt), Q = zeros(nt), Vx = zeros(nt, np), Vy = zeros(nt, np))
 end
 
-# flow rate through the inlet and the velocity in the centre of the probe cells (mean of
-# the two faces) after time step `it`. Every value is reduced on the device of the process
-# that owns it and summed over the processes, the others contribute zero
+# flow rate through the inlet and velocity at the centre of each probe cell (mean of the two
+# faces) after time step `it`. Each process reduces the values it owns, the others add zero,
+# and the result is the sum over the processes
 @views function record_history_2d!(h, it, t, F::Fields2D, ops, grid)
     (; dy, ny, inlet, comm) = grid
     h.t[it] = t

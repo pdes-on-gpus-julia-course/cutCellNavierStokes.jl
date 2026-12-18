@@ -7,16 +7,16 @@
 #SBATCH --nodes=2
 #SBATCH --ntasks-per-node=4
 #SBATCH --gpus-per-task=1
-#SBATCH --uenv-passthrough=ignore # allow submitting from inside a uenv session; srun below loads its own uenv
+#SBATCH --uenv-passthrough=ignore # allow submitting from inside a uenv session; srun below
+#loads its own uenv
 
-# Runs of the vortex-shedding study on daint, one GH200 per viscosity and up to 8 at a time,
-# submitted from the repository root:
+# Vortex-shedding runs on daint, one GH200 per viscosity, up to 8 at a time, from the
+# repository root:
 #
 #     sbatch scripts/sbatch_daint_shedding.sh "eta1 eta2 ..." [--nx=N] [--nt=N] [--f=F]
 #
-# The options are passed to scripts/shedding_onset.jl, which writes one file per run to
-# docs/shedding. The backend is the one set in LocalPreferences.toml (CUDA, see "Running
-# on daint" in the documentation).
+# The options go to scripts/shedding_onset.jl, which writes one file per run to
+# docs/shedding.
 
 etas=$1
 shift

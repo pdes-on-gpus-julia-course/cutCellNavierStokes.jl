@@ -4,18 +4,18 @@ We run one MPI process per GH200, on 1 to 16 GPUs (up to 4 nodes). MPI is GPU-aw
 
 ## The optimisations
 
-One pressure iteration updates the pressure, exchanges its halo with the neighbouring GPUs, computes the residual and updates the search direction. The solver speeds this up in the following ways; the variant in brackets switches each one off (see [How we measure](@ref performance-methodology)):
+A pressure iteration updates the pressure, exchanges its halo, computes the residual and updates the search direction. The variant in brackets switches each optimisation off (see [How we measure](@ref performance-methodology)):
 
-- **Launching without waits** (`sync`). ParallelStencil's `@parallel` waits until each kernel has finished. We queue the kernels instead and wait only before a halo exchange.
-- **Hiding the halo exchange** (`no-hide`). We first update the cells near the block boundaries. The GPU then updates the inner cells while the halo exchange runs.
-- **CUDA events** (`no-event`). `@hide_communication` makes the CPU wait until the GPU has finished all queued kernels. We use a CUDA event instead, so the GPU itself keeps the kernels in order and the CPU can keep launching.
-- **Direct halo exchange** (`igg-halo`). `update_halo!` of ImplicitGlobalGrid exchanges first in x and then in y, so that the corner cells are filled too. Our stencil never reads the corners, so we exchange all four sides at once.
-- **Fused residual kernel** (`no-fuse`). Without fusion, two kernels write the fluxes to memory and a third reads them back to compute the residual. The fused kernel computes the fluxes when it needs them, which saves writing and reading two arrays.
-- **Fused iteration** (`no-fuse-update`). In most iterations, one kernel computes the residual, the search direction and the next pressure update. It writes the new pressure into a second buffer, so that no cell reads a value its neighbour has already updated.
+- **Launching without waits** (`sync`). ParallelStencil's `@parallel` waits for each kernel; we queue them and wait only before a halo exchange.
+- **Hiding the halo exchange** (`no-hide`). Boundary cells are updated first, then the inner cells while the exchange runs.
+- **CUDA events** (`no-event`). `@hide_communication` makes the CPU wait for all queued kernels; a CUDA event lets the GPU keep the order while the CPU keeps launching.
+- **Direct halo exchange** (`igg-halo`). `update_halo!` exchanges x then y to fill the corners. Our stencil never reads corners, so all four sides go at once.
+- **Fused residual kernel** (`no-fuse`). Instead of two kernels writing the fluxes and a third reading them back, one kernel computes them when needed, saving two arrays of traffic.
+- **Fused iteration** (`no-fuse-update`). In most iterations one kernel computes residual, search direction and pressure update, writing the pressure into a second buffer so no cell reads an already updated neighbour.
 
 ## Weak scaling
 
-Each GPU gets a block of 4096 × 4096 cells, so the global grid grows to 16384 × 16384 on 16 GPUs. We repeat this with 8192 × 8192 cells per GPU, where the exchange takes a smaller part of each iteration. With 8 or more GPUs, the run spans several nodes.
+Each GPU gets 4096 × 4096 cells (16384 × 16384 on 16 GPUs), and in a second series 8192 × 8192, where the exchange matters less. From 8 GPUs on, runs span several nodes.
 
 ![Weak scaling on GH200, 4096 × 4096 per GPU](../assets/results/perf_gpu-weak.png)
 
@@ -28,11 +28,11 @@ Each GPU gets a block of 4096 × 4096 cells, so the global grid grows to 16384 �
 | 4096 × 4096 per GPU | 0.542 ms | 0.575 ms (0.94) | 0.595 ms (0.91) | 0.626 ms (0.86) | 0.673 ms (0.80) |
 | 8192 × 8192 per GPU | 2.365 ms | 2.602 ms (0.91) | 2.607 ms (0.91) | 2.594 ms (0.91) | 2.645 ms (0.89) |
 
-With 4096 × 4096 cells per GPU, the efficiency drops steadily, to 0.80 on 16 GPUs. With 8192 × 8192, it drops to 0.91 as soon as a second GPU is added and then stays at about 0.9. The halo exchange does not seem to cause this first drop: when we switch off hiding the exchange (`no-hide`), the time on 2 GPUs stays the same.
+With 4096 × 4096 per GPU the efficiency drops steadily to 0.80. With 8192 × 8192 it drops to 0.91 at two GPUs and then stays at about 0.9; the halo exchange seems not to cause this, since `no-hide` gives the same time on 2 GPUs.
 
 ## Strong scaling
 
-We split a grid of 16384 × 16384 cells, the largest that fits on one GH200, over 1 to 16 GPUs. We also split a smaller grid of 4096 × 4096 cells, down to blocks of 1024 × 1024 per GPU.
+A 16384 × 16384 grid, the largest fitting on one GH200, and a 4096 × 4096 grid (down to 1024 × 1024 per GPU) are split over 1 to 16 GPUs.
 
 ![Strong scaling on GH200, 16384 × 16384](../assets/results/perf_gpu-strong.png)
 
@@ -47,11 +47,11 @@ We split a grid of 16384 × 16384 cells, the largest that fits on one GH200, ove
 | 4096 × 4096 | 0.542 ms | 0.300 ms | 0.172 ms | 0.145 ms | 0.150 ms |
 | speedup (efficiency) | 1 | 1.81 (0.90) | 3.15 (0.79) | 3.73 (0.47) | 3.60 (0.23) |
 
-The large grid scales almost ideally: 16 GPUs are 15.2 times faster than one. The small grid gains little beyond 4 GPUs and nothing beyond 8, because each GPU has too little work. On one GPU, a 1024 × 1024 block would take well under 100 µs per iteration, so most of the 150 µs on 16 GPUs goes into the exchange and the synchronisation.
+The large grid scales almost ideally (15.2 on 16 GPUs). The small grid gains little beyond 4 GPUs and nothing beyond 8: a 1024 × 1024 block alone takes well under 100 µs, so most of the 150 µs on 16 GPUs is exchange and synchronisation.
 
 ## What each optimisation is worth
 
-How much slower an iteration gets when one optimisation is switched off (``t_\mathrm{it}`` of the variant divided by the default; above 1 means the optimisation helps):
+``t_\mathrm{it}`` of each variant divided by the default (above 1: the optimisation helps):
 
 | Block per GPU | `no-event` | `igg-halo` | `no-hide` | `no-fuse` | `none` |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -63,13 +63,13 @@ How much slower an iteration gets when one optimisation is switched off (``t_\ma
 
 The strong-scaling rows are from the 4096 × 4096 grid.
 
-- **CUDA events** matter most. Without them, an iteration takes 20 % longer with 4096 × 4096 blocks and up to twice as long with small blocks.
-- **The direct halo exchange** makes no difference with large blocks. With small blocks, `update_halo!` makes an iteration up to twice as slow.
-- **Hiding the halo exchange** gains 3 % with 4096 × 4096 blocks, nothing with 8192 × 8192 and 15 % with 2048 × 2048. With 1024 × 1024 blocks, the solver is 10 % faster without it, probably because the extra boundary kernels then cost more than the exchange they hide.
+- **CUDA events** matter most: 20 % with 4096 × 4096 blocks, up to a factor of two with small blocks.
+- **The direct halo exchange** makes no difference on large blocks; on small ones `update_halo!` is up to twice as slow.
+- **Hiding the exchange** gains 3 % with 4096 × 4096 blocks, nothing with 8192 × 8192 and 15 % with 2048 × 2048. With 1024 × 1024 the solver is 10 % faster without it, probably because the extra boundary kernels cost more than they hide.
 - **Launching without waits** (`sync`, not in the table) gains up to 6 % on large blocks and 9 to 17 % on small ones.
-- **The fused kernels** help as much as on one device. On large blocks, an iteration takes 26 to 28 % longer without the fused iteration (`no-fuse-update`) and 37 to 39 % longer without any fused kernel.
+- **The fused kernels** help as on one device: on large blocks, 26 to 28 % for the fused iteration (`no-fuse-update`), 37 to 39 % for all fusion.
 
 ## What is left
 
 - **The velocity halos** are exchanged only once per time step and still use `update_halo!`.
-- **The 3D solver** has the same optimisations and switches; its numbers are on the page [3D solver](@ref performance-3d).
+- **The 3D solver** has the same optimisations; see [3D solver](@ref performance-3d).

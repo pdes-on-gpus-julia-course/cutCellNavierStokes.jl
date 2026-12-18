@@ -1,13 +1,10 @@
-# Tests of the domain decomposition, on 4 MPI processes:
+# Tests of the domain decomposition on 4 MPI processes (run by runtests.jl):
 #
 #     mpiexecjl -n 4 julia --project test/test_mpi.jl
 #
-# (run by runtests.jl when MPI.jl uses its own MPI library). Every case is solved by all
-# processes with the layouts 2 × 2, 4 × 1 and 1 × 4; process 0 compares the gathered fields
-# with the serial broadcasting reference. In 3D the cases are compared with the stored fields
-# of the serial run (test/reference/3d), each on the layouts listed in LAYOUTS_3D. The global
-# reductions of the dot products sum the local sums of the processes, in another order than the serial dot product: the fields
-# differ at rounding level, allowed up to 1e-10 relative (the face fractions are exact).
+# Each case runs on several layouts and process 0 compares the gathered fields with the
+# serial reference (2D: broadcasting version, 3D: stored fields in test/reference/3d).
+# Global dot products sum in another order, so fields may differ by 1e-10 relative.
 using CutCellNavierStokes
 using Test
 using DelimitedFiles

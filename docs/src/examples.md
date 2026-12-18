@@ -2,15 +2,15 @@
 
 ## [2D gallery](@id gallery-2d)
 
-All 2D examples use the default channel (20 × 10, walls at the bottom and top, 256 × 128 cells). Each animation shows, from top to bottom, the velocity magnitude, the vorticity and the pressure. The examples come in two kinds:
+All 2D examples use the default channel (20 × 10, 256 × 128 cells). Animations show, top to bottom, velocity magnitude, vorticity and pressure. There are two kinds:
 
-- **Developed flow.** Most examples run at the settings of [Onset of vortex shedding](@ref): viscosity ``\eta = 0.01`` and pressure gradient ``f = 0.015``, which gives a mean velocity of about 1 and ``Re \approx 200`` for the cylinder. The flow starts from rest and has settled after 120 to 300 time units. The runs take 30000 time steps, and `vis_start` leaves all but the last 3000 out of the animation: the last 45 to 80 time units, about six shedding periods of the fully developed wake. `vort_range` narrows the colour scale of the vorticity, since this flow is slower.
+- **Developed flow.** Most examples use the settings of [Onset of vortex shedding](@ref), ``\eta = 0.01`` and ``f = 0.015``: a mean velocity of about 1 and ``Re \approx 200`` for the cylinder. The flow settles after 120 to 300 time units; of the 30000 steps, the animation shows the last 3000 (45 to 80 time units, about six shedding periods). `vort_range` narrows the vorticity scale for this slower flow.
 
   ```julia
   developed = (; eta = 0.01, f = 0.015, nt = 30000, vis_start = 27001, nvis = 12, vort_range = 2.0)
   ```
 
-- **Start-up.** The array and the nozzle have a steady flow at these settings, which would make a still animation. They run instead at the default settings (``\eta = 10^{-3}``, ``f = 1``, 5000 time steps), and the animation shows how the flow develops from rest.
+- **Start-up.** The array and the nozzle are steady at these settings, so they run at the defaults (``\eta = 10^{-3}``, ``f = 1``, 5000 steps) and show the flow developing from rest.
 
 | Example | Body | Built with | Animation |
 | :--- | :--- | :--- | :--- |
@@ -24,9 +24,9 @@ All 2D examples use the default channel (20 × 10, walls at the bottom and top, 
 | [Nozzle](@ref gallery-nozzle) | two blocks on the walls | [`body_union`](@ref) | start-up |
 | [Tilted ellipse](@ref gallery-ellipse) | an ellipse at 25° to the flow | a potential written by hand | developed flow |
 
-Single bodies are centred at ``y = 0.05``, slightly off the centreline, and the other cases are slightly asymmetric as well. A perfectly symmetric setup would keep the flow symmetric for a long time; the small offset lets the vortex shedding start early.
+All cases are slightly asymmetric (single bodies sit at ``y = 0.05``) so that shedding starts early.
 
-All animations come from [scripts/generate_videos_2d.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos_2d.jl); `julia --project=. scripts/generate_videos_2d.jl array` runs one of them. On one thread of a laptop (Apple M1 Pro) a developed-flow case takes 40 to 65 minutes; a start-up case takes 10 to 45 minutes with 8 threads. [Flow checks](@ref) compares some of these flows with known results.
+The animations come from [scripts/generate_videos_2d.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos_2d.jl) (e.g. `julia --project=. scripts/generate_videos_2d.jl array`). On an Apple M1 Pro a developed-flow case takes 40 to 65 minutes on one thread, a start-up case 10 to 45 minutes on 8. [Flow checks](@ref) compares some of these flows with known results.
 
 ### [Cylinder](@id gallery-cylinder)
 
@@ -38,7 +38,7 @@ navier_stokes_2d(; potential = cylinder(-5.0, 0.05, 1.0), developed...)
 
 ![Flow past a cylinder](assets/results/navier_stokes_2d.gif)
 
-Vortices of alternating sign detach from the top and the bottom of the cylinder and form a vortex street. The mean velocity is ``U = Q / l_y = 1.15``, so ``Re = U D / \eta = 230``, and a vortex pair leaves every 9.1 time units: the Strouhal number ``St = D / (T U) = 0.19`` is the value expected for a cylinder at this Reynolds number. [Onset of vortex shedding](@ref) looks at when the shedding starts.
+Alternating vortices form a vortex street. With ``U = Q / l_y = 1.15``, ``Re = U D / \eta = 230``; a pair leaves every 9.1 time units, giving the expected Strouhal number ``St = D / (T U) = 0.19``.
 
 ### [Rectangle](@id gallery-rectangle)
 
@@ -77,7 +77,7 @@ navier_stokes_2d(;
 
 ![Flow past two cylinders in tandem](assets/results/navier_stokes_2d_tandem.gif)
 
-The rear cylinder sits in the wake of the front one: the shear layers of the first cylinder reach the second, and one common vortex street forms behind the pair. How this depends on the distance between the cylinders is one of the [Flow checks](@ref).
+The front cylinder's shear layers reach the rear one, and one common street forms behind the pair. The dependence on spacing is one of the [Flow checks](@ref).
 
 ### [Two cylinders side by side](@id gallery-side)
 
@@ -92,11 +92,11 @@ navier_stokes_2d(;
 
 ![Flow past two cylinders side by side](assets/results/navier_stokes_2d_side_by_side.gif)
 
-The flow squeezes through the gap as a jet between the two wakes. Each cylinder sheds its own vortices, and the two streets merge into one further downstream.
+A jet squeezes through the gap; the two streets merge downstream.
 
 ### [Array of cylinders](@id gallery-array)
 
-Eight cylinders of radius 0.45 in three staggered columns, as in a bank of tubes. The generators are splatted into `body_union`.
+Eight cylinders of radius 0.45 in three staggered columns, like a tube bank.
 
 ```julia
 navier_stokes_2d(;
@@ -110,11 +110,11 @@ navier_stokes_2d(;
 
 ![Flow through a staggered array of cylinders](assets/results/navier_stokes_2d_array.gif)
 
-The animation shows the start-up at the default settings. The flow weaves between the columns. Each cylinder has its own thin wake, and behind the last column they merge into one wide, irregular wake. At the developed-flow settings the cylinders are too small to shed (``Re \approx 40`` each), and the flow becomes steady.
+The flow weaves between the columns, and the thin wakes merge into one wide, irregular wake. At the developed-flow settings the cylinders are too small to shed (``Re \approx 40`` each).
 
 ### [Half-cylinder](@id gallery-half)
 
-[`body_intersection`](@ref) keeps what two bodies have in common. A cylinder of radius 1.2 and a rectangle that covers its upstream half give a half-cylinder with a flat back.
+[`body_intersection`](@ref) of a cylinder of radius 1.2 and a rectangle covering its upstream half gives a half-cylinder with a flat back.
 
 ```julia
 navier_stokes_2d(;
@@ -128,11 +128,11 @@ navier_stokes_2d(;
 
 ![Flow past a half-cylinder](assets/results/navier_stokes_2d_half_cylinder.gif)
 
-The flow stays attached on the round front and separates at the two sharp edges of the back, which gives strong, regular shedding.
+The flow separates at the sharp back edges, giving strong, regular shedding.
 
 ### [Nozzle](@id gallery-nozzle)
 
-Bodies may touch the walls. Two blocks, one on each wall, leave an opening of 3 in a channel of height 10.
+Bodies may touch the walls: two blocks leave an opening of 3 in the channel of height 10.
 
 ```julia
 navier_stokes_2d(;
@@ -145,11 +145,11 @@ navier_stokes_2d(;
 
 ![Flow through a nozzle](assets/results/navier_stokes_2d_nozzle.gif)
 
-This is a flow through an opening instead of past a body, and the animation shows its start-up at the default settings: a jet leaves the nozzle, bends towards one wall, and slow vortices turn in the dead water behind the two blocks. Almost the whole pressure drop falls across the opening. The jet bends to one side although the nozzle is symmetric. This is a known instability, and [Flow checks](@ref) finds the Reynolds number where it starts.
+A jet leaves the nozzle and bends towards one wall, a known instability of symmetric nozzles ([Flow checks](@ref) finds where it starts); slow vortices turn behind the blocks. Almost the whole pressure drop falls across the opening.
 
 ### [Tilted ellipse](@id gallery-ellipse)
 
-`potential` can be any function `(x, y) -> phi` that is positive in the fluid and negative in the body. The predefined [`ellipse`](@ref) is aligned with the axes; five lines give one turned by an angle:
+The predefined [`ellipse`](@ref) is axis-aligned; a hand-written potential turns it:
 
 ```julia
 function tilted_ellipse(xi, yi, a, b, theta)
@@ -167,11 +167,11 @@ navier_stokes_2d(; potential = tilted_ellipse(-5.0, 0.05, 1.5, 0.35, -deg2rad(25
 
 ![Flow past a tilted ellipse](assets/results/navier_stokes_2d_tilted_ellipse.gif)
 
-The ellipse is 0.7 thick, about 9 cells, and nowhere aligned with the grid; the cut cells follow its outline. The wake is asymmetric.
+The ellipse is 0.7 thick (about 9 cells) and nowhere aligned with the grid. The wake is asymmetric.
 
 ## Flow past a ball in 3D
 
-[`navier_stokes_3d`](@ref) solves the same problem in a duct of 20 × 10 × 10. Its default body is a ball of radius 1, again placed slightly off the centreline:
+[`navier_stokes_3d`](@ref) uses a 20 × 10 × 10 duct; the default body is an off-centre ball of radius 1:
 
 ```julia
 navier_stokes_3d(; potential = ball(-5.0, 0.05, 0.05, 1.0))
@@ -179,11 +179,11 @@ navier_stokes_3d(; potential = ball(-5.0, 0.05, 0.05, 1.0))
 
 ![Flow past a ball in 3D](assets/results/navier_stokes_3d_ball.gif)
 
-This animation is a high-fidelity run on 8 GPUs of daint (512 × 256 × 256 cells, 10000 time steps, a frame every 80), rendered in ParaView. It shows the speed on a diagonal slice through the duct and streamtubes started just upstream of the ball, which wind up in its wake. [High-fidelity 3D videos](@ref) describes the jobs.
+A run on 8 GPUs of daint (512 × 256 × 256 cells, 10000 steps, a frame every 80), rendered in ParaView: speed on a diagonal slice and streamtubes winding up in the wake. [High-fidelity 3D videos](@ref) describes the jobs.
 
 ## Flow past a gear in 3D
 
-A body that is not smooth: a gear (port of the shader by P. Malin, 2013) with its teeth and holes facing the flow, at the same place as the ball,
+A non-smooth body at the same place: a gear (shader by P. Malin, 2013) with teeth and holes facing the flow.
 
 ```julia
 navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 3.0; axis = :x))
@@ -191,45 +191,41 @@ navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 3.0; axis = :x))
 
 ![Flow past a gear in 3D](assets/results/navier_stokes_3d_gear.gif)
 
-This animation comes from the same kind of multi-GPU run on daint as the ball and is rendered with the same ParaView state.
-
 ## Flow past a Mike Wazowski (Pixar) in 3D
 
-A body with fine features (horns, fingers, toes and an open mouth): a monster (port of the shader by Inigo Quilez, 2013) standing upright along y and facing the inflow, at the same place as the ball,
+A body with fine features (horns, fingers, toes, open mouth): Mike (shader by Inigo Quilez, 2013), upright along y and facing the inflow.
 
 ```julia
 navier_stokes_3d(; potential = monster(-5.0, 0.05, 0.05, 4.0))
 ```
 
-Resolving its fingers needs a fine grid: at `s = 4` they are about 0.16 thick, one cell of the default grid.
+At `s = 4` the fingers are about 0.16 thick, one cell of the default grid, so they need a fine grid.
 
 ![Flow past a monster in 3D](assets/results/navier_stokes_3d_mike.gif)
 
 ## Flow past a TIE fighter in 3D
 
-A body with thin plates: a TIE fighter (port of the shader *Fancy ties* by Nimitz, 2015) flying into the inflow, with its hexagonal wings upright along y and edge-on to the flow, at the same place as the ball,
+A body with thin plates: a TIE fighter (shader *Fancy ties* by Nimitz, 2015), wings upright along y and edge-on to the flow.
 
 ```julia
 navier_stokes_3d(; potential = tie_fighter(-5.0, 0.05, 0.05, 3.5))
 ```
 
-Its wing plates are about 0.1 thick at `s = 3.5`, so they need the fine grid of the video runs.
+The wings are about 0.1 thick at `s = 3.5` and need the fine grid of the video runs.
 
 ![Flow past a TIE fighter in 3D](assets/results/navier_stokes_3d_tie.gif)
 
-[Reproducing the example videos](@ref) lists the commands behind every animation on this page.
+[Reproducing the example videos](@ref) lists the commands for every animation here.
 
 ## Checking against an exact solution
 
-Without a body, the flow in the channel has a known steady state, plane Poiseuille flow. The velocity profile is a parabola,
+Without a body the steady state is plane Poiseuille flow,
 
 ```math
 V_x(y) = \frac{f}{2\eta}\left(\frac{l_y^2}{4} - y^2\right),
 ```
 
-with no cross flow and a pressure that falls linearly along the channel.
-
-To reach the steady state quickly we use a large viscosity and a coarse grid. The code below is run when this page is built, so the plot shows what the current version of the solver produces.
+with no cross flow and a linear pressure. A large viscosity and coarse grid reach it quickly; the code runs when the docs are built.
 
 ```@example poiseuille
 using CutCellNavierStokes, CairoMakie
@@ -252,17 +248,17 @@ axislegend(ax; position = :cb)
 fig
 ```
 
-The largest deviation from the parabola, relative to its peak:
+The largest deviation, relative to the peak:
 
 ```@example poiseuille
 maximum(abs, Vx_mid .- exact.(r.yc)) / exact(0.0)
 ```
 
-That is about 0.1 % of the peak velocity, on a grid with only 32 cells across the channel.
+About 0.1 %, with only 32 cells across the channel.
 
 ## Looking at the cut cells
 
-The returned face fractions show how a body is seen by the solver. Here are two overlapping shapes on a coarse grid, with the fraction of each vertical face that is open to the fluid:
+The returned face fractions show how the solver sees a body; here the open fraction of each vertical face for two overlapping shapes:
 
 ```@example cutcells
 using CutCellNavierStokes, CairoMakie
@@ -277,15 +273,15 @@ Colorbar(fig[1, 2], hm; label = "open fraction of the face")
 fig
 ```
 
-Faces in the fluid have the value 1, faces inside the body 0. The faces cut by the surface take the values in between, and these are what let a smooth shape be represented on a grid that does not follow it.
+Faces in the fluid are 1, inside the body 0, and cut faces in between.
 
 ## References
 
-The bodies [`gear`](@ref), [`monster`](@ref) and [`tie_fighter`](@ref) are Julia ports of Shadertoy shaders, from the versions in the SDF explorer dataset:
+[`gear`](@ref), [`monster`](@ref) and [`tie_fighter`](@ref) are Julia ports of Shadertoy shaders from the SDF explorer dataset:
 
 - T. Takikawa, A. Glassner, M. McGuire (2022). A dataset and explorer for 3D signed distance functions. *Journal of Computer Graphics Techniques* 11(2), 1–29. [jcgt.org/published/0011/02/01](https://jcgt.org/published/0011/02/01/). Dataset and explorer: [tovacinni.github.io/sdf-explorer](https://tovacinni.github.io/sdf-explorer/)
 - P. Malin (2013). Shader of a gear. Shadertoy, [shadertoy.com/view/Msl3Rn](https://www.shadertoy.com/view/Msl3Rn).
 - I. Quilez (2013). Shader of Mike from *Monsters, Inc.* (Pixar). Shadertoy, [shadertoy.com/view/MsXGWr](https://www.shadertoy.com/view/MsXGWr).
 - Nimitz (2015). *Fancy ties*, shader of a TIE fighter. Shadertoy, [shadertoy.com/view/ltfGDs](https://www.shadertoy.com/view/ltfGDs).
 
-The shaders are released under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/); the versions in the dataset contain changes by NVIDIA under the same license. [References](@ref references) lists all sources of the package.
+The shaders are released under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/); the versions in the dataset contain changes by NVIDIA under the same license. [References](@ref references) lists all sources.

@@ -1,19 +1,9 @@
-# Generates the 2D result videos shown in the README and the documentation (default
-# resolution).
+# Generates the 2D videos of the README and the documentation:
 #
 #     julia --project=. scripts/generate_videos_2d.jl [case ...]
 #
-# The cases are the keys of CASES below: cylinder, rectangle, triangle (one body), tandem,
-# side_by_side, array (several bodies), half_cylinder, nozzle (combined shapes) and
-# tilted_ellipse (a potential written by hand). Without arguments all cases are run, one
-# after the other.
-#
-# Most cases run at the settings of the shedding study (docs/src/shedding.md): viscosity
-# 0.01 and pressure gradient f = 0.015, a Reynolds number of about 200, for 30000 time
-# steps. The flow from rest has settled after about a third of the run, and the video shows
-# only the last 3000 steps: the fully developed, periodic shedding. The array and the nozzle
-# have a steady flow at these settings, so their videos show instead the start of the flow
-# from rest at the default settings (5000 steps).
+# The cases are the keys of CASES below; without arguments all run. The settings (developed
+# flow or start-up) are explained in docs/src/examples.md.
 using CutCellNavierStokes
 
 # A potential written by hand: an ellipse with the half-axes a and b, turned by the angle

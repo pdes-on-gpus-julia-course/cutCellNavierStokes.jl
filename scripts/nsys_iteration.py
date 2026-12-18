@@ -4,21 +4,11 @@
     nsys export --type sqlite nsys_hide.0.nsys-rep      # writes nsys_hide.0.sqlite
     python3 scripts/nsys_iteration.py nsys_nohide.0.sqlite nsys_hide.0.sqlite
 
-An iteration runs from the start of one flux_x_2d! kernel to the start of the next (of one
-residual_fused_2d! kernel in a profile of the fused solver, which has no flux_x_2d!, or of
-one pressure_iteration_2d! kernel, which also fuses the update; the update phase is then not
-reported). Iterations
-with an MPI collective (the dot products of every 10th iteration, the convergence check)
-are left out. For each report the script prints medians over the remaining iterations, in
-microseconds:
-
-- the length of the iteration, the time in which some kernel runs, and the rest (idle);
-- the time of each kernel;
-- the pressure update phase, from the end of update_search_2d! to the start of the first kernel of the next iteration: the
-  time before the first update_pressure_2d! kernel, from the first to the end of the last one
-  (with hidden communication the boundary strips and the inner cells are separate kernels),
-  and after it, when the GPU waits for the halo exchange and the pressure ghost kernels;
-- the halo exchange on the host, from the first to the last MPI call of the iteration.
+An iteration runs from one flux_x_2d! kernel to the next (residual_fused_2d! or
+pressure_iteration_2d! in the fused solvers); iterations with an MPI collective are left
+out. Prints medians in microseconds: iteration length, busy and idle time, time per kernel,
+the phases of the pressure update (before, during and after the update_pressure_2d!
+kernels), and the host-side halo exchange.
 """
 import sqlite3
 import sys

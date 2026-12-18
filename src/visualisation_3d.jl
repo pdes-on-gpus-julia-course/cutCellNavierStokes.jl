@@ -1,21 +1,7 @@
-# Output of the 3D solver: VTK files for ParaView, written by WriteVTK.
-#
-# Every frame is a parallel rectilinear grid (`.pvtr`): each process writes its own block
-# (`.vtr`) of cell data on its local vertices xv, yv, zv, nothing is gathered. The blocks of
-# neighbouring processes share the vertex plane between them, as the `extents` of a parallel
-# VTK file require. A ParaView collection (`.pvd`, written by process 0) lists the frames with
-# their simulated times. Cell data, in single precision:
-# - `P`: pressure;
-# - `V`: velocity interpolated to the cell centres (3-vector; ParaView shows its magnitude
-#   and computes the vorticity with the Gradient filter);
-# - `phi`: the body potential at the cell centres, constant in time; the body is its contour
-#   at 0 (Contour filter), the solid where `phi <= 0`.
-#
-# Layout of the output directory `outdir`:
-#   navier_stokes_3d.pvd              collection, open this in ParaView
-#   navier_stokes_3d_0001.pvtr        frame 1, refers to its blocks
-#   navier_stokes_3d_0001/            blocks of frame 1, one .vtr per process
-#   ...
+# VTK output of the 3D solver for ParaView. Each frame is a parallel rectilinear grid
+# (`.pvtr`) of single-precision cell data `P`, `V` (cell-centred) and `phi`; every process
+# writes its own block (`.vtr`), and process 0 writes the collection `navier_stokes_3d.pvd`
+# that lists the frames with their times.
 
 import WriteVTK
 
@@ -29,9 +15,9 @@ import WriteVTK
     return
 end
 
-# state of the VTK output: directory and base name of the files, device buffers of the
-# cell-centred velocity, the potential at the local cell centres, the extents (vertex index
-# ranges in the global grid) of the blocks of all processes, and the number of frames written
+# state of the VTK output: file directory and base name, device buffer of the cell-centred
+# velocity, the potential at the local cell centres, the extents of every block in the
+# global grid, and the number of frames written
 mutable struct VTKOutput3D{A<:AbstractArray{Float64,3}}
     const outdir::String
     const name::String

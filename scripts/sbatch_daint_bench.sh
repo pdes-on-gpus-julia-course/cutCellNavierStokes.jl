@@ -1,43 +1,15 @@
 #!/bin/bash -l
 #SBATCH --uenv-passthrough=ignore # allow submitting from inside a uenv session; srun below loads its own uenv
 
-# One job of the benchmark campaign of the 2D and the 3D solver on daint.
-# scripts/benchmark_daint.sh submits it, with the nodes, tasks, time limit and log files of
-# each job; it is not meant to be submitted by hand:
+# One job of the benchmark campaign on daint, submitted by scripts/benchmark_daint.sh, not
+# by hand:
 #
 #     sbatch [options] --chdir=<repository> scripts/sbatch_daint_bench.sh <job> <rundir>
 #
-# All jobs run Julia in the project of the repository (--project=.). The CPU jobs need the
-# Threads backend and the GPU jobs the CUDA backend, so the CPU jobs run first and the GPU
-# jobs after them; prep-cpu and prep-gpu switch the backend in between.
-#
-# Jobs (raw data in <rundir>/data/<experiment>.<jobid>.txt, see scripts/benchmark_common.jl):
-#
-#     prep-cpu          set the backend to Threads (LocalPreferences.toml of the repository),
-#                       instantiate and precompile
-#     prep-gpu          the same with the CUDA backend
-#     cpu-sweep         one Grace CPU, 1 to 72 threads: memory copy (cpu-memcopy) and grid
-#                       sweep (cpu-sweep) at each thread count; the variants of the solver
-#                       only with all cores
-#     gpu-single        one GH200: memory copy (gpu-memcopy) and grid sweep (gpu-sweep)
-#     gpu-weak          MPI, one process per GPU, 1 to 16: weak scaling, 4096x4096 per GPU
-#     gpu-weak-large    the same with 8192x8192 per GPU
-#     gpu-strong        strong scaling, 16384x16384
-#     gpu-strong-small  strong scaling, 4096x4096 (blocks down to 1024x1024)
-#     cpu-sweep-3d      the 3D solver: grid sweep of one Grace CPU at 1 to 72 threads
-#     gpu-single-3d     grid sweep on one GH200 (gpu-sweep-3d)
-#     gpu-weak-3d       weak scaling on 1 to 16 GH200, 256x256x256 per GPU
-#     gpu-strong-3d     strong scaling, 512x256x256 (the grid of the 3D videos)
-#     collect           merge the raw data of all jobs per experiment into
-#                       <out>/docs/benchmarks/<experiment>.txt and plot them into
-#                       <out>/results (scripts/plot_benchmark.jl), then restore the
-#                       LocalPreferences.toml of before the campaign
-#
-# The 3D jobs run the same scripts with `--3d`. They measure no memory copy: it does not
-# depend on the solver, and the figures of the 3D solver take it from the 2D jobs.
-#
-# Environment (set by scripts/benchmark_daint.sh): QUICK=1 for the short test campaign,
-# CPUS (cores per Grace CPU, default 72), OUT (destination of collect).
+# <job> is prep-cpu or prep-gpu (set the backend, instantiate, precompile), a benchmark job
+# (see docs/src/daint.md) or collect (merge <rundir>/data into <out>/docs/benchmarks, plot,
+# restore LocalPreferences.toml). Environment from benchmark_daint.sh: QUICK=1 for the short
+# campaign, CPUS (cores per Grace CPU, default 72), OUT (destination of collect).
 
 set -euo pipefail
 

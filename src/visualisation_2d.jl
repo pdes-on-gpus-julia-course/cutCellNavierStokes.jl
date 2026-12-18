@@ -22,10 +22,10 @@ function vis_fields_2d!(Vc, vort_z, Vx, Vy, dx, dy)
     return
 end
 
-# Figure of |V|, vorticity and pressure on the global grid, with the body outline, and the
-# animation that records it. Called by all processes, since the pressure is gathered, but
-# only process 0 plots; the others return `nothing`. Vx_d and Vy_d are device buffers for
-# the gathered velocities, from which |V| and the vorticity are computed.
+# Figure of |V|, vorticity and pressure on the global grid with the body outline, and the
+# animation recording it. All processes call it, since the fields are gathered, but only
+# process 0 plots; the others return `nothing`. Vx_d and Vy_d are device buffers for the
+# gathered velocities.
 @views function init_vis_2d(grid, F::Fields2D, potential; vort_range = 10.0)
     _, _, P = gather_fields(F, grid)
     grid.me == 0 || return nothing

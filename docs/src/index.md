@@ -12,13 +12,13 @@
 
 ![Flow past a cylinder: velocity magnitude, vorticity and pressure](assets/results/navier_stokes_2d.gif)
 
-The fluid starts at rest and is pushed through the channel by a pressure drop between inlet and outlet. Behind the cylinder, which sits slightly off the centreline, the wake becomes unstable and sheds a von Kármán vortex street. The three panels show the velocity magnitude, the vorticity and the pressure.
+A pressure drop drives the fluid through the channel from rest. Behind the slightly off-centre cylinder the wake sheds a von Kármán vortex street. Panels: velocity magnitude, vorticity, pressure.
 
-You describe a body by a function `potential(x, y)` that is positive in the fluid and zero or negative in the solid. The grid stays a regular Cartesian one: the body cuts through the cells, and the solver accounts for the part of each cell face that is still open to the fluid. See [Method](@ref) for how this works.
+A body is a function `potential(x, y)`, positive in the fluid and zero or negative in the solid. It cuts through a regular Cartesian grid, and the solver uses the open fraction of each cell face; see [Method](@ref).
 
 ## Installation
 
-The package is not registered. Clone the repository and instantiate its environment:
+The package is not registered. Clone it and instantiate (Julia 1.12 or newer):
 
 ```
 git clone https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl.git
@@ -26,7 +26,7 @@ cd cutCellNavierStokes.jl
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
 ```
 
-It needs Julia 1.12 or newer. Start Julia in the cloned directory with `julia --project=.` to use the package.
+Then start Julia in that directory with `julia --project=.`.
 
 ## Quick start
 
@@ -52,9 +52,9 @@ navier_stokes_3d(; nt = 1000)
 <p class="ccns-index-label">Guide</p>
 ```
 
-- [Usage](usage.md): keywords, returned fields and how to build bodies
-- [Examples](examples.md): more bodies and a check against an analytical solution
-- [Backends and MPI](backends.md): switching to the GPU and running on several processes
+- [Usage](usage.md): keywords, returned fields, bodies
+- [Examples](examples.md): more bodies, check against an analytical solution
+- [Backends and MPI](backends.md): GPU and several processes
 
 ```@raw html
 </div>
@@ -62,9 +62,9 @@ navier_stokes_3d(; nt = 1000)
 <p class="ccns-index-label">Theory</p>
 ```
 
-- [Method](method.md): the equations and the numerical scheme
-- [Onset of vortex shedding](shedding.md): the Reynolds number at which the wake starts to oscillate
-- [Flow checks](flow_checks.md): a cylinder near a wall, two cylinders in tandem, a jet that leaves the axis and flow through a porous medium
+- [Method](method.md): equations and numerical scheme
+- [Onset of vortex shedding](shedding.md): when the wake starts to oscillate
+- [Flow checks](flow_checks.md): wall, tandem cylinders, jet, porous medium
 
 ```@raw html
 </div>
@@ -72,8 +72,8 @@ navier_stokes_3d(; nt = 1000)
 <p class="ccns-index-label">HPC</p>
 ```
 
-- [Performance](performance/index.md): benchmarks on CPU and GPU, weak and strong scaling on up to 16 GPUs
-- [Running on a cluster (daint)](daint.md): setup and job scripts for the CSCS cluster
+- [Performance](performance/index.md): CPU and GPU benchmarks, scaling to 16 GPUs
+- [Running on a cluster (daint)](daint.md): setup and job scripts
 
 ```@raw html
 </div>
@@ -82,8 +82,8 @@ navier_stokes_3d(; nt = 1000)
 ```
 
 - [API reference](api.md): all docstrings
-- [References](references.md): the papers, shaders and libraries the solver builds on
-- [Development](development.md): code layout, tests and building these pages
+- [References](references.md): papers, shaders and libraries
+- [Development](development.md): code layout, tests, docs
 
 ```@raw html
 </div>
@@ -94,7 +94,7 @@ navier_stokes_3d(; nt = 1000)
 
 CutCellNavierStokes.jl is written by Clemens Herfarth ([@CHerfarth](https://github.com/CHerfarth)) and Henry Schrader ([@henry-schrader](https://github.com/henry-schrader)) as the final project of the ETH Zurich course *Solving partial differential equations in parallel on GPUs* (101-0250-01L). It builds on [ParallelStencil.jl](https://github.com/omlins/ParallelStencil.jl) (Omlin and Räss, 2024) and [ImplicitGlobalGrid.jl](https://github.com/eth-cscs/ImplicitGlobalGrid.jl) (Omlin et al., 2024), and is released under the MIT license.
 
-If you use it in your work, please cite it as
+Please cite it as
 
 ```bibtex
 @software{CutCellNavierStokes,
@@ -106,4 +106,4 @@ If you use it in your work, please cite it as
 }
 ```
 
-together with the methods it implements: Chorin (1968) for the projection method, Batty et al. (2007) for the cut cells and Räss et al. (2022) for the pressure solver. [References](references.md) lists these and all other sources, among them the shaders behind the 3D bodies.
+together with Chorin (1968), Batty et al. (2007) and Räss et al. (2022); see [References](references.md).

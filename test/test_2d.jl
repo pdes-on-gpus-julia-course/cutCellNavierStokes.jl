@@ -231,15 +231,10 @@ using .BroadcastReference2D
     end
 
     @testset "kernels vs broadcasting reference" begin
-        # The kernels repeat the arithmetic of the broadcasts element by element and the
-        # reductions (maximum, dot) are the same calls on the same Arrays, so on Threads the
-        # fields agree exactly, for any number of threads. On a GPU the reductions run in a
-        # different order and the compiler may contract a * b + c into an FMA: differences
-        # at rounding level, which are allowed up to the 1e-10 relative tolerance of the
-        # regression test below. The two velocity components share one scale, and the
-        # divergence theta is compared on the scale max|V| / h of the velocity differences
-        # it is made of: theta itself cancels down to the solver tolerance, so that rounding
-        # differences of the velocities are far more than 1e-10 of it.
+        # On Threads the kernels do the same arithmetic as the broadcasts, so the fields
+        # agree exactly. On a GPU, reduction order and FMA contraction give rounding-level
+        # differences, allowed up to 1e-10 relative. theta is compared on the scale
+        # max|V| / h, since it cancels down to the solver tolerance.
         tol = CutCellNavierStokes.BACKEND == "Threads" ? 0.0 : 1e-10
         cases = (
             # the regression case: converged pressure solves

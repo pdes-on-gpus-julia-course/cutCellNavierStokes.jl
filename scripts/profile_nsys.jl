@@ -1,17 +1,9 @@
-# Short run of the solver for a timeline in Nsight Systems, one MPI process per GPU (CUDA
-# backend). Started by scripts/sbatch_nsys.sh, which records only between
-# CUDA.Profile.start() and CUDA.Profile.stop():
+# Short run of the solver for an Nsight Systems timeline, one MPI process per GPU; started
+# by scripts/sbatch_nsys.sh <variant> [nx_lXny_l] (block per GPU, default 4096x4096).
 #
-#     sbatch scripts/sbatch_nsys.sh <variant> [nx_lXny_l]
-#
-# with a variant of the solver (VARIANTS in scripts/benchmark_common.jl, e.g. default or
-# no-hide) and an optional block per GPU (default 4096x4096).
-#
-# A first call compiles the solver; the second call, which is recorded, makes NT time steps
-# with NITER pressure iterations each on the block per GPU (eps_tol = 0,
-# no convergence check, as in the benchmarks). The recorded call includes the set-up and
-# the gathering of the fields at the end; the pressure iterations are the long regular part
-# of the timeline in between.
+# A first call compiles; the second, recorded between CUDA.Profile.start() and stop(), makes
+# NT steps of NITER pressure iterations. It includes set-up and gathering; the pressure
+# iterations are the long regular part of the timeline.
 using CutCellNavierStokes
 using CUDA
 import MPI

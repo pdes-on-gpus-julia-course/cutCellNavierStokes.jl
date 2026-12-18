@@ -1,33 +1,15 @@
-# Peak memory throughput T_peak of the device (or of the CPU with the Threads backend),
-# measured as in the course "Solving PDEs in parallel on GPUs with Julia" (lecture 5): a
-# memory copy B = A over nx x ny Float64 arrays as a kernel, one array read and one written,
-#
-#     A_eff = 2 nx ny 8 B,   T_peak = A_eff / t_it,   t_it = t_toc / niter
-#
-# For comparison, a triad C2 = C + A is timed the same way (two arrays read, one written,
-# 3 nx ny 8 B).
+# Peak memory throughput T_peak of the device (of the CPU with Threads), as in lecture 5 of
+# the course: a copy kernel B = A (2 nx ny 8 B) and, for comparison, a triad C2 = C + A
+# (3 nx ny 8 B).
 #
 #     julia --project=. [--threads=N,0] scripts/benchmark_memcopy.jl [nx ...] [--time=S]
 #          [--out=FILE]
 #
-# Without arguments a sweep is run (ny = nx / 2 from
-# 64 to 16384, then 4096x4096, 8192x8192 and 16384x16384); sizes are given as `nx`
-# (ny = nx / 2) or `nx`x`ny`. Both kernels are ParallelStencil kernels, timed as in the
-# course and as the solver times itself (src/timing.jl): NWARMUP launches, then `niter`
-# launches between two time stamps, each launch waiting for its kernel (`@parallel`), and
-# t_it = t_toc / niter, the mean time of a launch. `niter` is chosen from calibration runs
-# so that the timed launches take about `--time` seconds (default 1), and
-# is at least NITER_MIN. On small grids both are launch-latency-bound, and up to 2048x1024
-# the arrays fit in
-# the L2 cache of the GPU (50 MB on a GH200), so T_peak is read off the largest grid: the
-# last line gives the copy throughput there, the upper bound of T_eff of scripts/benchmark.jl.
-#
-# With `--out=FILE` a line per grid is appended to FILE, in the format of MEMCOPY_COLUMNS in
-# scripts/benchmark_common.jl (times in seconds).
-#
-# The script runs in Main, so it sets up ParallelStencil itself, for the backend the
-# package was configured with. The kernels use their own @inbounds, as the solver's
-# (ParallelStencil's `inbounds = true` has no effect with Threads).
+# Sizes are `nx` (ny = nx / 2) or `nxXny`; without sizes a sweep from 64 to 16384 and three
+# square grids runs. `--time` is the timed interval per kernel (default 1 s). Small grids
+# are launch-bound or fit in the L2 cache (50 MB on a GH200), so T_peak is the copy on the
+# largest grid. The script runs in Main, so it sets up ParallelStencil itself; the kernels
+# use their own @inbounds (`inbounds = true` has no effect with Threads).
 using CutCellNavierStokes
 using Printf
 

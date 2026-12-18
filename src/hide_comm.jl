@@ -1,7 +1,7 @@
-# Hidden halo exchange of the pressure on the GPU, shared by the 2D and 3D solvers
-# (steps_2d.jl, steps_3d.jl): the boundary strips of the local block are updated first, then
-# the exchange overlaps the update of the inner cells, as in ParallelStencil's
-# @hide_communication, with the streams ordered by CUDA events instead of a wait of the host.
+# Hidden halo exchange of the pressure on the GPU, used by both solvers. The boundary strips
+# of the local block are updated first, then the exchange runs while the inner cells are
+# updated. This is the split of ParallelStencil's @hide_communication, but the streams are
+# ordered by CUDA events, so the host never waits.
 
 @static if BACKEND == "CUDA"
     # reusable events, created on first use (needs a CUDA context)
@@ -15,18 +15,20 @@
         return EVENTS[i]
     end
 
-    # Hidden update without blocking the host before it: the side streams wait for the task
-    # stream on the GPU (event), not via @synchronize. `launch(range, stream)` starts the
-    # kernel that writes the inner values of the pressure on a range; `arrays` are all its
-    # arrays. `strips` and `inner` are the ranges of the local block (pressure_ranges_2d,
-    # pressure_ranges_3d). `exchange()` exchanges the halo of the pressure; `direct_halo`: it
-    # is the direct exchange (halo_2d.jl, halo_3d.jl), not update_halo!.
+    # Pressure update with the halo exchange hidden, without blocking the host. The side
+    # streams wait for the task stream through an event instead of @synchronize.
+    # - `launch(range, stream)` starts the pressure kernel on a range of cells.
+    # - `arrays` are the arrays that kernel uses.
+    # - `strips` and `inner` are the ranges from pressure_ranges_2d or pressure_ranges_3d.
+    # - `exchange()` exchanges the pressure halo; `direct_halo` is true when that is the
+    #   direct exchange rather than update_halo!.
     function hidden_update!(launch, exchange, arrays, strips, inner, direct_halo)
         task = CUDA.stream()
         s_inner = ParallelStencil.ParallelKernel.get_custream(1)
 
         # CUDA.jl would order every use of an array on another stream (also the exchange)
-        # after its last use, i.e. after the inner cells: off here, the order is explicit below
+        # after its last use, i.e. after the inner cells: off here, since the order is
+        # set explicitly below
         foreach(A -> CUDA.enable_synchronization!(A, false), arrays)
 
         # side streams start after the queued kernels (they write DP or P)

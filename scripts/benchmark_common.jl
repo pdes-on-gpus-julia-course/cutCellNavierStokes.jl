@@ -1,40 +1,20 @@
-# Definitions shared by the benchmark scripts: scripts/benchmark.jl (one device),
-# scripts/benchmark_scaling.jl (MPI processes, one device each), both for the 2D and (with
-# `--3d`) the 3D solver, scripts/benchmark_memcopy.jl, scripts/benchmark_broadcast.jl,
-# scripts/profile_nsys.jl and scripts/plot_benchmark.jl.
-#
-# The solver times itself, as in the course "Solving PDEs in parallel on GPUs with Julia"
-# (src/timing.jl): the first time step is a warm-up, from then on the device is synchronised
-# before and after every pressure solve. `navier_stokes_2d` and `navier_stokes_3d` return
-# the result in `perf`:
-#
-#     t_it  = t_pressure / niter_timed            time per pressure iteration
-#     T_eff = A_eff / t_it                        effective memory throughput, per device
-#     t_out = (t_loop - t_pressure) / nt_timed    time per step outside the pressure loop
-#
-# The benchmarks run with a fixed number of pressure iterations per step: eps_tol = 0 (the
-# convergence test never fires) and nchck > niter (the only check is the one at iter = 1).
-#
-# The plot script includes this file without loading the package, so everything above the
-# line "needs the package" below must work without it.
+# Definitions shared by the benchmark, profiling and plot scripts. The timing method is in
+# docs/src/performance/index.md. scripts/plot_benchmark.jl includes this file without
+# loading the package, so everything above the line "needs the package" must work without
+# it.
 
-# Effective memory access of one pressure iteration in GB, the FIXED DEFINITION of
-# `a_eff_2d` in src/timing.jl: (2*2 + 3) * nx * ny * 8 B. Written out here because the plot
-# script includes this file without loading the package.
+# A_eff of one pressure iteration in GB, the same as `a_eff_2d` in src/timing.jl (repeated
+# here for the plot script)
 a_eff(nx, ny) = (2 * 2 + 3) * nx * ny * sizeof(Float64) / 1e9
 
-# the same for the 3D solver, the FIXED DEFINITION of `a_eff_3d`: (2*2 + 1 + 3) * nx * ny *
-# nz * 8 B (the pressure and the search direction read and written, the right-hand side and
-# the three face fractions read)
+# the same for the 3D solver, `a_eff_3d`
 a_eff(nx, ny, nz) = (2 * 2 + 1 + 3) * nx * ny * nz * sizeof(Float64) / 1e9
 
 # ------------------------------------------------------------------------- variants
 
-# Variants of the solvers that the benchmarks compare, as keywords of navier_stokes_2d and
-# navier_stokes_3d: the default, each optimisation switched off on its own, and all of them
-# off. The results are the same bit for bit in every variant (test/test_2d.jl,
-# test/test_3d.jl, test/test_mpi.jl). On one process and with the
-# Threads backend some switches have no effect (see `docs/src/performance/gpu.md`).
+# Variants of the solvers that the benchmarks compare (keywords of navier_stokes_2d and
+# navier_stokes_3d): the default, each optimisation off on its own, and all off. See
+# docs/src/performance/index.md.
 const DEFAULT_FLAGS = (;
     sync_kernels = false,
     hide_comm = true,
@@ -146,13 +126,10 @@ end
 
 # ------------------------------------------------------------------------- raw data
 
-# Raw data of the benchmarks: text files with a header of `#` lines (the provenance of the
-# first run that wrote to the file and a line `# columns: ...` naming the columns), then one
-# line per measurement. Files of several jobs can be concatenated; the reader below skips
-# all `#` lines.
+# Raw data: `#` header lines (provenance and `# columns: ...`), then one line per
+# measurement. Files of several jobs can be concatenated; the reader skips `#` lines.
 #
-# Columns of the solver benchmarks (scripts/benchmark.jl and scripts/benchmark_scaling.jl),
-# times in seconds:
+# Columns of benchmark.jl and benchmark_scaling.jl, times in seconds:
 const SOLVER_COLUMNS = [
     "job",
     "variant",
@@ -167,7 +144,7 @@ const SOLVER_COLUMNS = [
     "t_it",
     "t_out",
 ]
-# of the 3D runs of the same scripts (`--3d`), with the layout and the block in z:
+# with `--3d`:
 const SOLVER_COLUMNS_3D = [
     "job",
     "variant",
@@ -250,7 +227,8 @@ function read_records(files...)
     return rows
 end
 
-# ------------------------------------------------------------------------- needs the package
+# ------------------------------------------------------------------------- needs the
+# package
 
 # The 2D solver for a global grid `n = (nx, ny)` on the layout `dims = (dimx, dimy)`, the 3D
 # solver for `n = (nx, ny, nz)` and `dims = (dimx, dimy, dimz)`
@@ -287,10 +265,9 @@ fixed_iters(niter) = (; niter, eps_tol = 0.0, nchck = niter + 1)
 # number of time steps of a benchmark run with `nt_timed` timed steps
 nt_total(nt_timed) = CutCellNavierStokes.NT_WARMUP + nt_timed
 
-# Pressure iterations per step so that the timed iterations of a run take about `target`
-# seconds: one short calibration run (2 timed steps of NITER_CAL iterations) gives a first
-# t_it. Rounded up to a multiple of ndrel = 10, so that the beta updates of every 10th
-# iteration enter t_it in their true proportion, and at least NITER_MIN.
+# Pressure iterations per step for about `target` seconds of timed iterations, from a short
+# calibration run. A multiple of ndrel = 10, so that the beta updates are fairly included in
+# t_it, and at least NITER_MIN.
 const NITER_CAL = 100
 const NITER_MIN = 100
 function calibrate_niter(run, nt_timed, target)

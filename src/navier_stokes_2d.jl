@@ -1,103 +1,33 @@
 """
     navier_stokes_2d(; kwargs...)
 
-Simulate 2D incompressible flow through a channel with an immersed rigid body and return
-the final fields.
-
-The channel is `[-lx/2, lx/2] × [-ly/2, ly/2]` with walls at the bottom and top. The fluid
-starts at rest and is driven by the pressure drop `f * lx` between inlet and outlet. Time
-stepping uses Chorin's projection method (Chorin, 1968); the body is represented with
-variational cut cells (Batty et al., 2007), and the pressure equation is solved with
-accelerated pseudo-transient iterations (Räss et al., 2022).
+Simulate 2D incompressible flow past a rigid body in the channel
+`[-lx/2, lx/2] × [-ly/2, ly/2]`, driven from rest by the pressure drop `f * lx`.
+See [Usage](@ref) for a walkthrough.
 
 # Keywords
-
-Physics:
-- `lx = 20.0`, `ly = 10.0`: length and height of the channel.
-- `eta = 1e-3`: kinematic viscosity (the density is 1).
-- `f = 1.0`: mean pressure gradient along the channel.
-- `Pout = 0.0`: pressure at the outlet. The inlet pressure is `Pout + f * lx`.
-- `potential = cylinder(-lx / 4, 0.05, 1.0)`: the body, a function `(x, y) -> phi` with
-  `phi > 0` in the fluid and `phi <= 0` in the solid. See [`cylinder`](@ref),
-  [`ellipse`](@ref), [`rectangle`](@ref), [`triangle`](@ref), [`no_body`](@ref),
-  [`body_union`](@ref), [`body_intersection`](@ref) and [`complement`](@ref). The default
-  cylinder sits slightly off the centreline to trigger vortex shedding.
-
-Numerics:
-- `nx = 256`, `ny = 128`: number of cells in x and y.
-- `nt = 5000`: number of time steps. The step size is chosen by the solver.
-- `eps_tol = 1e-6`: the pressure iterations stop when the largest continuity residual is
-  below this value.
-- `niter = 50nx`: maximum number of pressure iterations per time step.
-- `nchck = nx`: the residual is checked every `nchck` pressure iterations.
-- `ndrel = 10`: the acceleration parameter of the pressure iterations is updated every
-  `ndrel` iterations.
-
-Parallelisation:
-- `dimx = 0`, `dimy = 0`: number of MPI processes in x and y. With `0` the layout is chosen
-  by `MPI_Dims_create`. `nx` must be divisible by `dimx` and `ny` by `dimy`.
-- `hide_comm = true`: on the GPU, overlap the halo exchange of the pressure with the
-  update of the inner cells (ParallelStencil's `@hide_communication`). Only active with
-  several processes and blocks wider than 32 × 4 cells; no effect with Threads.
-- `event_wait = true`: with `hide_comm`, order the overlapping streams with CUDA events
-  instead of a full wait for the GPU before each pressure update. Same results; `false`
-  uses `@hide_communication`, for benchmarking.
-- `direct_halo = true`: exchange the pressure halo with one message per side, all sides at
-  once, instead of `update_halo!` of ImplicitGlobalGrid. Same results. On the GPU only
-  with CUDA-aware MPI (`IGG_CUDAAWARE_MPI=1`), otherwise `update_halo!` is used.
-- `fuse_kernels = true`: compute the residual of the pressure iteration in one kernel that
-  forms the face fluxes inline, instead of writing them to `qx` and `qy` first. Same
-  results, less memory traffic; `false` runs the three separate kernels.
-- `fuse_update = true`: run a whole pressure iteration (residual, search vector and the
-  pressure update of the next iteration) in one kernel, with a second pressure buffer. Used
-  in the iterations without convergence check or update of the damping. Same results, less
-  memory traffic; `false` runs the separate kernels in every iteration, and so does
-  `fuse_kernels = false`.
-- `sync_kernels = false`: wait for every kernel before launching the next. Same results,
-  slower on the GPU; for benchmarking. No effect with Threads.
-
-Output:
-- `do_vis = true`: record an animation of velocity magnitude, vorticity and pressure.
-- `nvis = 20`: a frame is recorded every `nvis` time steps.
-- `vis_start = 1`: no frames before time step `vis_start`, e.g. to leave out the start of
-  the flow from rest. The last step is always recorded.
-- `vort_range = 10.0`: the colour scale of the vorticity panel spans `±vort_range`.
-- `outfile = "results/navier_stokes_2d.mp4"`: where the animation is written.
+- `lx = 20.0`, `ly = 10.0`: channel size.
+- `eta = 1e-3`: kinematic viscosity (density 1).
+- `f = 1.0`, `Pout = 0.0`: mean pressure gradient and outlet pressure.
+- `potential = cylinder(-lx / 4, 0.05, 1.0)`: the body, `(x, y) -> phi` with `phi > 0` in
+  the fluid; see [`cylinder`](@ref) and the other bodies.
+- `nx = 256`, `ny = 128`, `nt = 5000`: number of cells and time steps.
+- `eps_tol = 1e-6`, `niter = 50nx`: tolerance and iteration limit of the pressure solve.
+- `nchck = nx`, `ndrel = 10`: check the residual every `nchck` and update the
+  acceleration every `ndrel` pressure iterations.
+- `dimx = 0`, `dimy = 0`: MPI processes in x and y (0: chosen by MPI).
+- `hide_comm`, `event_wait`, `direct_halo`, `fuse_kernels`, `fuse_update` (all `true`),
+  `sync_kernels = false`: performance switches that do not change the results; see
+  [Backends and MPI](@ref).
+- `do_vis = true`, `nvis = 20`, `vis_start = 1`, `vort_range = 10.0`,
+  `outfile = "results/navier_stokes_2d.mp4"`: animation of the flow.
 - `verbose = true`: print one line per time step.
-- `probes = ()`: points `(x, y)` at which the velocity is recorded after every time step,
-  e.g. `probes = [(-2.0, 0.05)]`. See `history` below.
+- `probes = ()`: points `(x, y)` where the velocity is recorded every time step.
 
 # Returns
-
-A named tuple `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t, history, perf)`:
-- `Vx` `(nx+1, ny)`, `Vy` `(nx, ny+1)`: velocities on the cell faces.
-- `P` `(nx, ny)`: pressure in the cell centres.
-- `theta` `(nx, ny)`: divergence of the fluid flux.
-- `omega_x`, `omega_y`: fluid fractions of the faces, sized like `Vx` and `Vy`.
-- `xc`, `yc`, `xv`, `yv`: coordinates of the cell centres and cell corners.
-- `t`: the simulated time.
-- `history`: `nothing` without `probes`. Otherwise a named tuple `(; t, Q, Vx, Vy)` with one
-  entry per time step: the time `t`, the flow rate `Q` through the inlet, and the
-  velocities `Vx`, `Vy` in the centre of the cell containing each probe, as `nt × nprobes`
-  matrices.
-- `perf`: timings of the time loop, measured as in the course "Solving PDEs in parallel on
-  GPUs with Julia". The first time step is a warm-up; from the second on, the device is
-  synchronised before and after each pressure solve. A named tuple with
-  `t_it` (wall time per pressure iteration, s), `T_eff = A_eff / t_it` (effective memory
-  throughput per device, GB/s, with `A_eff = (2·2 + 3) · nx_l · ny_l · 8` bytes of the local
-  block, in `A_eff` in GB), `t_out` (wall time per time step outside the pressure
-  iterations, s, output included), the counts `niter_timed` and `nt_timed` and the totals
-  `t_pressure` and `t_loop` (s). With several processes the totals are the maxima over the
-  processes. `NaN` for `nt = 1`. With `verbose`, the line
-  `Time = …, T_eff = … GB/s (niter = …)` is printed at the end.
-
-The arrays are plain `Array`s on the host, whatever the backend (see
-[`CutCellNavierStokes.set_backend`](@ref)).
-
-When started on several MPI processes (e.g. `mpiexecjl -n 4 julia --project script.jl`),
-the grid is split into `dimx × dimy` equal blocks, one per process and device. Process 0
-writes the log and the animation and returns the fields of the whole grid; the other
-processes return `nothing`.
+A named tuple `(; Vx, Vy, P, theta, omega_x, omega_y, xc, yc, xv, yv, t, history, perf)`
+of host arrays for the whole grid; see [Usage](@ref) for the fields. With several MPI
+processes only process 0 returns it, the others return `nothing`.
 """
 function navier_stokes_2d(;
     # physics

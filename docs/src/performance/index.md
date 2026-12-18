@@ -1,8 +1,8 @@
 # Performance
 
-Almost all of the run time goes into the pressure solve, so we benchmark one pressure iteration, mostly of the 2D solver. All runs are on CSCS daint, which has four GH200 per node. Each GH200 pairs a 72-core Grace CPU with an H100 GPU (96 GB of HBM3).
+The pressure solve takes almost all the run time, so we benchmark one pressure iteration, mostly of the 2D solver. All runs are on CSCS daint: four GH200 per node, each a 72-core Grace CPU with an H100 GPU (96 GB HBM3).
 
-- [One device](@ref performance-single): one GH200 and one Grace CPU across grid sizes, and the CPU with 1 to 72 threads; a laptop for comparison
+- [One device](@ref performance-single): one GH200 and one Grace CPU (1 to 72 threads) across grid sizes; a laptop for comparison
 - [Multi-GPU scaling](@ref performance-gpu): weak and strong scaling on up to 16 GPUs, and what each optimisation is worth
 - [3D solver](@ref performance-3d): the same measurements for the 3D solver
 
@@ -18,11 +18,11 @@ Almost all of the run time goes into the pressure solve, so we benchmark one pre
 
 The fused kernels make an iteration 1.4 to 1.7 times faster on both devices. In the halo exchange, the most important optimisation is the use of CUDA events.
 
-The 3D solver reaches 1325 GB/s on one GH200 (256 × 256 × 256, 40 % of ``T_\mathrm{peak}``), a weak-scaling efficiency of 0.92 on 16 GPUs and a strong-scaling speedup of 9.3 on 16 GPUs for the 512 × 256 × 256 grid of the 3D videos; see [3D solver](@ref performance-3d).
+The 3D solver reaches 1325 GB/s on one GH200 (256 × 256 × 256, 40 % of ``T_\mathrm{peak}``), weak-scaling efficiency 0.92 and strong-scaling speedup 9.3 on 16 GPUs (512 × 256 × 256, the grid of the 3D videos); see [3D solver](@ref performance-3d).
 
 ## [How we measure](@id performance-methodology)
 
-As in the course, the solver times itself and returns the timings in `perf` (see [Usage](@ref)). The first time step is an untimed warm-up. After that, we synchronise the device before and after every pressure solve and add up the time. With several processes, the slowest one counts. The main result is ``t_\mathrm{it}``, the time of one pressure iteration. From it we compute the effective memory throughput ([Räss et al., 2022](@ref references-method))
+The solver times itself and returns `perf` (see [Usage](@ref)). After an untimed warm-up step, the device is synchronised around every pressure solve and the times are summed; with several processes the slowest counts. From ``t_\mathrm{it}``, the time per pressure iteration, we compute the effective memory throughput ([Räss et al., 2022](@ref references-method))
 
 ```math
 T_\mathrm{eff} = \frac{A_\mathrm{eff}}{t_\mathrm{it}}, \qquad A_\mathrm{eff} = 7 \cdot n_x n_y \cdot 8~\mathrm{B}.
@@ -30,18 +30,16 @@ T_\mathrm{eff} = \frac{A_\mathrm{eff}}{t_\mathrm{it}}, \qquad A_\mathrm{eff} = 7
 
 (For the 3D solver ``A_\mathrm{eff} = 8 \cdot n_x n_y n_z \cdot 8~\mathrm{B}``, with a third face-fraction array.)
 
-``A_\mathrm{eff}`` counts only the arrays that a minimal implementation must access. The pressure and the search direction are read and written; the right-hand side and the two face-fraction arrays are only read. The kernels actually move more data, so ``T_\mathrm{eff}`` is a lower bound. We compare it with ``T_\mathrm{peak}``, the throughput of a simple memory copy on the largest grid.
+``A_\mathrm{eff}`` counts only what a minimal implementation must access: pressure and search direction are read and written, the right-hand side and the two face fractions only read. The kernels move more, so ``T_\mathrm{eff}`` is a lower bound. ``T_\mathrm{peak}`` is the throughput of a simple memory copy on the largest grid.
 
-We switch off the convergence check and run a fixed number of iterations, so that one measurement takes about 10 s in the scaling runs and at least 2 s in the grid sweeps. Timings on daint vary by a few percent between jobs, so every benchmark runs in three separate jobs. We report the median; the error bars span the fastest and the slowest job.
-
-For scaling, the ideal efficiency is 1 in both cases:
+The convergence check is off and the iteration count fixed, so a measurement takes about 10 s in scaling runs and at least 2 s in grid sweeps. Since timings vary by a few percent between jobs, each benchmark runs in three jobs; we report the median, with error bars from fastest to slowest. Ideal scaling efficiency is 1:
 
 - **Weak scaling** (same work per GPU): efficiency ``E = t_\mathrm{it}(1) / t_\mathrm{it}(N)``.
 - **Strong scaling** (same global grid): speedup ``S = t_\mathrm{it}(1) / t_\mathrm{it}(N)`` and efficiency ``E = S / N``.
 
 ### Variants of the solver
 
-Every optimisation can be switched off with a keyword of `navier_stokes_2d` and `navier_stokes_3d`. The results stay the same bit for bit (the tests check this); only the speed changes. We compare the default solver with the following variants:
+Each optimisation has a keyword of `navier_stokes_2d` and `navier_stokes_3d` to switch it off; the results stay bit for bit the same (tested). The variants:
 
 | Variant | Keyword | Switches off |
 | :--- | :--- | :--- |
@@ -53,10 +51,10 @@ Every optimisation can be switched off with a keyword of `navier_stokes_2d` and 
 | `no-fuse` | `fuse_kernels = false` | all fused kernels |
 | `none` | all of the above | all optimisations |
 
-[Multi-GPU scaling](@ref performance-gpu) explains each optimisation. On one device there is no halo exchange, so only `sync` and the fused kernels matter. On the CPU, every kernel waits for the previous one anyway, so there we compare only the fused kernels.
+[Multi-GPU scaling](@ref performance-gpu) explains each. On one device only `sync` and the fused kernels matter; on the CPU kernels wait for each other anyway, so only fusion is compared.
 
 ## Running the benchmarks
 
-`scripts/benchmark_daint.sh` submits all benchmarks on daint with one command; [Running on a cluster (daint)](@ref daint-benchmarks) lists its options. It writes the raw data to [`docs/benchmarks`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/tree/main/docs/benchmarks), and all tables, including the spread between jobs, to [`summary.md`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/summary.md). `scripts/benchmark_daint.sh --3d` runs the same campaign for the 3D solver, with its own experiments (`cpu-sweep-3d`, `gpu-sweep-3d`, `gpu-weak-3d`, `gpu-strong-3d`) and tables in `summary.md`. `scripts/plot_slides.jl` draws the figures of the presentation from the same raw data.
+`scripts/benchmark_daint.sh` (with `--3d` for the 3D solver) submits all benchmarks; [Running on a cluster (daint)](@ref daint-benchmarks) lists its options. Raw data go to [`docs/benchmarks`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/tree/main/docs/benchmarks), all tables with the spread between jobs to [`summary.md`](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/docs/benchmarks/summary.md). `scripts/plot_slides.jl` draws the presentation figures from the same data.
 
-The 2D numbers on these pages were measured on 8 and 9 December 2026, those of the [3D solver](@ref performance-3d) on 9 and 10 December 2026. The time loop and the pressure solver have not changed since; later changes only concern the output.
+The 2D numbers were measured on 8 and 9 December 2026, the [3D](@ref performance-3d) ones on 9 and 10 December 2026. The time loop and pressure solver have not changed since.

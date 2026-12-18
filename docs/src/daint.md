@@ -22,19 +22,19 @@ From the repository root:
 sbatch scripts/sbatch_daint.sh test
 ```
 
-The output goes to `cutcell.<jobid>.o`. Its first lines name the backend and the device, which is a quick way to confirm the job really ran on the GPU. The MPI test runs separately, see [The MPI test](@ref).
+The output goes to `cutcell.<jobid>.o`; its first lines name the backend and device. The MPI test runs separately, see [The MPI test](@ref).
 
 ## [Benchmarks](@id daint-benchmarks)
 
-All benchmarks of the [Performance](@ref) pages are submitted with one command on a login node, from the repository root, those of the 3D solver with `--3d`:
+All benchmarks of the [Performance](@ref) pages are submitted with one command from the repository root on a login node (`--3d` for the 3D solver):
 
 ```
 scripts/benchmark_daint.sh [--3d] [--quick] [--repeats=N] [--jobs="..."] [--account=A] [--rundir=DIR] [--no-copy] [--dry-run]
 ```
 
-The jobs run in this checkout, in the project of the repository, and read the code when they start, not when they are submitted, so leave the checkout alone until they have finished. Every result records the commit it ran with, marked `+changes` if tracked files were modified, so commit before submitting.
+The jobs read the code from this checkout when they start, so leave it alone until they finish. Each result records its commit (marked `+changes` if tracked files were modified), so commit first.
 
-The backend is a preference of the package, fixed when it is precompiled (see [Backends and MPI](@ref)), so the CPU jobs run first and the GPU jobs after them. The command
+Since the backend is fixed at precompilation (see [Backends and MPI](@ref)), the CPU jobs run before the GPU jobs. The command
 
 1. saves `LocalPreferences.toml` and creates the run directory `bench-runs/<date>-<commit>` (not committed; `--rundir` sets another) for the logs and the raw data;
 2. submits the CPU phase: a job `prep-cpu` that sets the backend to Threads, instantiates and precompiles, then the CPU jobs, each `--repeats` times (default 3) as separate jobs;
@@ -47,7 +47,7 @@ The backend is a preference of the package, fixed when it is precompiled (see [B
    | `gpu-weak`, `gpu-weak-large` | 4 | 1 to 16 GH200, 4096 × 4096 and 8192 × 8192 per GPU | `gpu-weak`, `gpu-weak-large` |
    | `gpu-strong`, `gpu-strong-small` | 4 | 1 to 16 GH200, 16384 × 16384 and 4096 × 4096 in total | `gpu-strong`, `gpu-strong-small` |
 
-   With `--3d` the jobs are those of the 3D solver. They measure no memory copy, since it does not depend on the solver; the figures of the 3D solver use that of the 2D jobs.
+   With `--3d` the 3D jobs run instead. They measure no memory copy; the 3D figures use that of the 2D jobs.
 
    | Job | Nodes | Measures | Raw data |
    | :--- | :--- | :--- | :--- |
@@ -56,13 +56,13 @@ The backend is a preference of the package, fixed when it is precompiled (see [B
    | `gpu-weak-3d` | 4 | 1 to 16 GH200, 256 × 256 × 256 per GPU | `gpu-weak-3d` |
    | `gpu-strong-3d` | 4 | 1 to 16 GH200, 512 × 256 × 256 in total (the grid of the 3D videos) | `gpu-strong-3d` |
 
-4. submits a job `collect` that starts when all jobs have ended. It merges the raw data of each experiment of the campaign into `docs/benchmarks/<experiment>.txt` of your repository (the other experiments keep their files), plots the figures of the 2D and the 3D solver into `results/` (those of the 3D solver end in `_3d` or `-3d`), writes the tables to `docs/benchmarks/summary.md` (`scripts/plot_benchmark.jl`) and restores `LocalPreferences.toml`. Commit the results to publish them. With `--no-copy` they go to `<rundir>/collected` instead.
+4. submits a job `collect` that runs after all others. It merges each experiment's raw data into `docs/benchmarks/<experiment>.txt` (other experiments keep their files), plots the figures into `results/` (3D ones end in `_3d` or `-3d`), writes the tables to `docs/benchmarks/summary.md` (`scripts/plot_benchmark.jl`) and restores `LocalPreferences.toml`. Commit the results to publish them; `--no-copy` writes to `<rundir>/collected` instead.
 
-While the campaign runs, the backend of the checkout is that of the current phase, so a Julia session started in it meanwhile uses that backend. Every benchmark job checks the backend before it starts; if a `prep` job fails, the jobs of its phase are cancelled.
+During the campaign the checkout's backend is that of the current phase, also for any Julia session started there. Each job checks the backend first; if a `prep` job fails, its phase is cancelled.
 
-The grid sizes, the variants of the solver and the process and thread counts of every job are at the top of `scripts/sbatch_daint_bench.sh`. `--jobs` submits only some of the benchmark jobs, 2D and 3D, e.g. `--jobs="gpu-weak gpu-strong-3d"`; `collect` merges whatever is in the run directory. The logs are in `<rundir>/logs/<job>.<jobid>.o`, and `squeue --me` shows the jobs.
+Grid sizes, solver variants and process and thread counts are at the top of `scripts/sbatch_daint_bench.sh`. `--jobs` submits a subset, e.g. `--jobs="gpu-weak gpu-strong-3d"`; `collect` merges whatever is in the run directory. Logs are in `<rundir>/logs/<job>.<jobid>.o`.
 
-`--quick` runs a short version on one node (small grids, 1 to 4 processes or threads, one repeat), whose jobs take a few minutes each. Run it first after changing the benchmark scripts; its results always go to `<rundir>/collected`. `--dry-run` prints the commands without submitting anything.
+`--quick` runs a few-minute version on one node (small grids, 1 to 4 processes or threads, one repeat), with results always in `<rundir>/collected`; use it after changing the benchmark scripts. `--dry-run` only prints the commands.
 
 For a quick look outside the campaign, one GPU:
 
@@ -77,9 +77,7 @@ Several GPUs, from inside an allocation with one task per GPU, with `MPICH_GPU_S
 srun -n N julia --project=. scripts/benchmark_scaling.jl [nx_lXny_l | --global nxXny] [--variants=...] [--out=FILE]
 ```
 
-Both scripts benchmark the 3D solver with `--3d`, the sizes then given as `nxXnyXnz`; the campaign runs them that way with `scripts/benchmark_daint.sh --3d`.
-
-The scaling jobs use GPU-aware MPI, so halo values go from GPU to GPU without a detour through host memory. MPI.jl uses the Cray MPICH of the uenv.
+With `--3d` both scripts benchmark the 3D solver, with sizes `nxXnyXnz`. The scaling jobs use GPU-aware MPI (Cray MPICH of the uenv), so halos go directly from GPU to GPU.
 
 ## High-fidelity 3D videos
 
@@ -88,32 +86,29 @@ jid=$(sbatch --parsable scripts/sbatch_daint_videos_3d.sh gear)
 sbatch --dependency=afterok:$jid scripts/sbatch_daint_render_3d.sh gear
 ```
 
-Each job runs one case of [scripts/generate_videos_3d.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos_3d.jl) on 8 GPUs (2 nodes): 512 × 256 × 256 cells and 10000 time steps, with a frame every 80 steps. The cases are `ball`, `gear`, `mike` and `tie` (see [Examples](@ref)). A frame of this grid takes about 670 MB, so the 125 frames of a case go to `$SCRATCH/cutcell_videos/<case>`. Time the steps first with a short job, e.g. `sbatch scripts/sbatch_daint_videos_3d.sh ball --nt=50`, to check that 10000 steps fit into the 24 h of the job.
+The first job runs one case (`ball`, `gear`, `mike` or `tie`, see [Examples](@ref)) of [scripts/generate_videos_3d.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos_3d.jl) on 8 GPUs (2 nodes): 512 × 256 × 256 cells, 10000 steps, a frame every 80. Each frame is about 670 MB, so the 125 frames go to `$SCRATCH/cutcell_videos/<case>`. Check first with a short job (e.g. `sbatch scripts/sbatch_daint_videos_3d.sh ball --nt=50`) that 10000 steps fit into 24 h.
 
-The second job starts once the simulation has finished and renders every frame with ParaView's `pvbatch`. The ParaView state `scripts/paraview/vis_state.pvsm` fixes the body contour, the seed line of the streamtubes, the colour range and the camera. It fits a body at ``x = -5`` in the default duct; another domain or body position may need its own state.
+The second job renders every frame with ParaView's `pvbatch`. The state `scripts/paraview/vis_state.pvsm` fixes the body contour, streamtube seeds, colour range and camera for a body at ``x = -5`` in the default duct; other setups may need their own state.
 
-The script lists further options (grid, number of steps, frame interval, output directory). With `--small` it runs a 64 × 32 × 32 grid for 40 steps, a quick local check of the whole pipeline wherever ParaView and ffmpeg are installed (the wing plates of the TIE fighter are then thinner than a cell and do not show):
+The script lists further options (grid, steps, frame interval, output directory). `--small` runs a 64 × 32 × 32 grid for 40 steps, a quick local check of the pipeline wherever ParaView and ffmpeg are installed (the TIE fighter's wings are then thinner than a cell and do not show):
 
 ```
 mpiexecjl -n 4 julia --project=. scripts/generate_videos_3d.jl ball --small
 bash scripts/make_video_3d.sh results/videos_3d_small/ball results/navier_stokes_3d_ball_small.mp4
 ```
 
-The rendering job needs a ParaView uenv with a headless (EGL) `pvbatch`. It uses the uenv `paraview` by default; set `PARAVIEW_UENV` to use another one, e.g. `PARAVIEW_UENV=paraview/6.0:v1 sbatch scripts/sbatch_daint_render_3d.sh gear`.
+Rendering needs a ParaView uenv with a headless (EGL) `pvbatch`, by default `paraview`; set `PARAVIEW_UENV` for another, e.g. `PARAVIEW_UENV=paraview/6.0:v1 sbatch scripts/sbatch_daint_render_3d.sh gear`.
 
 ## Reproducing the example videos
 
-The animations on the [Examples](@ref) page are GIFs made from the MP4 videos of the scripts:
+The [Examples](@ref) animations are GIFs made from the scripts' MP4 videos:
 
 | Animation | Simulation | Video |
 | :--- | :--- | :--- |
 | all 2D examples | `julia --project=. scripts/generate_videos_2d.jl` (or with the names of some cases, e.g. `array nozzle`) | written directly by the script |
-| 3D ball | `sbatch scripts/sbatch_daint_videos_3d.sh ball` | `sbatch scripts/sbatch_daint_render_3d.sh ball`, then the `ffmpeg` command it prints |
-| 3D gear | `sbatch scripts/sbatch_daint_videos_3d.sh gear` | `sbatch scripts/sbatch_daint_render_3d.sh gear`, then the `ffmpeg` command it prints |
-| 3D Mike | `sbatch scripts/sbatch_daint_videos_3d.sh mike` | `sbatch scripts/sbatch_daint_render_3d.sh mike`, then the `ffmpeg` command it prints |
-| 3D TIE fighter | `sbatch scripts/sbatch_daint_videos_3d.sh tie` | `sbatch scripts/sbatch_daint_render_3d.sh tie`, then the `ffmpeg` command it prints |
+| 3D ball, gear, Mike, TIE fighter | `sbatch scripts/sbatch_daint_videos_3d.sh <case>` with `<case>` = `ball`, `gear`, `mike`, `tie` | `sbatch scripts/sbatch_daint_render_3d.sh <case>`, then the `ffmpeg` command it prints |
 
-A video becomes a GIF 720 pixels wide with a palette computed from the video itself (the 2D ones are 480 pixels wide, at 8 frames per second and with 128 colours, to keep them small):
+A video becomes a 720-pixel GIF with its own palette (2D: 480 pixels, 8 fps, 128 colours):
 
 ```
 ffmpeg -i results/navier_stokes_3d_gear.mp4 \
@@ -121,7 +116,7 @@ ffmpeg -i results/navier_stokes_3d_gear.mp4 \
     results/navier_stokes_3d_gear.gif
 ```
 
-The GIFs in `results/` are committed and copied into the documentation by `docs/make.jl`; of the MP4 videos only that of the default cylinder case, `results/navier_stokes_2d.mp4`, is committed.
+The GIFs in `results/` are committed and copied into the docs by `docs/make.jl`; of the MP4s only `results/navier_stokes_2d.mp4` is committed.
 
 ## Profiling with Nsight Systems
 
@@ -129,7 +124,7 @@ The GIFs in `results/` are committed and copied into the documentation by `docs/
 sbatch scripts/sbatch_nsys.sh <variant> [nx_lXny_l]   # a variant of the solver, e.g. default or no-hide
 ```
 
-Each job runs a short case of one variant on 4 GPUs under `nsys` and writes one report per process, `nsys_<variant>.<rank>.nsys-rep`. Open a report in the Nsight Systems GUI to see the timeline, or summarise one pressure iteration on the command line:
+Each job runs a short case of one variant on 4 GPUs under `nsys`, writing `nsys_<variant>.<rank>.nsys-rep` per process. Open it in the Nsight Systems GUI, or summarise one pressure iteration:
 
 ```
 nsys export --type sqlite nsys_default.0.nsys-rep
@@ -140,7 +135,7 @@ python3 scripts/nsys_iteration.py nsys_default.0.sqlite
 
 ## The MPI test
 
-`Pkg.test()` starts the MPI test only with the MPI library that ships with MPI.jl. With the system MPI on daint, run it as its own job on 4 GPUs:
+`Pkg.test()` runs the MPI test only with MPI.jl's bundled MPI. With the system MPI on daint, run it as its own job on 4 GPUs:
 
 ```
 sbatch --ntasks-per-node=4 scripts/sbatch_daint.sh test-mpi

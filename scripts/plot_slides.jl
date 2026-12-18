@@ -2,13 +2,8 @@
 #
 #     julia --project=. scripts/plot_slides.jl
 #
-# writes results/slides_one_gpu.png (gpu-sweep, gpu-memcopy), slides_weak.png and
-# slides_weak_first.png (gpu-weak), slides_weak_8192.png (gpu-weak-large),
-# slides_strong.png (gpu-strong), slides_3d.png (gpu-sweep-3d, gpu-weak-3d),
-# slides_cpu.png (laptop-broadcast, laptop-sweep) and slides_cpu_gpu.png (laptop-sweep,
-# cpu-sweep, gpu-sweep), and prints the numbers shown in the figures. All values are medians
-# over the jobs. The laptop files are runs on an Apple M1 Pro (8 performance cores), see
-# docs/src/performance/single_device.md.
+# Writes results/slides_*.png and prints the numbers shown in them (medians over the jobs).
+# The laptop data are from an Apple M1 Pro, see docs/src/performance/single_device.md.
 using CairoMakie
 using Printf
 

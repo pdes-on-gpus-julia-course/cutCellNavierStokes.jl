@@ -1,10 +1,10 @@
 # Grid and device fields of the 2D solver.
 
-# Grid of the local block `dec` (see init_decomposition_2d) of the global nx_g × ny_g grid on
-# [-lx/2, lx/2] × [-ly/2, ly/2]: global cell centres (xc_g, yc_g) and vertices (xv_g, yv_g),
-# and the local ones (xc, yc, xv, yv), which are elements of the global ranges: the face
-# fractions computed from them are bitwise those of the serial run. `nx`, `ny` are the
-# local cell counts; the decomposition (communicator, topology, boundary flags) is included
+# Grid of the local block `dec` of the global nx_g × ny_g grid on
+# [-lx/2, lx/2] × [-ly/2, ly/2]. The local coordinates are taken from the global ranges, so
+# the face fractions are bitwise those of the serial run. `nx` and `ny` are the local cell
+# counts, and the grid also carries the decomposition (communicator, topology, boundary
+# flags).
 @views function make_grid_2d(lx, ly, nx_g, ny_g, dec)
     (; nx_l, ny_l, ox, oy) = dec
     dx = lx / nx_g

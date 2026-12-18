@@ -1,48 +1,15 @@
-# Weak- and strong-scaling benchmark of the 2D solver, or with `--3d` of the 3D solver, on
-# MPI processes, one device each.
+# Weak- and strong-scaling benchmark of the 2D solver, or with `--3d` the 3D solver, on MPI
+# processes, one device each.
 #
-#     srun -n N julia --project=. scripts/benchmark_scaling.jl [nx_lXny_l] [--variants=a,b]
-#          [--niter=N] [--nt=N] [--time=S] [--out=FILE]
-#     srun -n N julia --project=. scripts/benchmark_scaling.jl --global [nxXny] [...]
-#     srun -n N julia --project=. scripts/benchmark_scaling.jl --3d [--global] [nxXnyXnz]
-#          [...]
-#     mpiexecjl -n N julia --project=. scripts/benchmark_scaling.jl 256x256 --niter=100
+#     srun -n N julia --project=. scripts/benchmark_scaling.jl [--3d] [--global] [size]
+#          [--variants=a,b] [--niter=N] [--nt=N] [--time=S] [--out=FILE]
 #
-# Weak scaling (default): a fixed block of cells per MPI process (and device), the global
-# grid is the block times the process layout. The block defaults to 4096x4096, in 3D to
-# 256x256x256 (the same number of cells).
-#
-# Strong scaling (`--global`): the size is the global grid, which is split into equal
-# blocks, one per process. The grid defaults to 16384x16384, in 3D to 512x256x256 (the grid
-# of the 3D videos), and must be divisible by the layout. The layout is chosen by
-# MPI_Dims_create in both modes (e.g. 2 x 1 for 2 processes, 2 x 2 for 4, 4 x 2 for 8, 4 x 4
-# for 16; in 3D 2 x 2 x 2 for 8, 4 x 2 x 2 for 16).
-#
-# `--variants` names the variants of the solver to compare (default: default), from
-# VARIANTS in scripts/benchmark_common.jl. They run one after the other in the same MPI
-# job, so that drifts of the machine hit all of them alike.
-#
-# The timing is that of the course "Solving PDEs in parallel on GPUs with Julia", as in its
-# multi-xPU solver: the solver times itself (src/timing.jl). Every measurement is one call
-# of `navier_stokes_2d` (or `navier_stokes_3d`) with one warm-up step and `--nt` timed steps
-# (default 10) of exactly `niter` pressure iterations each (eps_tol = 0, nchck > niter).
-# Every process synchronises its device before and after every pressure solve; the times
-# are the maxima over the processes, and
-#
-#     t_it  = t_pressure / niter_timed            time per pressure iteration
-#     T_eff = A_eff / t_it per device,  A_eff = (2*2 + 3) * nx_l * ny_l * 8 B
-#                            (3D: A_eff = (2*2 + 1 + 3) * nx_l * ny_l * nz_l * 8 B)
-#     t_out = (t_loop - t_pressure) / nt_timed    time per step outside the pressure loop
-#
-# `--niter` fixes the iterations per step; by default a short calibration run per variant
-# chooses them so that the timed iterations take about `--time` seconds (default 10), a
-# multiple of 10 and at least 100 (the calibration gives the same value on all processes,
-# since the solver's times are maxima over them).
-#
-# Process 0 prints t_it, t_out and T_eff of one block, i.e. per device, and with
-# `--out=FILE` appends a line per variant to FILE, in the format of SOLVER_COLUMNS (3D:
-# SOLVER_COLUMNS_3D) in scripts/benchmark_common.jl. scripts/plot_benchmark.jl computes the
-# efficiencies of the 2D runs.
+# Weak scaling (default): `size` is the block per process (default 4096x4096, 3D
+# 256x256x256). Strong scaling (`--global`): `size` is the global grid (default 16384x16384,
+# 3D 512x256x256), divisible by the process layout from MPI_Dims_create. The other flags are
+# those of benchmark.jl (`--time` defaults to 10). Times are maxima over the processes,
+# T_eff is per device; process 0 prints and writes `--out`. Method:
+# docs/src/performance/index.md.
 using CutCellNavierStokes
 using LinearAlgebra
 using Printf

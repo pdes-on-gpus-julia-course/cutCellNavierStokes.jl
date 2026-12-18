@@ -1,29 +1,21 @@
-# Flow past the Mandelbrot set: a body that is not a shape but the result of an iteration,
-# on a grid fine enough to resolve its small bulbs. Meant for a GPU.
+# Flow past the Mandelbrot set, on a grid fine enough to resolve its small bulbs. Meant for
+# a GPU.
 #
 #     julia --project=. scripts/mandelbrot_2d.jl [--nx=1024] [--nt=N] [--scale=3] [--test]
 #
-# Options:
-#   --nx=N    cells in x (default 1024), with ny = nx / 2
-#   --nt=N    time steps (default 30000 · nx / 256, the simulated time of the gallery runs)
-#   --scale=S length of one unit of the complex plane (default 3): the set is 2.5 S long
-#             and 2.2 S high, in a channel of 20 × 10
-#   --test    200 steps without a video, then an estimate of the time of the full run
-#             (the full run prints nothing until it has finished)
+#   --nx=N     cells in x (default 1024), ny = nx / 2
+#   --nt=N     time steps (default 30000 · nx / 256, the simulated time of the gallery runs)
+#   --scale=S  length of one unit of the complex plane (default 3)
+#   --test     200 steps without video, then an estimate of the full run time (the full run
+#              prints nothing until it has finished)
 #
-# The settings are those of the developed-flow videos of the gallery (viscosity 0.01,
-# pressure gradient 0.015). The video shows the last tenth of the run in 250 frames and is
-# written to results/navier_stokes_2d_mandelbrot.mp4. A GIF for the documentation:
-#
-#     ffmpeg -i results/navier_stokes_2d_mandelbrot.mp4 \
-#         -vf "fps=8,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse" \
-#         results/navier_stokes_2d_mandelbrot.gif
+# Writes results/navier_stokes_2d_mandelbrot.mp4 (last tenth of the run); for a GIF see
+# docs/src/daint.md.
 using CutCellNavierStokes
 
-# The Mandelbrot set as a body: the point c belongs to the set if z -> z^2 + c stays bounded.
-# (xi, yi) is the middle of the set on its axis and `scale` the length of one unit of the
-# complex plane; the antenna points upstream. Only the sign of the potential matters. Filaments thinner than a cell
-# are not seen by the grid, so a small `maxiter` is enough.
+# The Mandelbrot set as a body: c is solid if z -> z^2 + c stays bounded. (xi, yi) is the
+# middle of the set on its axis, the antenna points upstream. Filaments thinner than a cell
+# are not resolved anyway, so a small `maxiter` is enough.
 function mandelbrot(xi, yi, scale; maxiter = 50)
     function potential(x, y)
         c = complex((x - xi) / scale - 0.75, (y - yi) / scale)

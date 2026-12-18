@@ -1,17 +1,10 @@
-# Evaluates the runs of the flow checks (docs/src/flow_checks.md), written by
-# scripts/flow_checks_2d.jl into docs/flow_checks:
+# Evaluates the runs of scripts/flow_checks_2d.jl in docs/flow_checks
+# (docs/src/flow_checks.md):
 #
 #     julia --project=. scripts/plot_flow_checks.jl
 #
-# Prints a table with, for every run, the Reynolds number, whether the flow rate has
-# settled, and the measure of its check (amplitude, asymmetry or resistance), all over the
-# last quarter of the run. Writes results/flow_checks.png with four panels:
-#
-# - wall gap: cross-stream velocity 3 diameters behind the cylinder, near the wall and, as a
-#   reference, in the middle of the channel (docs/shedding/eta0.01_nx256.txt, same settings);
-# - tandem: cross-stream velocity 3 diameters behind each cylinder;
-# - expansion: how far the jet has left the axis, against its Reynolds number Q / eta;
-# - porous: the resistance f / (eta Q) against the Reynolds number of the cylinders.
+# Prints a table per run (Reynolds number, whether Q has settled, the measure of its check,
+# all over the last quarter of the run) and writes results/flow_checks.png.
 using CairoMakie
 using Printf
 using Statistics

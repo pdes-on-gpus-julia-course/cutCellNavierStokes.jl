@@ -1,15 +1,13 @@
-# Benchmark of the serial broadcasting reference (test/broadcast_reference_2d.jl), the code
-# of the solver before the kernel port, for the comparison with the kernels on a laptop:
+# Benchmark of the serial broadcasting reference (test/broadcast_reference_2d.jl), the
+# solver before the kernel port:
 #
 #     julia --project=. --threads=1 scripts/benchmark_broadcast.jl [nx ...] [--time=S]
 #          [--out=FILE]
 #
-# Without sizes the sweep of scripts/benchmark.jl is run (ny = nx / 2 from 64 to 2048). The
-# reference does not time itself, so t_it is the difference of the wall times of two calls
-# with nt = 4 steps of 10 and of `n2` pressure iterations (the fastest of 3 calls each),
-# with `n2` chosen so that the longer call takes about `--time` seconds (default 2). With
-# `--out=FILE` a line per grid is appended in the format of SOLVER_COLUMNS in
-# scripts/benchmark_common.jl, with the variant `broadcast` and without t_out (NaN).
+# Sizes as in benchmark.jl. The reference does not time itself, so t_it is the difference of
+# the wall times of calls with 10 and `n2` pressure iterations, `n2` chosen so that a call
+# takes about `--time` seconds (default 2). `--out` records have the variant `broadcast` and
+# t_out = NaN.
 using CutCellNavierStokes
 using LinearAlgebra
 using Printf

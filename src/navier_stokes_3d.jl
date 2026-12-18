@@ -1,94 +1,20 @@
 """
     navier_stokes_3d(; kwargs...)
 
-Simulate 3D incompressible flow through a duct with an immersed rigid body and return the
-final fields.
+Simulate 3D incompressible flow past a rigid body in the duct
+`[-lx/2, lx/2] × [-ly/2, ly/2] × [-lz/2, lz/2]`, driven from rest by the pressure drop
+`f * lx`. The keywords are those of [`navier_stokes_2d`](@ref), with these differences:
 
-The duct is `[-lx/2, lx/2] × [-ly/2, ly/2] × [-lz/2, lz/2]` with no-slip walls at the sides
-in y and z. The fluid starts at rest and is driven by the pressure drop `f * lx` between
-inlet and outlet. Time stepping uses Chorin's projection method; the body is represented with
-variational cut cells, as in [`navier_stokes_2d`](@ref).
+- `lz = 10.0`, `nz = 64`, `dimz = 0`: size, cells and MPI processes in z; `nx = 128`,
+  `ny = 64` by default.
+- `potential = ball(-lx / 4, 0.05, 0.05, 1.0)`: the body, `(x, y, z) -> phi`; see
+  [`ball`](@ref).
+- `do_vis = true`, `nvis = 100`, `vis_start = 1`, `outdir = "results/navier_stokes_3d"`:
+  VTK output of `P`, `V` and `phi`; open `navier_stokes_3d.pvd` in ParaView.
+- No `probes`, `outfile` or `vort_range`.
 
-# Keywords
-
-Physics:
-- `lx = 20.0`, `ly = 10.0`, `lz = 10.0`: length, height and depth of the duct.
-- `eta = 1e-3`: kinematic viscosity (the density is 1).
-- `f = 1.0`: mean pressure gradient along the duct.
-- `Pout = 0.0`: pressure at the outlet. The inlet pressure is `Pout + f * lx`.
-- `potential = ball(-lx / 4, 0.05, 0.05, 1.0)`: the body, a function `(x, y, z) -> phi` with
-  `phi > 0` in the fluid and `phi <= 0` in the solid. See [`ball`](@ref); bodies are
-  combined with [`body_union`](@ref), [`body_intersection`](@ref) and [`complement`](@ref).
-  The default ball sits slightly off the centreline to break the symmetry of the flow.
-
-Numerics:
-- `nx = 128`, `ny = 64`, `nz = 64`: number of cells in x, y and z.
-- `nt = 5000`: number of time steps. The step size is chosen by the solver.
-- `eps_tol = 1e-6`: the pressure iterations stop when the largest continuity residual is
-  below this value.
-- `niter = 50nx`: maximum number of pressure iterations per time step.
-- `nchck = nx`: the residual is checked every `nchck` pressure iterations.
-- `ndrel = 10`: the acceleration parameter of the pressure iterations is updated every
-  `ndrel` iterations.
-
-Parallelisation:
-- `dimx = 0`, `dimy = 0`, `dimz = 0`: number of MPI processes in x, y and z. With `0` the
-  layout is chosen by `MPI_Dims_create`. `nx`, `ny` and `nz` must be divisible by `dimx`,
-  `dimy` and `dimz`.
-- `hide_comm = true`: on the GPU, overlap the halo exchange of the pressure with the
-  update of the inner cells (ParallelStencil's `@hide_communication`). Only active with
-  several processes and blocks wider than 32 × 4 × 4 cells; no effect with Threads.
-- `event_wait = true`: with `hide_comm`, order the overlapping streams with CUDA events
-  instead of a full wait for the GPU before each pressure update. Same results; `false`
-  uses `@hide_communication`, for benchmarking.
-- `direct_halo = true`: exchange the pressure halo with one message per side, all six sides
-  at once, instead of `update_halo!` of ImplicitGlobalGrid. Same results. On the GPU only
-  with CUDA-aware MPI (`IGG_CUDAAWARE_MPI=1`), otherwise `update_halo!` is used.
-- `fuse_kernels = true`: compute the residual of the pressure iteration in one kernel that
-  forms the face fluxes inline, instead of writing them to `qx`, `qy` and `qz` first. Same
-  results, less memory traffic; `false` runs the four separate kernels.
-- `fuse_update = true`: run a whole pressure iteration (residual, search vector and the
-  pressure update of the next iteration) in one kernel, with a second pressure buffer. Used
-  in the iterations without convergence check or update of the damping. Same results, less
-  memory traffic; `false` runs the separate kernels in every iteration, and so does
-  `fuse_kernels = false`.
-- `sync_kernels = false`: wait for every kernel before launching the next. Same results,
-  slower on the GPU; for benchmarking. No effect with Threads.
-
-Output:
-- `do_vis = true`: write the fields as VTK files for ParaView: pressure `P`, velocity `V`
-  (in the cell centres) and the body potential `phi` (the body is its contour at 0).
-- `nvis = 100`: a frame is written every `nvis` time steps, and after the last step.
-- `vis_start = 1`: no frames before time step `vis_start`, e.g. to leave out the start of
-  the flow from rest. The last step is always written.
-- `outdir = "results/navier_stokes_3d"`: where the files are written. Open
-  `navier_stokes_3d.pvd` in ParaView: it lists the frames with their times. Each frame is
-  one `.pvtr` file with a directory holding a block per MPI process.
-- `verbose = true`: print one line per time step.
-
-# Returns
-
-A named tuple `(; Vx, Vy, Vz, P, theta, omega_x, omega_y, omega_z, xc, yc, zc, xv, yv, zv, t, perf)`:
-- `Vx` `(nx+1, ny, nz)`, `Vy` `(nx, ny+1, nz)`, `Vz` `(nx, ny, nz+1)`: velocities on the
-  cell faces.
-- `P` `(nx, ny, nz)`: pressure in the cell centres.
-- `theta` `(nx, ny, nz)`: divergence of the fluid flux.
-- `omega_x`, `omega_y`, `omega_z`: fluid fractions of the face areas, sized like `Vx`, `Vy`
-  and `Vz`.
-- `xc`, `yc`, `zc`, `xv`, `yv`, `zv`: coordinates of the cell centres and cell corners.
-- `t`: the simulated time.
-- `perf`: timings of the time loop, as in [`navier_stokes_2d`](@ref), with
-  `A_eff = (2·2 + 1 + 3) · nx_l · ny_l · nz_l · 8` bytes of the local block (the pressure and
-  the search direction read and written, the right-hand side and the three face fractions
-  read). The mean wall time of a timed step is `t_loop / nt_timed`.
-
-The arrays are plain `Array`s on the host, whatever the backend (see
-[`CutCellNavierStokes.set_backend`](@ref)).
-
-When started on several MPI processes (e.g. `mpiexecjl -n 8 julia --project script.jl`), the
-grid is split into `dimx × dimy × dimz` equal blocks, one per process and device. Process 0
-writes the log and the collection and returns the fields of the whole grid; the other
-processes return `nothing`. Every process writes its own block of each frame.
+Returns `(; Vx, Vy, Vz, P, theta, omega_x, omega_y, omega_z, xc, yc, zc, xv, yv, zv, t,
+perf)` on process 0 and `nothing` on the others.
 """
 function navier_stokes_3d(;
     # physics

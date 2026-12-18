@@ -1,6 +1,6 @@
-# Direct halo exchange of the pressure: one message per side, all four sides at once.
-# ImplicitGlobalGrid's update_halo! exchanges x, then y (it also fills the corners), with a
-# wait for each; no pressure stencil reads the corners, so they are not exchanged here.
+# Direct halo exchange of the pressure: one message per side, all four at once.
+# ImplicitGlobalGrid's update_halo! also fills the corners and waits after each direction.
+# No pressure stencil reads the corners, so they are skipped here.
 
 # boundary values of P into the send buffers: rows 2 and nx+1, columns 2 and ny+1
 @parallel_indices (i) function pack_halo_2d!(s_left, s_right, s_bottom, s_top, P, nx, ny)

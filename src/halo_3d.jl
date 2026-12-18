@@ -1,10 +1,8 @@
-# Direct halo exchange of the pressure in 3D: one message per side, all six sides at once, as
-# in halo_2d.jl. ImplicitGlobalGrid's update_halo! exchanges x, then y, then z (it also fills
-# the edges and corners), with a wait for each; no pressure stencil reads the edges or
-# corners, so they are not exchanged here.
+# Direct halo exchange of the pressure in 3D, as in halo_2d.jl: one message per side, all
+# six at once. Edges and corners are skipped, since no pressure stencil reads them.
 
-# boundary values of P into the send buffers: the planes 2 and n+1 of each direction, without
-# the ghost values of the other directions
+# boundary values of P into the send buffers: the planes 2 and n+1 of each direction,
+# without the ghost values of the other directions
 @parallel_indices (i, j) function pack_halo_3d!(
     s_left,
     s_right,
@@ -73,9 +71,8 @@ end
     return
 end
 
-# Neighbours and buffers, allocated once per run; `nothing` (use update_halo!) if not
-# requested, on one process, or without CUDA-aware MPI on the GPU (direct_halo_supported,
-# halo_2d.jl).
+# Neighbours and buffers, allocated once per run. `nothing` means update_halo! is used: when
+# not requested, on one process, or on the GPU without CUDA-aware MPI.
 function halo_buffers_3d(grid, direct_halo)
     (; nx, ny, nz, nprocs, comm) = grid
     direct_halo && nprocs > 1 && direct_halo_supported() || return nothing
