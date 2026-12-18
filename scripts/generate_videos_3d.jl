@@ -9,8 +9,7 @@
 # daint by scripts/sbatch_daint_render_3d.sh, elsewhere by scripts/make_video_3d.sh.
 #
 # The state fixes the duct (20 × 10 × 10), the file name navier_stokes_3d.pvd, the
-# streamtube seeds and the camera for a body at x = -5 of about unit size: both bodies sit
-# there, the gear (axis along the flow) with a disc of about the radius of the ball.
+# streamtube seeds and the camera for a body at x = -5, where all four bodies sit.
 #
 # Options:
 #   --outroot=DIR   where the frames of the cases go, one directory per case. Default
@@ -19,9 +18,9 @@
 #   --nt=N          number of time steps (default 10000), e.g. --nt=50 to time a step
 #   --nvis=N        a frame every N steps (default 80: 125 frames, 12.5 s of video at 10 fps)
 #   --grid=NXxNYxNZ number of cells (default 512x256x256); each must be divisible by the
-#                   process layout. Below about 128 × 64 × 64 the gear's disc (0.3 thick)
-#                   is thinner than a cell and does not show in the video, and neither do
-#                   the wing plates of the TIE fighter (0.1 thick).
+#                   process layout. Below about 256 × 128 × 128 the wing plates of the TIE
+#                   fighter (0.1 thick) are thinner than a cell and do not show in the
+#                   video; the gear's disc (0.7 thick) needs about 32 × 16 × 16.
 #   --small         64 × 32 × 32 grid, 40 steps, a frame every 10, frames under
 #                   results/videos_3d_small: a quick local check, e.g.
 #                   mpiexecjl -n 4 julia --project=. scripts/generate_videos_3d.jl ball --small
@@ -30,7 +29,7 @@ using CutCellNavierStokes
 
 const CASES = Dict(
     "ball" => ball(-5.0, 0.05, 0.05, 1.0),
-    # disc radius 0.84 × 1.25 ≈ 1.05, teeth and holes facing the flow
+    # disc radius 0.84 × 3 ≈ 2.5, teeth and holes facing the flow
     "gear" => gear(-5.0, 0.05, 0.05, 3; axis = :x),
     "mike" => monster(-5.0, 0.05, 0.05, 4.0),
     # 7 high, 4.9 wide, 5.6 long; wings edge-on to the flow

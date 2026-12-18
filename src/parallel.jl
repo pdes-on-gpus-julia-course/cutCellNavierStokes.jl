@@ -111,6 +111,7 @@ function init_decomposition_3d(nx, ny, nz; dimx = 0, dimy = 0, dimz = 0)
         back = coords[3] == dims[3] - 1,
     )
 end
+
 """
     CutCellNavierStokes.finalize_decomposition()
 

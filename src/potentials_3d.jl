@@ -78,9 +78,9 @@ end
 """
     monster(xi, yi, zi, s)
 
-Mike (from Monsters Inc., Pixar) standing upright along `y` and facing upstream (`-x`), with the centre of its
-bounding box at `(xi, yi, zi)` and half its height `s`; it is `1.42s` wide (in `z`) and
-`1.13s` deep (in `x`).
+Mike (from Monsters, Inc., Pixar) standing upright along `y` and facing upstream (`-x`), with
+the centre of its bounding box at `(xi, yi, zi)` and half its height `s`; it is `1.42s` wide
+(in `z`) and `1.13s` deep (in `x`).
 
 A port of the signed distance function of the monster by Inigo Quilez
 (<https://www.shadertoy.com/view/MsXGWr>, CC BY-NC-SA 3.0, with changes by NVIDIA under the
