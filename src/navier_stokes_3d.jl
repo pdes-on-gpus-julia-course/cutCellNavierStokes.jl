@@ -107,6 +107,10 @@ function navier_stokes_3d(;
                 fuse_update = fuse_update && fuse_kernels,
             )
             pressure_toc!(timer, it, t0, iters)
+            verbose &&
+                grid.me == 0 &&
+                iters >= niter &&
+                @printf("  pressure not converged in %d iterations\n", niter)
 
             # corrector: subtract the pressure gradient
             project!(F, ops, grid, delta_t)

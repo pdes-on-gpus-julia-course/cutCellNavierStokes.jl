@@ -68,7 +68,6 @@ end
         Colorbar(fig[i, 1][1, 2], plt[i])
     end
 
-    display(fig)
     anim = VideoStream(fig)
 
     return (; fig, plt, anim, Vc, vort_z, Vx_h, Vy_h, Vx_d, Vy_d)

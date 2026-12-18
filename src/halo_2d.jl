@@ -45,8 +45,10 @@ end
     return
 end
 
-# MPI can read device buffers only with CUDA-aware MPI (IGG_CUDAAWARE_MPI, as for IGG)
-direct_halo_supported() = BACKEND == "Threads" || get(ENV, "IGG_CUDAAWARE_MPI", "0") != "0"
+# MPI can read device buffers only with CUDA-aware MPI (IGG_CUDAAWARE_MPI > 0, read as IGG
+# reads it)
+direct_halo_supported() =
+    BACKEND == "Threads" || parse(Int, get(ENV, "IGG_CUDAAWARE_MPI", "0")) > 0
 
 # Neighbours and buffers, allocated once per run; `nothing` (use update_halo!) if not
 # requested, on one process, or without CUDA-aware MPI on the GPU.

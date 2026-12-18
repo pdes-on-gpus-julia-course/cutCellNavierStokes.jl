@@ -1,6 +1,6 @@
 name = "CutCellNavierStokes"
 uuid = "a08bacd5-59da-4a83-8db7-f043cda67e67"
-version = "1.0.0"
+version = "2.0.0"
 authors = ["Clemens Herfarth <cherfarth@ethz.ch>", "Henry Schrader <hschrader@ethz.ch>"]
 
 [deps]

@@ -33,7 +33,7 @@ function navier_stokes_2d(;
     # physics
     lx = 20.0,       # domain length
     ly = 10.0,       # domain height
-    eta = 1e-3,        # fluid viscosity, density ρ = 1
+    eta = 1e-3,      # fluid viscosity, density ρ = 1
     f = 1.0,         # pressure gradient in the x direction
     Pout = 0.0,      # outlet pressure
     potential = cylinder(-lx / 4, 0.05, 1.0), # body, fluid where potential > 0
@@ -120,6 +120,10 @@ function navier_stokes_2d(;
                 fuse_update = fuse_update && fuse_kernels,
             )
             pressure_toc!(timer, it, t0, iters)
+            verbose &&
+                grid.me == 0 &&
+                iters >= niter &&
+                @printf("  pressure not converged in %d iterations\n", niter)
 
             # corrector: subtract the pressure gradient
             project!(F, ops, grid, delta_t)

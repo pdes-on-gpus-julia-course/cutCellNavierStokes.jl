@@ -1,3 +1,6 @@
+# Stages of one time step of the 3D solver (Chorin projection).
+
+# global maximum of |Vx|, |Vy| and |Vz| over the inner values
 @views function max_abs_velocity(F::Fields3D, grid)
     Vx_max = global_max(maximum(abs, F.Vx[2:(end-1), 2:(end-1), 2:(end-1)]), grid.comm)
     Vy_max = global_max(maximum(abs, F.Vy[2:(end-1), 2:(end-1), 2:(end-1)]), grid.comm)
