@@ -19,3 +19,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+Exception: the functions `gear`, `monster` and `tie_fighter` in src/potentials_3d.jl
+are ports of Shadertoy shaders by P. Malin (https://www.shadertoy.com/view/Msl3Rn),
+I. Quilez (https://www.shadertoy.com/view/MsXGWr) and Nimitz
+(https://www.shadertoy.com/view/ltfGDs), with changes by NVIDIA, released under the
+Creative Commons Attribution-NonCommercial-ShareAlike 3.0 license
+(https://creativecommons.org/licenses/by-nc-sa/3.0/). These functions, and images and
+videos rendered from them, are distributed under that license, not the MIT license above.

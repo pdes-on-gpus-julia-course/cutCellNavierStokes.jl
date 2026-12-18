@@ -17,7 +17,7 @@ end
 Gear wheel with centre `(xi, yi, zi)`, filling the cube of half-width `s` around it, with
 its rotation axis along `axis` (`:x`, `:y` or `:z`).
 
-A port of the signed distance function of the gear by P_Malin
+A port of the signed distance function of the gear by P. Malin
 (<https://www.shadertoy.com/view/Msl3Rn>, CC BY-NC-SA 3.0, with changes by NVIDIA under the
 same license): a thin disc of radius `0.84s` with 16 teeth and four holes, on a finned hub
 that extends from the disc to the face of the cube in the `-axis` direction. The potential

@@ -44,7 +44,7 @@ Top to bottom: velocity magnitude, vorticity, pressure. The array and the nozzle
 
 A pressure drop drives the flow. Each time step uses Chorin's projection method (Chorin, 1968) with an accelerated pseudo-transient pressure solver (Räss et al., 2022). A body is a function `potential(x, y)` (or `potential(x, y, z)`) that is positive in the fluid, handled with the variational cut cells of Batty et al. (2007) on a staggered grid. The gear above is a multi-GPU run on daint, rendered from the VTK output in ParaView.
 
-**[Read the documentation](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/)**
+**[Read the documentation](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/)**
 
 ## Quick start
 
@@ -74,16 +74,16 @@ mpiexecjl -n 4 julia --project=. script.jl
 
 ## Documentation
 
-- [Usage](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/usage/): keywords, returned fields, defining bodies
-- [Backends and MPI](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/backends/): CPU threads, GPU, several processes
-- [Method](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/method/): equations and numerical scheme
-- [Onset of vortex shedding](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/shedding/): critical Reynolds number of the cylinder wake
-- [Flow checks](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/flow_checks/): four known flow effects, from a wall-bounded cylinder to Darcy's law
-- [Examples](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/examples/): 2D and 3D gallery, comparison with an exact solution
-- [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/performance/): 2D and 3D benchmarks on Grace CPU, GH200 and up to 16 GPUs
-- [Running on a cluster (daint)](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/daint/): setup, job scripts, making the 3D videos
-- [Development](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/development/): tests, formatting, building the documentation
-- [References](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/references/): all sources
+- [Usage](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/usage/): keywords, returned fields, defining bodies
+- [Backends and MPI](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/backends/): CPU threads, GPU, several processes
+- [Method](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/method/): equations and numerical scheme
+- [Onset of vortex shedding](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/shedding/): critical Reynolds number of the cylinder wake
+- [Flow checks](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/flow_checks/): four known flow effects, from a wall-bounded cylinder to Darcy's law
+- [Examples](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/examples/): 2D and 3D gallery, comparison with an exact solution
+- [Performance](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/): 2D and 3D benchmarks on Grace CPU, GH200 and up to 16 GPUs
+- [Running on a cluster (daint)](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/daint/): setup, job scripts, making the 3D videos
+- [Development](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/development/): tests, formatting, building the documentation
+- [References](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/references/): all sources
 
 ## Performance in brief
 
@@ -99,7 +99,7 @@ On CSCS daint (GH200 nodes), per pressure iteration:
 | 3D: weak scaling, 16 GH200, 256 × 256 × 256 each | efficiency 0.92 |
 | 3D: strong scaling, 512 × 256 × 256 on 16 GH200 | speedup 9.3, efficiency 0.58 |
 
-`scripts/benchmark_daint.sh` runs them all; details on the [performance pages](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/performance/).
+`scripts/benchmark_daint.sh` runs them all; details on the [performance pages](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/dev/performance/).
 
 ## References
 
@@ -135,8 +135,12 @@ Software:
 - S. Omlin, L. Räss (2024). High-performance xPU stencil computations in Julia. *Proceedings of the JuliaCon Conferences* 6(64), 138. [doi:10.21105/jcon.00138](https://doi.org/10.21105/jcon.00138). [ParallelStencil.jl](https://github.com/omlins/ParallelStencil.jl), the kernels on CPU and GPU.
 - S. Omlin, L. Räss, I. Utkin (2024). Distributed parallelization of xPU stencil computations in Julia. *Proceedings of the JuliaCon Conferences* 6(65), 137. [doi:10.21105/jcon.00137](https://doi.org/10.21105/jcon.00137). [ImplicitGlobalGrid.jl](https://github.com/eth-cscs/ImplicitGlobalGrid.jl), the distribution over MPI processes.
 
+## Authors and license
+
+Clemens Herfarth and Henry Schrader, for the ETH Zurich course *Solving partial differential equations in parallel on GPUs* (2026). MIT license, except `gear`, `monster` and `tie_fighter` (see [LICENSE](LICENSE)); to cite, see [CITATION.cff](CITATION.cff).
+
 ## Use of AI tools
 
-AI tools were used for the documentation, the scripts, the tests, the benchmarking, for commenting the source code, for porting the level-set functions from the SDF dataset to julia and for small refactors of the source code. AI tools were used as a tutor when writing the source code and for debugging.
+AI tools were used for the documentation, the scripts, the tests, the benchmarking, for commenting the source code, for porting the level-set functions from the SDF dataset to Julia and for small refactors of the source code. AI tools were used as a tutor when writing the source code and for debugging.
 
 ![Footer](https://capsule-render.vercel.app/api?type=venom&color=0:2ec4b6,50:00b4d8,100:0077b6&height=120&section=footer)

@@ -111,4 +111,4 @@ navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 3.0; axis = :x), nt = 1000
 - **Output**: every `nvis` steps (default 100, from `vis_start` on) a VTK frame goes to `outdir` (default `results/navier_stokes_3d`) with the pressure `P`, the cell-centred velocity `V` and the potential `phi`. Open `navier_stokes_3d.pvd` in ParaView; the body is the contour `phi = 0`. [Running on a cluster (daint)](@ref) shows how to make a video.
 - **Returned fields**: `Vx`, `Vy`, `Vz`, `P`, `theta`, `omega_x`, `omega_y`, `omega_z`, the coordinates, `t` and `perf`; no time series. The performance switches (`hide_comm`, `event_wait`, `direct_halo`, `fuse_kernels`, `fuse_update`, `sync_kernels`) are those of 2D.
 
-The default 3D grid has 64 times as many cells as the 2D one; use a GPU for anything beyond a test.
+The default 3D grid has 16 times as many cells as the 2D one; use a GPU for anything beyond a test.
