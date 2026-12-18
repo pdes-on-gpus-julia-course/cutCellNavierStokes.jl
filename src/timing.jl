@@ -1,5 +1,10 @@
+# Wall-clock timing of the time loop, returned as `perf` by the solvers: the first step is a
+# warm-up, after it the device is synchronised before and after every pressure solve.
+
 const NT_WARMUP = 1
 
+# A_eff in GB: P and DP are read and written (2 · 2 arrays), the right-hand side and the
+# face fractions (two in 2D, three in 3D) are only read
 a_eff_2d(nx, ny) = (2 * 2 + 1 + 2) * nx * ny * sizeof(Float64) / 1e9
 a_eff_3d(nx, ny, nz) = (2 * 2 + 1 + 3) * nx * ny * nz * sizeof(Float64) / 1e9
 

@@ -191,7 +191,7 @@ navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 3.0; axis = :x))
 
 ![Flow past a gear in 3D](assets/results/navier_stokes_3d_gear.gif)
 
-This animation comes from the same kind of run as the ball (8 GPUs, 512 × 256 × 256 cells, 10000 time steps, a frame every 80) and is rendered with the same ParaView state.
+This animation comes from the same kind of multi-GPU run on daint as the ball and is rendered with the same ParaView state.
 
 ## Flow past a Mike Wazowski (Pixar) in 3D
 
@@ -201,7 +201,7 @@ A body with fine features (horns, fingers, toes and an open mouth): a monster (p
 navier_stokes_3d(; potential = monster(-5.0, 0.05, 0.05, 4.0))
 ```
 
-Resolving its fingers needs a fine grid: at `s = 1.5` they are about 0.06 thick.
+Resolving its fingers needs a fine grid: at `s = 4` they are about 0.16 thick, one cell of the default grid.
 
 ![Flow past a monster in 3D](assets/results/navier_stokes_3d_mike.gif)
 
@@ -215,7 +215,7 @@ navier_stokes_3d(; potential = tie_fighter(-5.0, 0.05, 0.05, 3.5))
 
 Its wing plates are about 0.1 thick at `s = 3.5`, so they need the fine grid of the video runs.
 
-![Flow past TIE fighter in 3D](assets/results/navier_stokes_3d_tie.gif)
+![Flow past a TIE fighter in 3D](assets/results/navier_stokes_3d_tie.gif)
 
 [Reproducing the example videos](@ref) lists the commands behind every animation on this page.
 

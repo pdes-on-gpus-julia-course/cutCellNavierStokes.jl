@@ -108,7 +108,7 @@ The cut cells stop fluid from passing through a body, but they only approximate 
 
 ```julia
 navier_stokes_3d(; potential = ball(-5.0, 0.05, 0.05, 1.0))                    # the default
-navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 1.25; axis = :x), nt = 1000)
+navier_stokes_3d(; potential = gear(-5.0, 0.05, 0.05, 3.0; axis = :x), nt = 1000)
 ```
 
 The differences to 2D:

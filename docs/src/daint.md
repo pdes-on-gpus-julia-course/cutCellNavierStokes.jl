@@ -90,9 +90,9 @@ sbatch --dependency=afterok:$jid scripts/sbatch_daint_render_3d.sh gear
 
 Each job runs one case of [scripts/generate_videos_3d.jl](https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl/blob/main/scripts/generate_videos_3d.jl) on 8 GPUs (2 nodes): 512 × 256 × 256 cells and 10000 time steps, with a frame every 80 steps. The cases are `ball`, `gear`, `mike` and `tie` (see [Examples](@ref)). A frame of this grid takes about 670 MB, so the 125 frames of a case go to `$SCRATCH/cutcell_videos/<case>`. Time the steps first with a short job, e.g. `sbatch scripts/sbatch_daint_videos_3d.sh ball --nt=50`, to check that 10000 steps fit into the 24 h of the job.
 
-The second job starts once the simulation has finished and renders every frame with ParaView's `pvbatch`. The ParaView state `scripts/paraview/vis_state.pvsm` fixes the body contour, the seed line of the streamtubes, the colour range and the camera. It fits a body of about unit size at ``x = -5`` in the default duct; another domain or body may need its own state.
+The second job starts once the simulation has finished and renders every frame with ParaView's `pvbatch`. The ParaView state `scripts/paraview/vis_state.pvsm` fixes the body contour, the seed line of the streamtubes, the colour range and the camera. It fits a body at ``x = -5`` in the default duct; another domain or body position may need its own state.
 
-The script lists further options (grid, number of steps, frame interval, output directory). With `--small` it runs a 64 × 32 × 32 grid for 40 steps, a quick local check of the whole pipeline wherever ParaView and ffmpeg are installed (the gear's disc is then thinner than a cell and does not show):
+The script lists further options (grid, number of steps, frame interval, output directory). With `--small` it runs a 64 × 32 × 32 grid for 40 steps, a quick local check of the whole pipeline wherever ParaView and ffmpeg are installed (the wing plates of the TIE fighter are then thinner than a cell and do not show):
 
 ```
 mpiexecjl -n 4 julia --project=. scripts/generate_videos_3d.jl ball --small

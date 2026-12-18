@@ -42,7 +42,7 @@ The same solver with different bodies; several bodies and combined shapes take o
 
 ![Flow past a gear in 3D: streamtubes seeded on a slice](results/navier_stokes_3d_gear.gif)
 
-The fluid starts at rest and is driven by a pressure drop between inlet and outlet. Time stepping uses Chorin's projection method (Chorin, 1968), and the pressure equation is solved with the accelerated pseudo-transient method (Räss et al., 2022). Bodies are described by a function `potential(x, y)` (or `potential(x, y, z)` in 3D) that is positive in the fluid, and are represented on a regular staggered grid with the variational cut-cell approach of Batty et al. (2007). The gear, Mike and TIE fighter bodies are Julia ports of Shadertoy shaders from the SDF explorer dataset (Takikawa et al., 2022). In 3D the solver writes VTK files for ParaView; the gear above is a run on 16 GPUs.
+The fluid starts at rest and is driven by a pressure drop between inlet and outlet. Time stepping uses Chorin's projection method (Chorin, 1968), and the pressure equation is solved with the accelerated pseudo-transient method (Räss et al., 2022). Bodies are described by a function `potential(x, y)` (or `potential(x, y, z)` in 3D) that is positive in the fluid, and are represented on a regular staggered grid with the variational cut-cell approach of Batty et al. (2007). The gear, Mike and TIE fighter bodies are Julia ports of Shadertoy shaders from the SDF explorer dataset (Takikawa et al., 2022). In 3D the solver writes VTK files for ParaView; the gear above is a multi-GPU run on daint.
 
 **[Read the documentation](https://pdes-on-gpus-julia-course.github.io/cutCellNavierStokes.jl/stable/)**
 
