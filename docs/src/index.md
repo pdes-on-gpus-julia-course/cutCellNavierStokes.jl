@@ -100,7 +100,7 @@ Please cite it as
 @software{CutCellNavierStokes,
   author = {Herfarth, Clemens and Schrader, Henry},
   title  = {{CutCellNavierStokes.jl}: incompressible flow past bodies with cut cells on CPUs and GPUs},
-  version = {2.0.0},
+  version = {1.0.0},
   year   = {2026},
   url    = {https://github.com/pdes-on-gpus-julia-course/cutCellNavierStokes.jl},
 }
