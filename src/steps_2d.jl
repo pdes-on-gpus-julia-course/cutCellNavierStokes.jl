@@ -56,7 +56,7 @@ function advect!(F::Fields2D, grid, delta_t)
     @launch (1:(nx+1), 1:ny) interpolate_Vyx_2d!(Vyx, Vy)
     isempty(jy) || @launch (1:nx, jy) interpolate_Vxy_2d!(Vxy, Vx)
 
-    # hint: non-conservative form (V⋅∇)V, select the one-sided difference with max(V, 0) and min(V, 0)
+    # non-conservative form (V⋅∇)V; max(V, 0) and min(V, 0) pick the upwind difference
     @launch (1:(nx+1), 1:ny) advection_step_x_2d!(Vx2, Vx, Vyx, delta_t, dx, dy)
     isempty(jy) || @launch (1:nx, jy) advection_step_y_2d!(Vy2, Vy, Vxy, delta_t, dx, dy)
     swap_velocity_buffers!(F)

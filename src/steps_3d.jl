@@ -17,10 +17,8 @@ function time_step(F::Fields3D, grid, eta, f)
     return min(delta_t_adv, delta_t_visc, delta_t_force)
 end
 
-# local y-faces updated by the Vy kernels: `vy_face_range` of steps_2d.jl, shared with 2D (a
-# second definition here would overwrite it, which precompilation does not allow).
-# Local z-faces updated by the Vz kernels: all but the faces on a domain wall, whose velocity
-# is zero (on one process the interior faces 2:nz)
+# The y-faces use `vy_face_range` of steps_2d.jl. Local z-faces updated by the Vz kernels:
+# all but the faces on a domain wall, whose velocity is zero
 vz_face_range(grid) = (grid.front ? 2 : 1):(grid.back ? grid.nz : grid.nz+1)
 
 # ghost values of the velocities: boundary conditions on the sides of the domain, then the
